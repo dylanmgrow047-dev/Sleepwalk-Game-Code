@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameStore } from './store';
 import { audioEngine } from './audio';
-import type { EntitySpawn, EntityType } from './types';
+import type { DreamRoom, EntitySpawn, EntityType } from './types';
 
 // Staggered spawn schedule (seconds into Dream 1) so the player explores peacefully first!
 const SPAWN_DELAYS_SEC = [35, 75, 120];
@@ -11,12 +11,34 @@ const SPAWN_DELAYS_SEC = [35, 75, 120];
 interface EntityRuntime {
   pos: THREE.Vector3;
   spawnPos: THREE.Vector3;
+  currentRoomId: string;
   hasSpawned: boolean;
   activated: boolean;
   lingerTimer: number;
-  attackCooldown: number;
+  jumpscareUntil: number;
+  poofUntil: number;
   patrolAngle: number;
   isChasing: boolean;
+}
+
+function pickRandomDistantRoom(
+  rooms: DreamRoom[],
+  playerX: number,
+  playerZ: number,
+  excludeRoomId: string,
+): DreamRoom {
+  const distant = rooms.filter((r) => {
+    if (r.id === excludeRoomId) return false;
+    return Math.hypot(playerX - r.center.x, playerZ - r.center.z) >= 20;
+  });
+  if (distant.length > 0) {
+    return distant[Math.floor(Math.random() * distant.length)];
+  }
+  const fallback = rooms.filter((r) => r.id !== excludeRoomId);
+  if (fallback.length > 0) {
+    return fallback[Math.floor(Math.random() * fallback.length)];
+  }
+  return rooms[0];
 }
 
 function EntityInstance({ spawn, index }: { spawn: EntitySpawn; index: number }) {
@@ -27,10 +49,12 @@ function EntityInstance({ spawn, index }: { spawn: EntitySpawn; index: number })
   const runtime = useRef<EntityRuntime>({
     pos: new THREE.Vector3(spawn.position.x, spawn.position.y, spawn.position.z),
     spawnPos: new THREE.Vector3(spawn.position.x, spawn.position.y, spawn.position.z),
+    currentRoomId: spawn.roomId,
     hasSpawned: false,
     activated: spawn.type !== 'stone_statue',
     lingerTimer: 0,
-    attackCooldown: 0,
+    jumpscareUntil: 0,
+    poofUntil: 0,
     patrolAngle: (index * 2.1) % (Math.PI * 2),
     isChasing: false,
   });
@@ -40,7 +64,7 @@ function EntityInstance({ spawn, index }: { spawn: EntitySpawn; index: number })
   useFrame(({ camera, clock }, rawDelta) => {
     const dt = Math.min(0.05, rawDelta);
     const state = useGameStore.getState();
-    if (state.scene !== 'dream1' || state.phase !== 'playing' || !groupRef.current) return;
+    if (state.scene !== 'dream1' || state.phase !== 'playing' || !groupRef.current || !state.dream) return;
 
     const rt = runtime.current;
     const now = performance.now();
@@ -52,27 +76,42 @@ function EntityInstance({ spawn, index }: { spawn: EntitySpawn; index: number })
       return;
     }
 
-    // First-time arrival: ensure entity spawns far away from the player (never right on top of them)
+    // First-time arrival: pick a random distant room so entity never spawns on top of player
     if (!rt.hasSpawned) {
       rt.hasSpawned = true;
-      const dToPlayer = Math.hypot(
-        camera.position.x - rt.pos.x,
-        camera.position.z - rt.pos.z,
+      const room = pickRandomDistantRoom(
+        state.dream.rooms,
+        camera.position.x,
+        camera.position.z,
+        '',
       );
-      if (dToPlayer < 18 && state.dream) {
-        let bestRoom = state.dream.rooms[0];
-        let maxD = -1;
-        for (const r of state.dream.rooms) {
-          const d = Math.hypot(camera.position.x - r.center.x, camera.position.z - r.center.z);
-          if (d > maxD) {
-            maxD = d;
-            bestRoom = r;
-          }
-        }
-        rt.pos.set(bestRoom.center.x, rt.pos.y, bestRoom.center.z);
-        rt.spawnPos.copy(rt.pos);
-      }
+      rt.currentRoomId = room.id;
+      rt.pos.set(
+        room.center.x + (Math.random() - 0.5) * 4,
+        rt.pos.y,
+        room.center.z + (Math.random() - 0.5) * 4,
+      );
+      rt.spawnPos.copy(rt.pos);
       audioEngine.playEntityCue(spawn.id, spawn.type, 16, now);
+    }
+
+    // Brief jumpscare lunge right in front of the player before poofing away!
+    if (now < rt.jumpscareUntil) {
+      groupRef.current.visible = true;
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      groupRef.current.position.set(
+        camera.position.x + forward.x * 1.6,
+        camera.position.y - 0.6,
+        camera.position.z + forward.z * 1.6,
+      );
+      groupRef.current.lookAt(camera.position.x, camera.position.y - 0.4, camera.position.z);
+      return;
+    }
+
+    // Poofed away after jumpscare — hidden until respawn timer ends, then appears in a NEW random distant room
+    if (now < rt.poofUntil) {
+      groupRef.current.visible = false;
+      return;
     }
 
     const banished = now < state.entitiesBanishedUntil;
@@ -81,14 +120,12 @@ function EntityInstance({ spawn, index }: { spawn: EntitySpawn; index: number })
     groupRef.current.visible = !banished;
     if (banished) return;
 
-    if (rt.attackCooldown > 0) rt.attackCooldown -= dt;
-
     const playerPos = camera.position;
     const dx = playerPos.x - rt.pos.x;
     const dz = playerPos.z - rt.pos.z;
     const dist = Math.hypot(dx, dz);
 
-    const playerOnCloud = state.dream?.rooms.some(
+    const playerOnCloud = state.dream.rooms.some(
       (r) =>
         r.isCloud &&
         Math.abs(playerPos.x - r.center.x) < 7 &&
@@ -109,7 +146,7 @@ function EntityInstance({ spawn, index }: { spawn: EntitySpawn; index: number })
         if (!rt.activated) {
           if (dist < 6.0) {
             rt.lingerTimer += dt;
-            if (rt.lingerTimer > 3.2) {
+            if (rt.lingerTimer > 3.0) {
               rt.activated = true;
               audioEngine.playEntityCue(spawn.id, 'stone_statue', dist, now);
               state.pushToast('A stone statue cracked behind you...', 'danger');
@@ -178,15 +215,32 @@ function EntityInstance({ spawn, index }: { spawn: EntitySpawn; index: number })
       state.addTerror(proximityFactor * dt, spawn.type);
     }
 
-    // Contact jumpscare with fair cooldown & knockback
-    if (!playerInvisible && dist < 1.85 && rt.attackCooldown <= 0 && (rt.activated || spawn.type !== 'stone_statue')) {
-      rt.attackCooldown = 9.0;
+    // Contact: brief 0.55s jumpscare -> poof away -> respawn in a NEW random distant room!
+    if (!playerInvisible && dist < 1.85 && (rt.activated || spawn.type !== 'stone_statue')) {
       const terrorHit = spawn.type === 'eye_spider' ? 12 : spawn.type === 'stone_statue' ? 13 : 10;
       audioEngine.playJumpscare();
       state.triggerJumpscare(terrorHit, spawn.type);
-      if (dist > 0.1) {
-        rt.pos.x -= (dx / dist) * 8.0;
-        rt.pos.z -= (dz / dist) * 8.0;
+
+      rt.jumpscareUntil = now + 520;
+      rt.poofUntil = now + 520 + 10000 + Math.random() * 5000;
+
+      // Immediately choose a NEW random distant room for when it reappears
+      const nextRoom = pickRandomDistantRoom(
+        state.dream.rooms,
+        playerPos.x,
+        playerPos.z,
+        rt.currentRoomId,
+      );
+      rt.currentRoomId = nextRoom.id;
+      rt.pos.set(
+        nextRoom.center.x + (Math.random() - 0.5) * 4,
+        rt.pos.y,
+        nextRoom.center.z + (Math.random() - 0.5) * 4,
+      );
+      rt.spawnPos.copy(rt.pos);
+      if (spawn.type === 'stone_statue') {
+        rt.activated = false;
+        rt.lingerTimer = 0;
       }
     }
   });

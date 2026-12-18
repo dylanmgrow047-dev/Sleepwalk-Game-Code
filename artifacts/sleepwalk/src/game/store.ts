@@ -167,6 +167,8 @@ export interface GameState {
   entitiesBanishedUntil: number;
   cameraShake: number; // 0..1
   jumpscareFlash: number; // 0..1
+  activeJumpscareEntity: EntityType | null;
+  activeJumpscareUntil: number;
   fallFade: number; // 0..1
   transitionText: string;
 
@@ -249,6 +251,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   entitiesBanishedUntil: 0,
   cameraShake: 0,
   jumpscareFlash: 0,
+  activeJumpscareEntity: null,
+  activeJumpscareUntil: 0,
   fallFade: 0,
   transitionText: '',
 
@@ -349,7 +353,12 @@ export const useGameStore = create<GameState>((set, get) => ({
       set({ save: nextSave });
     }
 
-    set({ cameraShake: 0.9, jumpscareFlash: 0.85 });
+    set({
+      cameraShake: 0.95,
+      jumpscareFlash: 0.9,
+      activeJumpscareEntity: entityType ?? null,
+      activeJumpscareUntil: performance.now() + 580,
+    });
     state.addTerror(terrorAmount, entityType);
   },
 
@@ -557,6 +566,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       dream: null,
       terror: 0,
       jumpscareFlash: 0,
+      activeJumpscareEntity: null,
+      activeJumpscareUntil: 0,
       cameraShake: 0,
       fallFade: 0,
       inventory: [],

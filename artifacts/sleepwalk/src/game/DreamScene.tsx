@@ -249,60 +249,61 @@ function MonasteryRoomMesh({
   const sideOffset = (DOORWAY_WIDTH + segW) / 2;
 
   if (room.isCloud) {
-    // Open Cloud Bridge: floating cloud sanctuary with broken stone archways & golden chains
+    // Open Cloud Bridge with REAL jumpable sky gaps between doorway ledges and central floating cloud!
+    const ledgeLen = half - 5.1;
+    const ledgeCenter = 5.1 + ledgeLen / 2;
     return (
       <group position={[room.center.x, room.center.y, room.center.z]}>
-        {/* Central Cloud Island */}
+        {/* Central Floating Cloud Island ([-3.2, +3.2]) */}
         <mesh position={[0, -0.45, 0]} material={mats.cloud}>
-          <boxGeometry args={[7.2, 0.9, 7.2]} />
+          <boxGeometry args={[6.4, 0.9, 6.4]} />
         </mesh>
-        {/* Inlaid stone stepping medallion on cloud */}
-        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.stoneTrim}>
-          <ringGeometry args={[1.6, 2.3, 12]} />
+        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.gold}>
+          <ringGeometry args={[1.5, 2.0, 12]} />
         </mesh>
-        {/* Billowing cloud puffs around edges */}
+        {/* Billowing cloud puffs under island */}
         {[
-          [-3.4, -0.45, -3.4],
-          [3.4, -0.45, -3.4],
-          [-3.4, -0.45, 3.4],
-          [3.4, -0.45, 3.4],
+          [-2.8, -0.5, -2.8],
+          [2.8, -0.5, -2.8],
+          [-2.8, -0.5, 2.8],
+          [2.8, -0.5, 2.8],
         ].map(([cx, cy, cz], i) => (
           <mesh key={i} position={[cx, cy, cz]} material={mats.cloud}>
-            <dodecahedronGeometry args={[1.65, 0]} />
+            <dodecahedronGeometry args={[1.45, 0]} />
           </mesh>
         ))}
 
         {/* Ruined stone pillars framing the floating island */}
         {[
-          [-3.1, -3.1, 3.4],
-          [3.1, -3.1, 4.6],
-          [-3.1, 3.1, 2.8],
-          [3.1, 3.1, 4.1],
+          [-2.7, -2.7, 3.2],
+          [2.7, -2.7, 4.4],
+          [-2.7, 2.7, 2.7],
+          [2.7, 2.7, 3.9],
         ].map(([px, pz, ph], i) => (
           <mesh key={i} position={[px, ph / 2, pz]} material={mats.stone}>
-            <cylinderGeometry args={[0.32, 0.38, ph, 7]} />
+            <cylinderGeometry args={[0.28, 0.34, ph, 7]} />
           </mesh>
         ))}
 
-        {/* Bridges to connected rooms */}
+        {/* Stone doorway takeoff ledges with a clear open sky gap to jump across! */}
         {room.connections.north && (
-          <mesh position={[0, -0.35, -(3.0 + (half - 3.0) / 2)]} material={mats.cloud}>
-            <boxGeometry args={[4.0, 0.7, half - 3.0]} />
+          <mesh position={[0, -0.35, -ledgeCenter]} material={mats.stoneTrim}>
+            <boxGeometry args={[4.2, 0.7, ledgeLen]} />
           </mesh>
         )}
         {room.connections.south && (
-          <mesh position={[0, -0.35, 3.0 + (half - 3.0) / 2]} material={mats.cloud}>
-            <boxGeometry args={[4.0, 0.7, half - 3.0]} />
+          <mesh position={[0, -0.35, ledgeCenter]} material={mats.stoneTrim}>
+            <boxGeometry args={[4.2, 0.7, ledgeLen]} />
           </mesh>
         )}
         {room.connections.east && (
-          <mesh position={[3.0 + (half - 3.0) / 2, -0.35, 0]} material={mats.cloud}>
-            <boxGeometry args={[half - 3.0, 0.7, 4.0]} />
+          <mesh position={[ledgeCenter, -0.35, 0]} material={mats.stoneTrim}>
+            <boxGeometry args={[ledgeLen, 0.7, 4.2]} />
           </mesh>
         )}
         {room.connections.west && (
-          <mesh position={[-(3.0 + (half - 3.0) / 2), -0.35, 0]} material={mats.cloud}>
-            <boxGeometry args={[half - 3.0, 0.7, 4.0]} />
+          <mesh position={[-ledgeCenter, -0.35, 0]} material={mats.stoneTrim}>
+            <boxGeometry args={[ledgeLen, 0.7, 4.2]} />
           </mesh>
         )}
       </group>
@@ -464,27 +465,53 @@ function MonasteryRoomMesh({
 
       {room.type === 'egg_room' && (
         <group>
-          {/* Stepped circular sanctuary altar under the Dream Egg */}
-          <mesh position={[0, 0.12, 0]} material={mats.stoneTrim}>
-            <cylinderGeometry args={[2.2, 2.5, 0.24, 12]} />
-          </mesh>
-          <mesh position={[0, 0.32, 0]} material={mats.stone}>
-            <cylinderGeometry args={[1.1, 1.3, 0.3, 12]} />
-          </mesh>
-          <mesh position={[0, 0.48, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.gold}>
-            <ringGeometry args={[0.7, 0.95, 16]} />
+          {/* 4-Step Walkable Tiered Monastery Staircase up to raised Egg Altar */}
+          {[
+            { w: 7.2, h: 0.3, y: 0.15 },
+            { w: 5.8, h: 0.3, y: 0.45 },
+            { w: 4.4, h: 0.3, y: 0.75 },
+            { w: 3.0, h: 0.3, y: 1.05 },
+          ].map((tier, idx) => (
+            <mesh key={idx} position={[0, tier.y, 0]} material={idx % 2 === 0 ? mats.stoneTrim : mats.stone}>
+              <boxGeometry args={[tier.w, tier.h, tier.w]} />
+            </mesh>
+          ))}
+          <mesh position={[0, 1.22, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.gold}>
+            <ringGeometry args={[0.85, 1.15, 16]} />
           </mesh>
         </group>
       )}
 
       {room.type === 'grand_hall' && (
         <group>
-          {/* Monastery stone benches along the sides */}
-          {[-3.8, 3.8].map((bx, i) => (
-            <mesh key={i} position={[bx, 0.35, 0]} material={mats.stoneTrim}>
-              <boxGeometry args={[1.1, 0.65, 4.6]} />
+          {/* Walkable Twin Stone Staircase & Elevated Central Monastery Overlook (y = 1.75) */}
+          <mesh position={[0, 0.875, 0]} material={mats.stone}>
+            <boxGeometry args={[4.2, 1.75, 3.6]} />
+          </mesh>
+          <mesh position={[0, 1.78, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.gold}>
+            <ringGeometry args={[1.1, 1.35, 4]} />
+          </mesh>
+          {/* Stone balusters along North/South edges of the overlook */}
+          {[-1.6, 1.6].map((bz, bi) => (
+            <mesh key={bi} position={[0, 2.15, bz]} material={mats.stoneTrim}>
+              <boxGeometry args={[4.0, 0.75, 0.22]} />
             </mesh>
           ))}
+          {/* 5 walkable stone steps ascending East & West sides */}
+          {[0, 1, 2, 3, 4].map((step) => {
+            const stepTop = (step + 1) * 0.35;
+            const distFromCenter = 2.1 + (4 - step) * 0.55 - 0.275;
+            return (
+              <group key={step}>
+                <mesh position={[distFromCenter, stepTop / 2, 0]} material={mats.stoneTrim}>
+                  <boxGeometry args={[0.56, stepTop, 3.0]} />
+                </mesh>
+                <mesh position={[-distFromCenter, stepTop / 2, 0]} material={mats.stoneTrim}>
+                  <boxGeometry args={[0.56, stepTop, 3.0]} />
+                </mesh>
+              </group>
+            );
+          })}
         </group>
       )}
 
@@ -669,16 +696,98 @@ function DoorMesh({ door }: { door: DreamDoor }) {
   );
 }
 
+function createRuneTexture(symbolIndex: number, discovered: boolean): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+
+  // Carved dark slate stone tablet background
+  ctx.fillStyle = discovered ? '#261f16' : '#1b1624';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Carved outer border
+  ctx.strokeStyle = discovered ? '#d8b86a' : '#8f74c4';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(14, 14, 228, 228);
+
+  // Draw the exact matching rune from shared.tsx (scaled from 48x48 -> 256x256)
+  ctx.save();
+  ctx.translate(16, 16);
+  ctx.scale(224 / 48, 224 / 48);
+  ctx.strokeStyle = discovered ? '#f5d782' : '#d2baff';
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.shadowColor = discovered ? '#f0c44d' : '#a88ae0';
+  ctx.shadowBlur = 12;
+
+  const idx = symbolIndex % 9;
+  ctx.beginPath();
+  if (idx === 0) {
+    ctx.moveTo(24, 6); ctx.lineTo(42, 38); ctx.lineTo(6, 38); ctx.closePath();
+    ctx.moveTo(10, 28); ctx.lineTo(38, 28);
+  } else if (idx === 1) {
+    ctx.moveTo(24, 42); ctx.lineTo(42, 10); ctx.lineTo(6, 10); ctx.closePath();
+    ctx.moveTo(28, 20); ctx.arc(24, 20, 4, 0, Math.PI * 2);
+  } else if (idx === 2) {
+    ctx.arc(24, 24, 16, 0, Math.PI * 2);
+    ctx.moveTo(27, 24); ctx.arc(24, 24, 3, 0, Math.PI * 2);
+    ctx.moveTo(24, 4); ctx.lineTo(24, 12);
+    ctx.moveTo(24, 36); ctx.lineTo(24, 44);
+  } else if (idx === 3) {
+    ctx.moveTo(24, 4); ctx.lineTo(24, 44);
+    ctx.moveTo(12, 16); ctx.lineTo(36, 16);
+    ctx.moveTo(32, 30); ctx.arc(24, 30, 8, 0, Math.PI * 2);
+  } else if (idx === 4) {
+    ctx.arc(24, 24, 15, 0.55, Math.PI * 2 - 0.55);
+    ctx.moveTo(32, 24); ctx.lineTo(42, 24);
+  } else if (idx === 5) {
+    ctx.moveTo(24, 6); ctx.lineTo(40, 24); ctx.lineTo(24, 42); ctx.lineTo(8, 24); ctx.closePath();
+    ctx.moveTo(24, 6); ctx.lineTo(24, 42);
+  } else if (idx === 6) {
+    ctx.moveTo(6, 24); ctx.quadraticCurveTo(24, 6, 42, 24);
+    ctx.quadraticCurveTo(24, 42, 6, 24);
+    ctx.moveTo(29, 24); ctx.arc(24, 24, 5, 0, Math.PI * 2);
+  } else if (idx === 7) {
+    ctx.moveTo(8, 40); ctx.lineTo(24, 8); ctx.lineTo(40, 40);
+    ctx.moveTo(14, 28); ctx.lineTo(34, 28);
+    ctx.moveTo(18, 36); ctx.lineTo(30, 36);
+  } else {
+    ctx.moveTo(24, 6); ctx.lineTo(24, 42);
+    ctx.moveTo(8, 14); ctx.lineTo(40, 34);
+    ctx.moveTo(40, 14); ctx.lineTo(8, 34);
+    ctx.moveTo(42, 24); ctx.arc(24, 24, 18, 0, Math.PI * 2);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function SymbolClueMesh({ clue }: { clue: SymbolClue }) {
+  const texture = useMemo(
+    () => createRuneTexture(clue.symbolIndex, clue.discovered),
+    [clue.symbolIndex, clue.discovered],
+  );
+
+  useEffect(() => {
+    return () => texture.dispose();
+  }, [texture]);
+
   return (
     <group position={[clue.position.x, clue.position.y, clue.position.z]} rotation={[0, clue.rotationY, 0]}>
+      {/* Carved stone backing */}
       <mesh>
-        <boxGeometry args={[1.1, 1.1, 0.12]} />
-        <meshStandardMaterial
-          color={clue.discovered ? '#8c7742' : '#4a3d5e'}
-          emissive={clue.discovered ? '#f0c44d' : '#a88ae0'}
-          emissiveIntensity={0.85}
-        />
+        <boxGeometry args={[1.45, 1.45, 0.12]} />
+        <meshStandardMaterial color="#2a2433" roughness={0.85} />
+      </mesh>
+      {/* Glowing etched rune face facing inward into the room */}
+      <mesh position={[0, 0, 0.07]}>
+        <planeGeometry args={[1.32, 1.32]} />
+        <meshBasicMaterial map={texture} />
       </mesh>
     </group>
   );

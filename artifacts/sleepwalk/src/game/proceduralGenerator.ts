@@ -320,18 +320,46 @@ function buildAttempt(seed: number): GeneratedDream {
         placeItemInRoom('candle', rng.pick(safeFreeRooms), rng.int(-3, 3), rng.int(-3, 3));
       }
     } else if (door.type === 'symbol_door' && door.symbolCode) {
-      // Place 3 glowing wall symbol clues in free rooms
+      // Place 3 glowing wall symbol clues strictly on SOLID walls (never in doorways!)
+      const solidWallSlots: { room: DreamRoom; dir: Dir }[] = [];
+      for (const r of safeFreeRooms) {
+        if (r.isCloud) continue;
+        if (!r.connections.north) solidWallSlots.push({ room: r, dir: 'north' });
+        if (!r.connections.south) solidWallSlots.push({ room: r, dir: 'south' });
+        if (!r.connections.east) solidWallSlots.push({ room: r, dir: 'east' });
+        if (!r.connections.west) solidWallSlots.push({ room: r, dir: 'west' });
+      }
+      const chosenSlots = rng.shuffle(solidWallSlots).slice(0, 3);
+      const wallOffset = CELL_SIZE / 2 - 0.36;
+
       for (let s = 0; s < 3; s++) {
-        const clueRoom = rng.pick(safeFreeRooms);
+        const slot = chosenSlots[s] ?? { room: rng.pick(safeFreeRooms), dir: 'north' as Dir };
+        const { room: clueRoom, dir } = slot;
+        let cx = clueRoom.center.x;
+        let cz = clueRoom.center.z;
+        let rotY = 0;
+        if (dir === 'north') {
+          cz -= wallOffset;
+          rotY = 0;
+        } else if (dir === 'south') {
+          cz += wallOffset;
+          rotY = Math.PI;
+        } else if (dir === 'east') {
+          cx += wallOffset;
+          rotY = -Math.PI / 2;
+        } else {
+          cx -= wallOffset;
+          rotY = Math.PI / 2;
+        }
         symbolClues.push({
           id: `clue_${symbolClues.length}`,
           symbolIndex: door.symbolCode[s],
           position: {
-            x: clueRoom.center.x + (s - 1) * 2.5,
-            y: clueRoom.elevation + 2.2,
-            z: clueRoom.center.z - (CELL_SIZE / 2 - 0.8),
+            x: cx,
+            y: clueRoom.elevation + 2.1,
+            z: cz,
           },
-          rotationY: 0,
+          rotationY: rotY,
           discovered: false,
           roomId: clueRoom.id,
         });
@@ -339,9 +367,19 @@ function buildAttempt(seed: number): GeneratedDream {
     }
   }
 
-  // Place the 3 Dream Eggs in the 3 Egg Rooms
+  // Place the 3 Dream Eggs atop the stepped sanctuary altars in the 3 Egg Rooms
   for (const er of eggRooms) {
-    placeItemInRoom('egg', er, 0, 0);
+    pickups.push({
+      id: `pickup_${pickups.length}`,
+      itemId: 'egg',
+      position: {
+        x: er.center.x,
+        y: er.elevation + 2.05,
+        z: er.center.z,
+      },
+      collected: false,
+      roomId: er.id,
+    });
   }
 
   // Place 3 Mouths in the 3 Mouth Rooms
@@ -580,29 +618,31 @@ export function buildDreamColliders(dream: GeneratedDream): { walls: AABB[]; flo
     const { x, y, z } = room.center;
 
     if (room.isCloud) {
-      // Cloud Bridge: central floating cloud island + narrow stone bridges to connected exits
+      // Cloud Bridge with real jumpable gaps!
+      // Central floating cloud island ([-3.2, +3.2]) + doorway stone ledges (5.1..7.0)
+      // Leaves a crisp ~1.9-unit open sky gap to jump across!
       floors.push({
-        minX: x - 3.6,
-        maxX: x + 3.6,
+        minX: x - 3.2,
+        maxX: x + 3.2,
         minY: y - 1,
         maxY: y,
-        minZ: z - 3.6,
-        maxZ: z + 3.6,
+        minZ: z - 3.2,
+        maxZ: z + 3.2,
         isCloud: true,
       });
       if (room.connections.north) {
-        floors.push({ minX: x - 2, maxX: x + 2, minY: y - 1, maxY: y, minZ: z - half, maxZ: z - 3.0, isCloud: true });
+        floors.push({ minX: x - 2.1, maxX: x + 2.1, minY: y - 1, maxY: y, minZ: z - half, maxZ: z - 5.1, isCloud: true });
       }
       if (room.connections.south) {
-        floors.push({ minX: x - 2, maxX: x + 2, minY: y - 1, maxY: y, minZ: z + 3.0, maxZ: z + half, isCloud: true });
+        floors.push({ minX: x - 2.1, maxX: x + 2.1, minY: y - 1, maxY: y, minZ: z + 5.1, maxZ: z + half, isCloud: true });
       }
       if (room.connections.east) {
-        floors.push({ minX: x + 3.0, maxX: x + half, minY: y - 1, maxY: y, minZ: z - 2, maxZ: z + 2, isCloud: true });
+        floors.push({ minX: x + 5.1, maxX: x + half, minY: y - 1, maxY: y, minZ: z - 2.1, maxZ: z + 2.1, isCloud: true });
       }
       if (room.connections.west) {
-        floors.push({ minX: x - half, maxX: x - 3.0, minY: y - 1, maxY: y, minZ: z - 2, maxZ: z + 2, isCloud: true });
+        floors.push({ minX: x - half, maxX: x - 5.1, minY: y - 1, maxY: y, minZ: z - 2.1, maxZ: z + 2.1, isCloud: true });
       }
-      // No outer walls on Cloud Bridge — open sky! Player can fall if they step off the clouds!
+      // No outer walls on Cloud Bridge — open sky!
       continue;
     }
 
@@ -615,6 +655,62 @@ export function buildDreamColliders(dream: GeneratedDream): { walls: AABB[]; flo
       minZ: z - half,
       maxZ: z + half,
     });
+
+    // Egg Room: 4-step walkable pyramidal/tiered monastery staircase up to raised Egg Altar (y = 1.2)
+    if (room.type === 'egg_room') {
+      const tiers = [
+        { halfW: 3.6, topY: 0.3 },
+        { halfW: 2.9, topY: 0.6 },
+        { halfW: 2.2, topY: 0.9 },
+        { halfW: 1.5, topY: 1.2 },
+      ];
+      for (const tier of tiers) {
+        floors.push({
+          minX: x - tier.halfW,
+          maxX: x + tier.halfW,
+          minY: y,
+          maxY: y + tier.topY,
+          minZ: z - tier.halfW,
+          maxZ: z + tier.halfW,
+        });
+      }
+    }
+
+    // Grand Hall: walkable twin stone staircase rising to an elevated central monastery overlook (y = 1.75)
+    if (room.type === 'grand_hall') {
+      // Upper central platform
+      floors.push({
+        minX: x - 2.1,
+        maxX: x + 2.1,
+        minY: y,
+        maxY: y + 1.75,
+        minZ: z - 1.8,
+        maxZ: z + 1.8,
+      });
+      // 5 walkable steps ascending on West & East sides of the platform
+      for (let step = 0; step < 5; step++) {
+        const stepTop = (step + 1) * 0.35;
+        const distFromCenter = 2.1 + (4 - step) * 0.55;
+        // East stairs
+        floors.push({
+          minX: x + distFromCenter - 0.55,
+          maxX: x + distFromCenter,
+          minY: y,
+          maxY: y + stepTop,
+          minZ: z - 1.5,
+          maxZ: z + 1.5,
+        });
+        // West stairs
+        floors.push({
+          minX: x - distFromCenter,
+          maxX: x - distFromCenter + 0.55,
+          minY: y,
+          maxY: y + stepTop,
+          minZ: z - 1.5,
+          maxZ: z + 1.5,
+        });
+      }
+    }
 
     // Helper to add solid wall or wall with centered doorway
     const addSideWall = (dir: Dir, hasConn: boolean) => {
