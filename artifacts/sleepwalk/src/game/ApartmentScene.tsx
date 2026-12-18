@@ -2,6 +2,14 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameStore } from './store';
+import {
+  createBathroomTileTexture,
+  createFurnitureWoodTexture,
+  createQuiltTexture,
+  createRugTexture,
+  createWallpaperTexture,
+  createWoodPlankTexture,
+} from './textures';
 
 /**
  * Generates an animated canvas texture for the Bedroom TV.
@@ -312,13 +320,44 @@ export function ApartmentScene() {
     };
   }, [apartmentStage]);
 
+  const surfaceTextures = useMemo(() => {
+    return {
+      floorWood: createWoodPlankTexture(6, 5),
+      furnitureWood: createFurnitureWoodTexture('#593b27', '#331f13'),
+      wallpaper: createWallpaperTexture(6, 1),
+      rug: createRugTexture(),
+      quilt: createQuiltTexture(
+        apartmentStage >= 2 ? '#61333d' : '#38506e',
+        apartmentStage >= 2 ? '#3b1b22' : '#223347',
+      ),
+      bathTile: createBathroomTileTexture(4, 4),
+    };
+  }, [apartmentStage]);
+
+  // True sculpted gently-arched footboard geometry (no sideways semi-circle!)
+  const archedFootboardGeo = useMemo(() => {
+    const shape = new THREE.Shape();
+    const halfW = 1.84;
+    shape.moveTo(-halfW, 0);
+    shape.lineTo(halfW, 0);
+    shape.lineTo(halfW, 0.72);
+    shape.quadraticCurveTo(0, 1.02, -halfW, 0.72);
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.16, bevelEnabled: false });
+    geo.translate(0, 0, -0.08);
+    geo.rotateY(Math.PI / 2);
+    return geo;
+  }, []);
+
   useEffect(() => {
     return () => {
       paintingTextures.city.dispose();
       paintingTextures.monastery.dispose();
       paintingTextures.doorway.dispose();
+      Object.values(surfaceTextures).forEach((t) => t.dispose());
+      archedFootboardGeo.dispose();
     };
-  }, [paintingTextures]);
+  }, [paintingTextures, surfaceTextures, archedFootboardGeo]);
 
   useFrame(({ clock }, delta) => {
     if (ceilingFanRef.current) {
@@ -451,43 +490,43 @@ export function ApartmentScene() {
       {/* Apartment Floor & Ceiling */}
       <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[18, 16]} />
-        <meshStandardMaterial color="#3b2d23" roughness={0.82} />
+        <meshStandardMaterial map={surfaceTextures.floorWood} roughness={0.78} />
       </mesh>
       <mesh position={[0, 3.8, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <planeGeometry args={[18, 16]} />
-        <meshStandardMaterial color="#cfc9be" roughness={0.95} />
+        <meshStandardMaterial color="#d4cec3" roughness={0.95} />
       </mesh>
 
-      {/* Outer Walls (North, South, East) */}
+      {/* Outer Walls (North, South, East) with vintage striped plaster wallpaper */}
       <mesh position={[0, 1.9, -8]}>
         <boxGeometry args={[18, 3.8, 0.4]} />
-        <meshStandardMaterial color="#cbc3b6" roughness={0.9} />
+        <meshStandardMaterial map={surfaceTextures.wallpaper} roughness={0.9} />
       </mesh>
       <mesh position={[0, 1.9, 8]}>
         <boxGeometry args={[18, 3.8, 0.4]} />
-        <meshStandardMaterial color="#cbc3b6" roughness={0.9} />
+        <meshStandardMaterial map={surfaceTextures.wallpaper} roughness={0.9} />
       </mesh>
       <mesh position={[9, 1.9, 0]}>
         <boxGeometry args={[0.4, 3.8, 16]} />
-        <meshStandardMaterial color="#c4bcb0" roughness={0.9} />
+        <meshStandardMaterial map={surfaceTextures.wallpaper} roughness={0.9} />
       </mesh>
 
       {/* West Wall with large NYC Window overlooking neighboring building */}
       <mesh position={[-9, 1.9, -5.5]}>
         <boxGeometry args={[0.4, 3.8, 5]} />
-        <meshStandardMaterial color="#cbc3b6" roughness={0.9} />
+        <meshStandardMaterial map={surfaceTextures.wallpaper} roughness={0.9} />
       </mesh>
       <mesh position={[-9, 1.9, 5.5]}>
         <boxGeometry args={[0.4, 3.8, 5]} />
-        <meshStandardMaterial color="#cbc3b6" roughness={0.9} />
+        <meshStandardMaterial map={surfaceTextures.wallpaper} roughness={0.9} />
       </mesh>
       <mesh position={[-9, 0.45, 0]}>
         <boxGeometry args={[0.4, 0.9, 6]} />
-        <meshStandardMaterial color="#cbc3b6" roughness={0.9} />
+        <meshStandardMaterial color="#cfc5b4" roughness={0.9} />
       </mesh>
       <mesh position={[-9, 3.45, 0]}>
         <boxGeometry args={[0.4, 0.7, 6]} />
-        <meshStandardMaterial color="#cbc3b6" roughness={0.9} />
+        <meshStandardMaterial color="#cfc5b4" roughness={0.9} />
       </mesh>
       <mesh position={[-8.95, 2.0, 0]}>
         <boxGeometry args={[0.12, 2.2, 0.1]} />
@@ -542,15 +581,15 @@ export function ApartmentScene() {
       {/* Bedroom / Hall divider — completely clear doorway z in [-1.6, 1.6]! */}
       <mesh position={[0, 1.9, -4.8]}>
         <boxGeometry args={[0.3, 3.8, 6.4]} />
-        <meshStandardMaterial color="#c9c1b4" roughness={0.9} />
+        <meshStandardMaterial map={surfaceTextures.wallpaper} roughness={0.9} />
       </mesh>
       <mesh position={[0, 1.9, 4.8]}>
         <boxGeometry args={[0.3, 3.8, 6.4]} />
-        <meshStandardMaterial color="#c9c1b4" roughness={0.9} />
+        <meshStandardMaterial map={surfaceTextures.wallpaper} roughness={0.9} />
       </mesh>
       <mesh position={[0, 3.3, 0]}>
         <boxGeometry args={[0.3, 1.0, 3.2]} />
-        <meshStandardMaterial color="#c9c1b4" roughness={0.9} />
+        <meshStandardMaterial color="#cfc5b4" roughness={0.9} />
       </mesh>
 
       {/* Bathroom walls (NE) */}
@@ -576,15 +615,15 @@ export function ApartmentScene() {
       {/* === BEDROOM (Hello Neighbor-inspired chunky, slightly quirky stylized furniture) === */}
       {/* Chunky Bed next to window with flared headboard posts, puffy duvet & tilted pillows */}
       <group position={[-6.9, 0, -0.5]}>
-        {/* Chunky bed base */}
+        {/* Chunky bed base with woodgrain texture */}
         <mesh position={[0, 0.28, 0]}>
           <boxGeometry args={[3.05, 0.44, 3.65]} />
-          <meshStandardMaterial color="#4a3020" roughness={0.72} />
+          <meshStandardMaterial map={surfaceTextures.furnitureWood} roughness={0.72} />
         </mesh>
         {/* Flared cartoon wooden headboard & smaller brass finials */}
         <mesh position={[-1.48, 0.98, 0]} rotation={[0, 0, 0.05]}>
           <boxGeometry args={[0.2, 1.45, 3.72]} />
-          <meshStandardMaterial color="#3d2618" roughness={0.75} />
+          <meshStandardMaterial map={surfaceTextures.furnitureWood} color="#c7b5a3" roughness={0.75} />
         </mesh>
         {[-1.72, 1.72].map((pz, i) => (
           <group key={i} position={[-1.5, 1.68, pz]}>
@@ -598,25 +637,19 @@ export function ApartmentScene() {
             </mesh>
           </group>
         ))}
-        {/* Sculpted Arched Footboard with curved central crest & small corner finials */}
-        <group position={[1.48, 0, 0]} rotation={[0, 0, -0.04]}>
-          <mesh position={[0, 0.56, 0]}>
-            <boxGeometry args={[0.18, 0.72, 3.68]} />
-            <meshStandardMaterial color="#3d2618" roughness={0.75} />
-          </mesh>
-          {/* Gentle arched wooden crest across the top of the footboard */}
-          <mesh position={[0, 0.88, 0]} rotation={[0, Math.PI / 2, 0]} scale={[1.82, 0.34, 1]}>
-            <cylinderGeometry args={[0.98, 0.98, 0.18, 16, 1, false, 0, Math.PI]} />
-            <meshStandardMaterial color="#452b1c" roughness={0.74} />
+        {/* True Sculpted Gently-Arched Footboard (clean curved top edge, no sideways semi-circle!) */}
+        <group position={[1.48, 0.22, 0]} rotation={[0, 0, -0.04]}>
+          <mesh geometry={archedFootboardGeo}>
+            <meshStandardMaterial map={surfaceTextures.furnitureWood} color="#c7b5a3" roughness={0.74} />
           </mesh>
           {[-1.74, 1.74].map((pz, i) => (
-            <group key={i} position={[0, 1.0, pz]}>
+            <group key={i} position={[0, 0.78, pz]}>
               <mesh>
-                <cylinderGeometry args={[0.065, 0.06, 0.18, 8]} />
+                <cylinderGeometry args={[0.06, 0.055, 0.16, 8]} />
                 <meshStandardMaterial color="#593a25" roughness={0.7} />
               </mesh>
-              <mesh position={[0, 0.11, 0]}>
-                <sphereGeometry args={[0.075, 10, 10]} />
+              <mesh position={[0, 0.1, 0]}>
+                <sphereGeometry args={[0.07, 10, 10]} />
                 <meshStandardMaterial color="#c99b49" metalness={0.45} roughness={0.38} />
               </mesh>
             </group>
@@ -627,10 +660,10 @@ export function ApartmentScene() {
           <boxGeometry args={[2.76, 0.34, 3.36]} />
           <meshStandardMaterial color="#f0e9da" roughness={0.88} />
         </mesh>
-        {/* Puffy stylized duvet with folded blanket collar */}
-        <mesh position={[0.2, 0.76, 0.25]} scale={[1.0, 0.95, 1.0]}>
+        {/* Quilted stylized duvet with folded blanket collar */}
+        <mesh position={[0.2, 0.76, 0.25]}>
           <boxGeometry args={[2.68, 0.28, 2.45]} />
-          <meshStandardMaterial color={apartmentStage >= 2 ? '#5e323c' : '#354b66'} roughness={0.85} />
+          <meshStandardMaterial map={surfaceTextures.quilt} roughness={0.86} />
         </mesh>
         <mesh position={[-1.12, 0.82, 0.25]} rotation={[Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[0.14, 0.14, 2.48, 10]} />
@@ -835,15 +868,11 @@ export function ApartmentScene() {
         </mesh>
       </group>
 
-      {/* Layered Woven Rug in bedroom */}
+      {/* Patterned Woven Rug in bedroom */}
       <group position={[-3.8, 0.02, -0.5]} rotation={[0, 0.02, 0]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[4.4, 5.0]} />
-          <meshStandardMaterial color="#6e4d40" roughness={0.95} />
-        </mesh>
-        <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[3.7, 4.3]} />
-          <meshStandardMaterial color="#523b34" roughness={0.95} />
+          <meshStandardMaterial map={surfaceTextures.rug} roughness={0.94} />
         </mesh>
       </group>
 
@@ -960,7 +989,7 @@ export function ApartmentScene() {
       {/* === BATHROOM (North-East) — Full quirky Hello Neighbor-style bathroom! === */}
       <mesh position={[6.5, 0.02, -5.2]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[4.8, 5.2]} />
-        <meshStandardMaterial color="#aeb8bf" roughness={0.4} />
+        <meshStandardMaterial map={surfaceTextures.bathTile} roughness={0.38} />
       </mesh>
       {/* Cozy woven bathmat beside tub */}
       <mesh position={[6.6, 0.035, -6.2]} rotation={[-Math.PI / 2, 0, 0.04]}>

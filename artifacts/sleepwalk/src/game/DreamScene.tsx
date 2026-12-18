@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameStore, ITEM_CATALOG } from './store';
 import { CELL_SIZE, DOORWAY_WIDTH, WALL_HEIGHT, WALL_THICKNESS } from './proceduralGenerator';
+import { createMonasteryFloorTexture, createMonasteryStoneTexture } from './textures';
 import type { DreamChest, DreamDoor, DreamMouth, DreamPickup, DreamRoom, SymbolClue } from './types';
 
 function lerpColorTo(target: THREE.Color, a: string, b: string, t: number) {
@@ -1457,12 +1458,20 @@ export function DreamScene() {
   const loomingRef = useRef<THREE.Group>(null);
   const horrorGroupRef = useRef<THREE.Group>(null);
 
+  const dreamTextures = useMemo(
+    () => ({
+      stone: createMonasteryStoneTexture(2, 1),
+      floor: createMonasteryFloorTexture(3, 3),
+    }),
+    [],
+  );
+
   // Shared materials updated imperatively in useFrame (0 React re-renders per frame!)
   const mats = useMemo<SharedDreamMaterials>(
     () => ({
-      stone: new THREE.MeshStandardMaterial({ color: '#e6dfd2', roughness: 0.88 }),
+      stone: new THREE.MeshStandardMaterial({ color: '#e6dfd2', map: dreamTextures.stone, roughness: 0.88 }),
       stoneTrim: new THREE.MeshStandardMaterial({ color: '#c8beae', roughness: 0.82 }),
-      floor: new THREE.MeshStandardMaterial({ color: '#d8d0c2', roughness: 0.85 }),
+      floor: new THREE.MeshStandardMaterial({ color: '#d8d0c2', map: dreamTextures.floor, roughness: 0.85 }),
       floorAccent: new THREE.MeshStandardMaterial({ color: '#b5a894', roughness: 0.78 }),
       gold: new THREE.MeshStandardMaterial({ color: '#cfb063', metalness: 0.6, roughness: 0.35 }),
       cloud: new THREE.MeshStandardMaterial({ color: '#f2f6fb', roughness: 1 }),
@@ -1489,14 +1498,16 @@ export function DreamScene() {
       }),
       distantTower: new THREE.MeshStandardMaterial({ color: '#d9d3c9', roughness: 0.92 }),
     }),
-    [],
+    [dreamTextures],
   );
 
   useEffect(() => {
     return () => {
       Object.values(mats).forEach((m) => m.dispose());
+      dreamTextures.stone.dispose();
+      dreamTextures.floor.dispose();
     };
-  }, [mats]);
+  }, [mats, dreamTextures]);
 
   if (!dream) return null;
 
