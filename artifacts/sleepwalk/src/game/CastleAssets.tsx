@@ -388,10 +388,16 @@ function GothicArchway({
 
   return (
     <group>
-      {/* Upper masonry spandrel & molded hood-cornice (world-tiled UVs -> zero stretching!) */}
-      <TiledBox position={[0, openH + lintelH / 2, 0]} size={[width + 0.6, lintelH, thickness]} tileSize={4} material={mats.ashlarWall} />
+      {/* Upper masonry spandrel & molded hood-cornice */}
+      <mesh position={[0, openH + lintelH / 2, 0]} material={mats.ashlarWall}>
+        <boxGeometry args={[width + 0.6, lintelH, thickness]} />
+      </mesh>
       <mesh position={[0, openH + 0.2, 0]} material={mats.carvedTrim}>
         <boxGeometry args={[width + 1.1, 0.34, thickness + 0.3]} />
+      </mesh>
+      {/* Carved central gothic keystone */}
+      <mesh position={[0, openH + 0.06, 0]} material={mats.carvedTrim}>
+        <boxGeometry args={[0.48, 0.62, thickness + 0.38]} />
       </mesh>
       {/* Angled Gothic Pointed Arch Voussoir Shoulders */}
       <mesh position={[-halfW + 0.52, openH - 0.38, 0]} rotation={[0, 0, -0.58]} material={mats.carvedTrim}>
@@ -400,13 +406,20 @@ function GothicArchway({
       <mesh position={[halfW - 0.52, openH - 0.38, 0]} rotation={[0, 0, 0.58]} material={mats.carvedTrim}>
         <boxGeometry args={[1.35, 0.42, thickness + 0.2]} />
       </mesh>
-      {/* Twin Gothic Jamb Piers */}
-      <mesh position={[-halfW - 0.16, openH / 2, 0]} material={mats.carvedTrim}>
-        <boxGeometry args={[0.56, openH, thickness + 0.22]} />
-      </mesh>
-      <mesh position={[halfW + 0.16, openH / 2, 0]} material={mats.carvedTrim}>
-        <boxGeometry args={[0.56, openH, thickness + 0.22]} />
-      </mesh>
+      {/* Twin Gothic Jamb Piers with stepped bases & molded capitals */}
+      {[-halfW - 0.16, halfW + 0.16].map((jx, idx) => (
+        <group key={idx} position={[jx, 0, 0]}>
+          <mesh position={[0, 0.28, 0]} material={mats.carvedTrim}>
+            <boxGeometry args={[0.74, 0.56, thickness + 0.32]} />
+          </mesh>
+          <mesh position={[0, openH / 2, 0]} material={mats.carvedTrim}>
+            <boxGeometry args={[0.56, openH, thickness + 0.22]} />
+          </mesh>
+          <mesh position={[0, openH - 0.22, 0]} material={mats.carvedTrim}>
+            <boxGeometry args={[0.76, 0.36, thickness + 0.34]} />
+          </mesh>
+        </group>
+      ))}
 
       {/* HALF-LOWERED WROUGHT-IRON CASTLE PORTCULLIS — Press C to crouch underneath! */}
       {isCrouchPortcullis && (
@@ -418,9 +431,14 @@ function GothicArchway({
             <boxGeometry args={[width + 0.1, 0.14, 0.16]} />
           </mesh>
           {[-1.5, -0.75, 0, 0.75, 1.5].map((px, i) => (
-            <mesh key={i} position={[px, 2.95, 0]} material={mats.wroughtIron}>
-              <cylinderGeometry args={[0.06, 0.06, 3.2, 5]} />
-            </mesh>
+            <group key={i} position={[px, 0, 0]}>
+              <mesh position={[0, 2.98, 0]} material={mats.wroughtIron}>
+                <cylinderGeometry args={[0.055, 0.055, 3.1, 5]} />
+              </mesh>
+              <mesh position={[0, 1.32, 0]} rotation={[Math.PI, 0, 0]} material={mats.wroughtIron}>
+                <coneGeometry args={[0.085, 0.24, 5]} />
+              </mesh>
+            </group>
           ))}
         </group>
       )}
@@ -429,7 +447,7 @@ function GothicArchway({
 }
 
 /**
- * Lightweight Wrought-Iron Wall Torch Sconce (2 draw calls, shared emissive material).
+ * Forged Wrought-Iron Wall Torch Sconce with wall plate, angled bracket & warm flame.
  */
 function IronWallTorch({
   position,
@@ -442,18 +460,21 @@ function IronWallTorch({
 }) {
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
-      <mesh position={[0, 0, 0.22]} rotation={[0.35, 0, 0]} material={mats.wroughtIron}>
-        <cylinderGeometry args={[0.09, 0.04, 0.48, 5]} />
+      <mesh position={[0, -0.05, 0.05]} material={mats.wroughtIron}>
+        <boxGeometry args={[0.16, 0.48, 0.08]} />
       </mesh>
-      <mesh position={[0, 0.3, 0.3]} material={mats.flameGlow}>
-        <dodecahedronGeometry args={[0.16, 0]} />
+      <mesh position={[0, 0.02, 0.22]} rotation={[0.38, 0, 0]} material={mats.wroughtIron}>
+        <cylinderGeometry args={[0.1, 0.04, 0.5, 5]} />
+      </mesh>
+      <mesh position={[0, 0.34, 0.32]} material={mats.flameGlow}>
+        <dodecahedronGeometry args={[0.15, 0]} />
       </mesh>
     </group>
   );
 }
 
 /**
- * Lightweight Forged-Iron Cathedral Ring Chandelier (3 draw calls instead of 20!).
+ * Sculpted Forged-Iron Cathedral Ring Chandelier with iron cross-spokes & 6 candle tapers.
  */
 function CathedralChandelier({
   y,
@@ -468,17 +489,35 @@ function CathedralChandelier({
         <cylinderGeometry args={[0.045, 0.045, 2.7, 5]} />
       </mesh>
       <mesh rotation={[Math.PI / 2, 0, 0]} material={mats.wroughtIron}>
-        <torusGeometry args={[1.45, 0.09, 5, 12]} />
+        <torusGeometry args={[1.48, 0.085, 5, 14]} />
       </mesh>
-      <mesh position={[0, 0.16, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.flameGlow}>
-        <torusGeometry args={[1.45, 0.07, 4, 10]} />
+      <mesh material={mats.wroughtIron}>
+        <boxGeometry args={[2.95, 0.07, 0.09]} />
       </mesh>
+      <mesh material={mats.wroughtIron}>
+        <boxGeometry args={[0.09, 0.07, 2.95]} />
+      </mesh>
+      {[0, 1, 2, 3, 4, 5].map((i) => {
+        const a = (i / 6) * Math.PI * 2;
+        const cx = Math.cos(a) * 1.48;
+        const cz = Math.sin(a) * 1.48;
+        return (
+          <group key={i} position={[cx, 0.18, cz]}>
+            <mesh material={mats.parchment}>
+              <cylinderGeometry args={[0.045, 0.05, 0.28, 5]} />
+            </mesh>
+            <mesh position={[0, 0.2, 0]} material={mats.flameGlow}>
+              <sphereGeometry args={[0.075, 5, 5]} />
+            </mesh>
+          </group>
+        );
+      })}
     </group>
   );
 }
 
 /**
- * 3D-Modeled Gothic Oak Bookshelf — real wooden cabinet frame, 4 physical shelves & 3D book blocks (NO 2D texture!).
+ * 3D-Modeled Gothic Oak Bookshelf — carved cornice crown, stepped base, 4 physical shelves & varied/tilted 3D leather tomes.
  */
 function GothicBookshelf({
   position,
@@ -493,16 +532,19 @@ function GothicBookshelf({
   height?: number;
   mats: CastleMaterials;
 }) {
-  const shelfYs = [0.22, height * 0.31, height * 0.56, height * 0.81];
+  const shelfYs = [0.24, height * 0.31, height * 0.56, height * 0.8];
   const bookMats = [mats.crimsonTapestry, mats.bookcaseFront, mats.parchment, mats.gildedBronze];
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
-      {/* Back plank, top crown, & side uprights */}
+      {/* Back panel, stepped plinth base, & overhanging gothic cornice crown */}
       <mesh position={[0, height / 2, -0.3]} material={mats.oakWood}>
         <boxGeometry args={[width, height, 0.12]} />
       </mesh>
-      <mesh position={[0, height - 0.08, 0]} material={mats.oakWood}>
-        <boxGeometry args={[width + 0.14, 0.16, 0.8]} />
+      <mesh position={[0, 0.1, 0.03]} material={mats.oakWood}>
+        <boxGeometry args={[width + 0.12, 0.2, 0.8]} />
+      </mesh>
+      <mesh position={[0, height - 0.09, 0.04]} material={mats.oakWood}>
+        <boxGeometry args={[width + 0.18, 0.18, 0.84]} />
       </mesh>
       <mesh position={[-width / 2 + 0.08, height / 2, 0]} material={mats.oakWood}>
         <boxGeometry args={[0.16, height, 0.72]} />
@@ -510,28 +552,34 @@ function GothicBookshelf({
       <mesh position={[width / 2 - 0.08, height / 2, 0]} material={mats.oakWood}>
         <boxGeometry args={[0.16, height, 0.72]} />
       </mesh>
-      {/* 4 Physical 3D Shelves + Modeled 3D Book Clusters */}
+      {/* 4 Physical 3D Shelves + Varied & Leaning 3D Book Clusters */}
       {shelfYs.map((sy, si) => (
         <group key={si} position={[0, sy, 0]}>
           <mesh material={mats.oakWood}>
-            <boxGeometry args={[width - 0.24, 0.1, 0.68]} />
+            <boxGeometry args={[width - 0.24, 0.09, 0.68]} />
           </mesh>
-          {[-width * 0.28, 0, width * 0.28].map((bx, bi) => (
-            <mesh
-              key={bi}
-              position={[bx, 0.24 + ((si + bi) % 2) * 0.04, 0.06]}
-              material={bookMats[(si + bi) % bookMats.length]}
-            >
-              <boxGeometry args={[width * 0.22, 0.38 + ((si + bi) % 2) * 0.08, 0.36]} />
-            </mesh>
-          ))}
+          {[-width * 0.3, -width * 0.06, width * 0.18, width * 0.34].map((bx, bi) => {
+            const isTilted = (si + bi) % 4 === 3;
+            const bh = 0.34 + ((si * 3 + bi * 2) % 3) * 0.07;
+            const bw = isTilted ? 0.14 : width * (0.15 + ((si + bi) % 2) * 0.05);
+            return (
+              <mesh
+                key={bi}
+                position={[bx, bh / 2 + 0.04, 0.06]}
+                rotation={[0, 0, isTilted ? -0.28 : 0]}
+                material={bookMats[(si + bi) % bookMats.length]}
+              >
+                <boxGeometry args={[bw, bh, 0.36]} />
+              </mesh>
+            );
+          })}
         </group>
       ))}
     </group>
   );
 }
 
-/** Carved Dark-Oak Cathedral Pew Bench */
+/** Sculpted Dark-Oak Cathedral Pew with angled backrest, pointed gothic poppyhead finials & kneeler rail */
 function CathedralPew({
   position,
   rotationY = 0,
@@ -545,23 +593,32 @@ function CathedralPew({
 }) {
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
-      <mesh position={[0, 0.46, 0]} material={mats.oakWood}>
-        <boxGeometry args={[length, 0.12, 0.62]} />
+      <mesh position={[0, 0.46, 0.04]} material={mats.oakWood}>
+        <boxGeometry args={[length, 0.1, 0.56]} />
       </mesh>
-      <mesh position={[0, 0.88, -0.26]} material={mats.oakWood}>
-        <boxGeometry args={[length, 0.82, 0.12]} />
+      <mesh position={[0, 0.88, -0.26]} rotation={[-0.1, 0, 0]} material={mats.oakWood}>
+        <boxGeometry args={[length, 0.78, 0.1]} />
       </mesh>
-      <mesh position={[-length / 2 + 0.1, 0.45, 0]} material={mats.oakWood}>
-        <boxGeometry args={[0.16, 0.9, 0.68]} />
+      {/* Kneeler rail */}
+      <mesh position={[0, 0.16, 0.32]} material={mats.oakWood}>
+        <boxGeometry args={[length - 0.2, 0.07, 0.2]} />
       </mesh>
-      <mesh position={[length / 2 - 0.1, 0.45, 0]} material={mats.oakWood}>
-        <boxGeometry args={[0.16, 0.9, 0.68]} />
-      </mesh>
+      {/* Left & Right Gothic Pew Ends with Pointed Finials */}
+      {[-length / 2 + 0.09, length / 2 - 0.09].map((ex, i) => (
+        <group key={i} position={[ex, 0, 0]}>
+          <mesh position={[0, 0.5, 0]} material={mats.oakWood}>
+            <boxGeometry args={[0.16, 1.0, 0.68]} />
+          </mesh>
+          <mesh position={[0, 1.12, -0.18]} material={mats.oakWood}>
+            <coneGeometry args={[0.14, 0.32, 4]} />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }
 
-/** Scholar's Oak Study Desk with open parchment manuscript & glowing candle */
+/** Scholar's Oak Study Desk with carved apron, V-shaped open parchment tome, crimson cover & brass candlestick */
 function StudyDesk({
   position,
   rotationY = 0,
@@ -573,31 +630,45 @@ function StudyDesk({
 }) {
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
-      <mesh position={[0, 0.84, 0]} material={mats.oakWood}>
-        <boxGeometry args={[2.2, 0.12, 1.15]} />
+      <mesh position={[0, 0.86, 0]} material={mats.oakWood}>
+        <boxGeometry args={[2.24, 0.11, 1.16]} />
+      </mesh>
+      <mesh position={[0, 0.74, 0]} material={mats.oakWood}>
+        <boxGeometry args={[1.95, 0.16, 0.94]} />
       </mesh>
       <mesh position={[-0.92, 0.42, 0]} material={mats.oakWood}>
-        <boxGeometry args={[0.18, 0.84, 0.95]} />
+        <boxGeometry args={[0.18, 0.84, 0.96]} />
       </mesh>
       <mesh position={[0.92, 0.42, 0]} material={mats.oakWood}>
-        <boxGeometry args={[0.18, 0.84, 0.95]} />
+        <boxGeometry args={[0.18, 0.84, 0.96]} />
       </mesh>
-      {/* Open parchment manuscript */}
-      <mesh position={[-0.25, 0.93, 0.05]} rotation={[0, 0.14, 0]} material={mats.parchment}>
-        <boxGeometry args={[0.62, 0.05, 0.44]} />
+      {/* Open Book: Crimson leather cover + angled left/right parchment pages */}
+      <group position={[-0.25, 0.93, 0.06]} rotation={[0, 0.15, 0]}>
+        <mesh material={mats.crimsonTapestry}>
+          <boxGeometry args={[0.68, 0.03, 0.46]} />
+        </mesh>
+        <mesh position={[-0.15, 0.03, 0]} rotation={[0, 0, -0.14]} material={mats.parchment}>
+          <boxGeometry args={[0.3, 0.03, 0.42]} />
+        </mesh>
+        <mesh position={[0.15, 0.03, 0]} rotation={[0, 0, 0.14]} material={mats.parchment}>
+          <boxGeometry args={[0.3, 0.03, 0.42]} />
+        </mesh>
+      </group>
+      {/* Brass candlestick + wax taper + flame */}
+      <mesh position={[0.68, 1.0, -0.22]} material={mats.gildedBronze}>
+        <cylinderGeometry args={[0.04, 0.11, 0.18, 6]} />
       </mesh>
-      {/* Brass candlestick + flame */}
-      <mesh position={[0.68, 1.04, -0.22]} material={mats.gildedBronze}>
-        <cylinderGeometry args={[0.06, 0.1, 0.28, 6]} />
+      <mesh position={[0.68, 1.16, -0.22]} material={mats.parchment}>
+        <cylinderGeometry args={[0.035, 0.038, 0.2, 5]} />
       </mesh>
-      <mesh position={[0.68, 1.24, -0.22]} material={mats.flameGlow}>
-        <sphereGeometry args={[0.08, 6, 6]} />
+      <mesh position={[0.68, 1.3, -0.22]} material={mats.flameGlow}>
+        <sphereGeometry args={[0.065, 5, 5]} />
       </mesh>
     </group>
   );
 }
 
-/** Tall Wrought-Iron Floor Candelabra */
+/** Tall 3-Branch Wrought-Iron Floor Candelabra with tripod base & 3 wax tapers */
 function FloorCandelabra({
   position,
   mats,
@@ -607,15 +678,29 @@ function FloorCandelabra({
 }) {
   return (
     <group position={position}>
+      {/* Tripod footed base */}
+      <mesh position={[0, 0.12, 0]} material={mats.wroughtIron}>
+        <cylinderGeometry args={[0.12, 0.34, 0.24, 6]} />
+      </mesh>
+      {/* Fluted iron stem */}
       <mesh position={[0, 1.05, 0]} material={mats.wroughtIron}>
-        <cylinderGeometry args={[0.06, 0.22, 2.1, 6]} />
+        <cylinderGeometry args={[0.045, 0.075, 1.9, 6]} />
       </mesh>
-      <mesh position={[0, 2.02, 0]} material={mats.wroughtIron}>
-        <boxGeometry args={[0.68, 0.08, 0.08]} />
+      {/* 3-branch cross-arm */}
+      <mesh position={[0, 1.94, 0]} material={mats.wroughtIron}>
+        <boxGeometry args={[0.74, 0.06, 0.06]} />
       </mesh>
-      <mesh position={[0, 2.2, 0]} material={mats.flameGlow}>
-        <sphereGeometry args={[0.14, 6, 6]} />
-      </mesh>
+      {/* 3 Wax Tapers + Flames */}
+      {[-0.32, 0, 0.32].map((tx, ti) => (
+        <group key={ti} position={[tx, ti === 1 ? 2.12 : 2.04, 0]}>
+          <mesh material={mats.parchment}>
+            <cylinderGeometry args={[0.035, 0.04, ti === 1 ? 0.28 : 0.2, 5]} />
+          </mesh>
+          <mesh position={[0, ti === 1 ? 0.19 : 0.15, 0]} material={mats.flameGlow}>
+            <sphereGeometry args={[0.07, 5, 5]} />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }
@@ -637,6 +722,7 @@ export function CastleChunkMesh({
   doorwayWidth,
   wallThickness,
   hasRoomBelow,
+  occupiedCells,
 }: {
   room: DreamRoom;
   mats: CastleMaterials;
@@ -648,6 +734,7 @@ export function CastleChunkMesh({
   openEdges?: Set<string>;
   hasRoomAbove?: boolean;
   hasRoomBelow: boolean;
+  occupiedCells?: Set<string>;
 }) {
   const sx = room.spanX ?? 1;
   const sy = room.spanY ?? 1;
@@ -771,13 +858,90 @@ export function CastleChunkMesh({
       );
     }
 
-    // Clean Sculpted 8m Gothic Castle Wall Bay — sparse tall 3D sky-facing clerestory windows (ONLY center bay of upper/tall walls!)
+    // Check if the grid cell directly outside this wall bay (and 1 cell beyond) is truly OPEN SKY (no room behind it!)
+    const gy = room.gridY ?? 0;
+    const ny = gy + fo;
+    const dxOut = dir === 'east' ? 1 : dir === 'west' ? -1 : 0;
+    const dzOut = dir === 'south' ? 1 : dir === 'north' ? -1 : 0;
+    const nx = isNS ? room.gridX + ci : dir === 'west' ? room.gridX - 1 : room.gridX + sx;
+    const nz = isNS ? (dir === 'north' ? room.gridZ - 1 : room.gridZ + sz) : room.gridZ + ci;
+    const facesOpenSky =
+      !!occupiedCells &&
+      !occupiedCells.has(`${nx},${ny},${nz}`) &&
+      !occupiedCells.has(`${nx + dxOut},${ny},${nz + dzOut}`);
+
+    // Carve a REAL OPEN-AIR tall gothic castle window ONLY when this bay truly faces the open sky!
     const wallSpan = isNS ? sx : sz;
-    const isCenterBay = ci === Math.floor(wallSpan / 2);
+    const isCenterBay = ci === Math.floor(wallSpan / 2) || (wallSpan >= 5 && (ci === 1 || ci === wallSpan - 2));
     const hasPortalOnWall = (room.portals ?? []).some((p) => p.dir === dir && p.floorOffset === fo);
-    const showTallSkyWindow = isCenterBay && !hasPortalOnWall && (fo === sy - 1);
-    const showTapestry = !showTallSkyWindow && (variant === 'colossal_cathedral' || variant === 'grand_nave_hall' || variant === 'sanctuary_apse') && ci % 2 === 0;
-    const showTomb = !showTallSkyWindow && (variant === 'dungeon_cellblock' || variant === 'sacrificial_hall' || variant === 'cistern_vault') && fo === 0 && ci % 2 === 0;
+    const showRealOpenWindow = facesOpenSky && isCenterBay && !hasPortalOnWall;
+    const showTapestry = !showRealOpenWindow && (variant === 'colossal_cathedral' || variant === 'grand_nave_hall' || variant === 'sanctuary_apse') && ci % 2 === 0;
+    const showTomb = !showRealOpenWindow && (variant === 'dungeon_cellblock' || variant === 'sacrificial_hall' || variant === 'cistern_vault') && fo === 0 && ci % 2 === 0;
+
+    if (showRealOpenWindow) {
+      // Physically carve a 2.4m wide × 4.0m tall OPEN-AIR gothic castle window you can actually look right out of!
+      const winW = 2.4;
+      const sideW = (cellSize - winW) / 2; // 2.8m left & right stone wall piers
+      const sideX = (winW + sideW) / 2;
+      const sillH = 1.9;
+      const winTop = 5.95;
+      const topH = Math.max(0.4, wallHeight - winTop);
+      const winH = winTop - sillH;
+      const winMidY = sillH + winH / 2;
+
+      return (
+        <group key={`${dir}_${ci}_${fo}`} position={[localX, localY, localZ]} rotation={[0, rotY, 0]}>
+          {/* Left & Right Solid Stone Wall Piers flanking the open window */}
+          <mesh position={[-sideX, wallHeight / 2, 0]} material={mats.ashlarWall}>
+            <boxGeometry args={[sideW, wallHeight, wallThickness]} />
+          </mesh>
+          <mesh position={[sideX, wallHeight / 2, 0]} material={mats.ashlarWall}>
+            <boxGeometry args={[sideW, wallHeight, wallThickness]} />
+          </mesh>
+          {/* Lower Stone Sill Wall (waist-high parapet) + Upper Stone Spandrel */}
+          <mesh position={[0, sillH / 2, 0]} material={mats.ashlarWall}>
+            <boxGeometry args={[winW + 0.08, sillH, wallThickness]} />
+          </mesh>
+          <mesh position={[0, winTop + topH / 2, 0]} material={mats.ashlarWall}>
+            <boxGeometry args={[winW + 0.08, topH, wallThickness]} />
+          </mesh>
+          {/* Sculpted Buttress Pilaster & Dado Plinth */}
+          <mesh position={[-cellSize / 2 + 0.28, wallHeight / 2, wallThickness / 2 + 0.2]} material={mats.carvedTrim}>
+            <boxGeometry args={[0.56, wallHeight, 0.4]} />
+          </mesh>
+          <mesh position={[0, 0.36, wallThickness / 2 + 0.1]} material={mats.carvedTrim}>
+            <boxGeometry args={[cellSize, 0.72, 0.2]} />
+          </mesh>
+          {/* Real 3D Carved Gothic Window Embrasure, Pointed Arch Shoulders & Slim Stone Mullions (100% OPEN TO THE SKY!) */}
+          <mesh position={[-winW / 2 - 0.1, winMidY, 0]} material={mats.carvedTrim}>
+            <boxGeometry args={[0.24, winH + 0.2, wallThickness + 0.22]} />
+          </mesh>
+          <mesh position={[winW / 2 + 0.1, winMidY, 0]} material={mats.carvedTrim}>
+            <boxGeometry args={[0.24, winH + 0.2, wallThickness + 0.22]} />
+          </mesh>
+          <mesh position={[0, sillH, 0]} material={mats.carvedTrim}>
+            <boxGeometry args={[winW + 0.56, 0.24, wallThickness + 0.3]} />
+          </mesh>
+          <mesh position={[0, winTop, 0]} material={mats.carvedTrim}>
+            <boxGeometry args={[winW + 0.56, 0.28, wallThickness + 0.26]} />
+          </mesh>
+          {/* Pointed gothic arch shoulders framing the top of the open view */}
+          <mesh position={[-0.68, winTop - 0.34, 0]} rotation={[0, 0, -0.58]} material={mats.carvedTrim}>
+            <boxGeometry args={[1.15, 0.26, wallThickness + 0.14]} />
+          </mesh>
+          <mesh position={[0.68, winTop - 0.34, 0]} rotation={[0, 0, 0.58]} material={mats.carvedTrim}>
+            <boxGeometry args={[1.15, 0.26, wallThickness + 0.14]} />
+          </mesh>
+          {/* Slim central stone mullion & upper transom bar */}
+          <mesh position={[0, winMidY, 0]} material={mats.carvedTrim}>
+            <boxGeometry args={[0.14, winH, 0.22]} />
+          </mesh>
+          <mesh position={[0, winMidY + 0.55, 0]} material={mats.carvedTrim}>
+            <boxGeometry args={[winW, 0.12, 0.22]} />
+          </mesh>
+        </group>
+      );
+    }
 
     return (
       <group key={`${dir}_${ci}_${fo}`} position={[localX, localY, localZ]} rotation={[0, rotY, 0]}>
@@ -792,35 +956,7 @@ export function CastleChunkMesh({
           <boxGeometry args={[cellSize, 0.72, 0.2]} />
         </mesh>
 
-        {showTallSkyWindow ? (
-          /* Actual Tall 3D Gothic Castle Clerestory Window reaching high toward the sky! */
-          <group position={[0, 4.35, wallThickness / 2 + 0.1]}>
-            {/* Recessed bright sky-facing glass pane */}
-            <mesh position={[0, 0, -0.02]} material={mats.lancetGlass}>
-              <planeGeometry args={[1.65, 3.6]} />
-            </mesh>
-            {/* Deep 3D carved stone window embrasure jambs, sill & pointed top */}
-            <mesh position={[-0.95, 0, 0.12]} material={mats.carvedTrim}>
-              <boxGeometry args={[0.28, 3.85, 0.34]} />
-            </mesh>
-            <mesh position={[0.95, 0, 0.12]} material={mats.carvedTrim}>
-              <boxGeometry args={[0.28, 3.85, 0.34]} />
-            </mesh>
-            <mesh position={[0, -1.9, 0.16]} material={mats.carvedTrim}>
-              <boxGeometry args={[2.25, 0.28, 0.44]} />
-            </mesh>
-            <mesh position={[0, 1.9, 0.14]} material={mats.carvedTrim}>
-              <boxGeometry args={[2.25, 0.32, 0.38]} />
-            </mesh>
-            {/* Real 3D stone vertical mullion + horizontal transom bar */}
-            <mesh position={[0, 0, 0.08]} material={mats.carvedTrim}>
-              <boxGeometry args={[0.14, 3.6, 0.18]} />
-            </mesh>
-            <mesh position={[0, 0.45, 0.08]} material={mats.carvedTrim}>
-              <boxGeometry args={[1.65, 0.14, 0.18]} />
-            </mesh>
-          </group>
-        ) : showTomb ? (
+        {showTomb ? (
           <mesh position={[0, 0.65, wallThickness / 2 + 0.45]} material={mats.darkBasalt}>
             <boxGeometry args={[2.9, 0.95, 0.8]} />
           </mesh>
@@ -1188,11 +1324,20 @@ export function CastleChunkMesh({
         if (prop.kind === 'astrolabe') {
           return (
             <group key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]}>
-              <mesh position={[0, 0.65, 0]} material={mats.carvedTrim}>
-                <cylinderGeometry args={[0.55, 0.72, 1.3, 8]} />
+              <mesh position={[0, 0.14, 0]} material={mats.carvedTrim}>
+                <cylinderGeometry args={[0.82, 0.92, 0.28, 8]} />
               </mesh>
-              <mesh position={[0, 1.65, 0]} rotation={[0.45, 0.3, 0]} material={mats.gildedBronze}>
-                <torusGeometry args={[0.62, 0.06, 6, 14]} />
+              <mesh position={[0, 0.72, 0]} material={mats.carvedTrim}>
+                <cylinderGeometry args={[0.48, 0.62, 1.05, 8]} />
+              </mesh>
+              <mesh position={[0, 1.68, 0]} rotation={[0.45, 0.3, 0]} material={mats.gildedBronze}>
+                <torusGeometry args={[0.64, 0.055, 6, 16]} />
+              </mesh>
+              <mesh position={[0, 1.68, 0]} rotation={[-0.5, 1.4, 0.3]} material={mats.gildedBronze}>
+                <torusGeometry args={[0.48, 0.045, 6, 14]} />
+              </mesh>
+              <mesh position={[0, 1.68, 0]} material={mats.darkBasalt}>
+                <sphereGeometry args={[0.16, 8, 8]} />
               </mesh>
             </group>
           );
@@ -1200,10 +1345,13 @@ export function CastleChunkMesh({
         if (prop.kind === 'brazier') {
           return (
             <group key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]}>
-              <mesh position={[0, 0.62, 0]} material={mats.darkBasalt}>
-                <cylinderGeometry args={[0.42, 0.52, 1.24, 8]} />
+              <mesh position={[0, 0.56, 0]} material={mats.carvedTrim}>
+                <cylinderGeometry args={[0.38, 0.54, 1.12, 8]} />
               </mesh>
-              <mesh position={[0, 1.38, 0]} material={mats.flameGlow}>
+              <mesh position={[0, 1.24, 0]} material={mats.wroughtIron}>
+                <cylinderGeometry args={[0.6, 0.34, 0.34, 8]} />
+              </mesh>
+              <mesh position={[0, 1.48, 0]} material={mats.flameGlow}>
                 <dodecahedronGeometry args={[0.28, 0]} />
               </mesh>
             </group>

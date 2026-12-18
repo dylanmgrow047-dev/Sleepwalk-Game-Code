@@ -1933,6 +1933,25 @@ export function DreamScene() {
     };
   }, [mats, dreamTextures, castleMats]);
 
+  const occupiedCells = useMemo(() => {
+    const set = new Set<string>();
+    if (!dream) return set;
+    for (const r of dream.rooms) {
+      const gy = r.gridY ?? 0;
+      const sx = r.spanX ?? 1;
+      const sy = r.spanY ?? 1;
+      const sz = r.spanZ ?? 1;
+      for (let dx = 0; dx < sx; dx++) {
+        for (let dy = 0; dy < sy; dy++) {
+          for (let dz = 0; dz < sz; dz++) {
+            set.add(`${r.gridX + dx},${gy + dy},${r.gridZ + dz}`);
+          }
+        }
+      }
+    }
+    return set;
+  }, [dream]);
+
   if (!dream) return null;
 
   const half = CELL_SIZE / 2 - 0.48;
@@ -1975,6 +1994,7 @@ export function DreamScene() {
             openEdges={openEdgesSet}
             hasRoomAbove={hasRoomAbove}
             hasRoomBelow={hasRoomBelow}
+            occupiedCells={occupiedCells}
           />
         );
       })}
