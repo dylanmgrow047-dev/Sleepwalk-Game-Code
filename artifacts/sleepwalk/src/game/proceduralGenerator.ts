@@ -1,0 +1,697 @@
+import type {
+  AABB,
+  DoorType,
+  DreamChest,
+  DreamDoor,
+  DreamMouth,
+  DreamPickup,
+  DreamRoom,
+  DreamStatue,
+  EntitySpawn,
+  EntityType,
+  GeneratedDream,
+  ItemId,
+  RoomType,
+  SymbolClue,
+} from './types';
+
+export const CELL_SIZE = 14;
+export const WALL_HEIGHT = 6.5;
+export const WALL_THICKNESS = 0.6;
+export const DOORWAY_WIDTH = 3.6;
+
+class SeededRNG {
+  private s: number;
+  constructor(seed: number) {
+    this.s = seed % 2147483647;
+    if (this.s <= 0) this.s += 2147483646;
+  }
+  next(): number {
+    this.s = (this.s * 16807) % 2147483647;
+    return (this.s - 1) / 2147483646;
+  }
+  int(min: number, max: number): number {
+    return Math.floor(this.next() * (max - min + 1)) + min;
+  }
+  pick<T>(arr: T[]): T {
+    return arr[Math.floor(this.next() * arr.length)];
+  }
+  shuffle<T>(arr: T[]): T[] {
+    const out = [...arr];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(this.next() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+}
+
+type Dir = 'north' | 'south' | 'east' | 'west';
+
+const DIRS: { dir: Dir; opp: Dir; dx: number; dz: number }[] = [
+  { dir: 'north', opp: 'south', dx: 0, dz: -1 },
+  { dir: 'south', opp: 'north', dx: 0, dz: 1 },
+  { dir: 'east', opp: 'west', dx: 1, dz: 0 },
+  { dir: 'west', opp: 'east', dx: -1, dz: 0 },
+];
+
+function coordKey(gx: number, gz: number) {
+  return `${gx},${gz}`;
+}
+
+/**
+ * Generates a validated, softlock-free Dream 1 (Cloud Monastery) labyrinth.
+ */
+export function generateDream1(baseSeed?: number): GeneratedDream {
+  const startSeed = baseSeed ?? Math.floor(Date.now() % 1000000) + Math.floor(Math.random() * 9999);
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const candidate = buildAttempt(startSeed + attempt * 7919);
+    if (validateDream(candidate)) {
+      return candidate;
+    }
+  }
+  return buildAttempt(startSeed);
+}
+
+function buildAttempt(seed: number): GeneratedDream {
+  const rng = new SeededRNG(seed);
+  const targetRooms = 17;
+
+  const roomsMap = new Map<string, DreamRoom>();
+  const rooms: DreamRoom[] = [];
+  const parentMap = new Map<string, string>();
+  const childrenMap = new Map<string, string[]>();
+
+  const createRoom = (gx: number, gz: number, depth: number, type: RoomType = 'hallway'): DreamRoom => {
+    const id = `room_${rooms.length}`;
+    // Subtle verticality in the Cloud Monastery — gentle steps up as you branch out
+    const elevation = 0;
+    const room: DreamRoom = {
+      id,
+      type,
+      gridX: gx,
+      gridZ: gz,
+      elevation,
+      center: { x: gx * CELL_SIZE, y: elevation, z: gz * CELL_SIZE },
+      size: { x: CELL_SIZE, y: WALL_HEIGHT, z: CELL_SIZE },
+      connections: {},
+      isCloud: false,
+      depth,
+    };
+    roomsMap.set(coordKey(gx, gz), room);
+    rooms.push(room);
+    childrenMap.set(id, []);
+    return room;
+  };
+
+  const startRoom = createRoom(0, 0, 0, 'start');
+  const frontier: DreamRoom[] = [startRoom];
+
+  // Build spanning tree with branching arms
+  while (rooms.length < targetRooms && frontier.length > 0) {
+    const parent = rng.next() < 0.65 ? frontier[frontier.length - 1] : rng.pick(frontier);
+    const shuffledDirs = rng.shuffle(DIRS);
+    let expanded = false;
+
+    for (const d of shuffledDirs) {
+      const nx = parent.gridX + d.dx;
+      const nz = parent.gridZ + d.dz;
+      // Keep labyrinth within a compact 7x7 bounding grid
+      if (Math.abs(nx) > 3 || Math.abs(nz) > 3) continue;
+      if (roomsMap.has(coordKey(nx, nz))) continue;
+
+      const child = createRoom(nx, nz, parent.depth + 1, 'hallway');
+      parent.connections[d.dir] = child.id;
+      child.connections[d.opp] = parent.id;
+      parentMap.set(child.id, parent.id);
+      childrenMap.get(parent.id)!.push(child.id);
+      frontier.push(child);
+      expanded = true;
+      break;
+    }
+
+    if (!expanded) {
+      const idx = frontier.indexOf(parent);
+      if (idx >= 0) frontier.splice(idx, 1);
+    }
+  }
+
+  // Compute subtree sizes so we can pick clean puzzle-gated branches without loops bypassing them
+  const nonStart = rooms.filter((r) => r.id !== startRoom.id);
+  const byDepthDesc = [...nonStart].sort((a, b) => b.depth - a.depth);
+
+  // Assign Exit Room at the deepest leaf
+  const exitRoom = byDepthDesc[0];
+  exitRoom.type = 'exit_room';
+
+  // Pick 3 Egg Rooms well-spread apart
+  const usedIds = new Set<string>([startRoom.id, exitRoom.id]);
+  const eggRooms: DreamRoom[] = [];
+  for (const r of rng.shuffle(nonStart)) {
+    if (usedIds.has(r.id)) continue;
+    if (r.depth >= 2 && eggRooms.length < 3) {
+      r.type = 'egg_room';
+      usedIds.add(r.id);
+      eggRooms.push(r);
+    }
+  }
+  while (eggRooms.length < 3) {
+    const r = nonStart.find((x) => !usedIds.has(x.id));
+    if (!r) break;
+    r.type = 'egg_room';
+    usedIds.add(r.id);
+    eggRooms.push(r);
+  }
+
+  // Pick 3 Mouth Rooms
+  const mouthRooms: DreamRoom[] = [];
+  for (const r of rng.shuffle(nonStart)) {
+    if (usedIds.has(r.id)) continue;
+    if (mouthRooms.length < 3) {
+      r.type = 'mouth_room';
+      usedIds.add(r.id);
+      mouthRooms.push(r);
+    }
+  }
+
+  // Pick 2 Statue Gallery rooms (for Small Angel Statue + Stone Statue entity paranoia)
+  const statueRooms: DreamRoom[] = [];
+  for (const r of rng.shuffle(nonStart)) {
+    if (usedIds.has(r.id)) continue;
+    if (statueRooms.length < 2) {
+      r.type = 'statue_gallery';
+      usedIds.add(r.id);
+      statueRooms.push(r);
+    }
+  }
+
+  // Pick 2 Cloud Bridge rooms (open floating cloud platforms!)
+  const cloudRooms: DreamRoom[] = [];
+  for (const r of rng.shuffle(nonStart)) {
+    if (usedIds.has(r.id)) continue;
+    if (cloudRooms.length < 2) {
+      r.type = 'cloud_bridge';
+      r.isCloud = true;
+      usedIds.add(r.id);
+      cloudRooms.push(r);
+    }
+  }
+
+  // Pick 2 Chest Rooms
+  const chestRooms: DreamRoom[] = [];
+  for (const r of rng.shuffle(nonStart)) {
+    if (usedIds.has(r.id)) continue;
+    if (chestRooms.length < 2) {
+      r.type = 'chest_room';
+      usedIds.add(r.id);
+      chestRooms.push(r);
+    }
+  }
+
+  // Remaining rooms become grand_hall or hallway
+  for (const r of nonStart) {
+    if (!usedIds.has(r.id)) {
+      r.type = rng.next() < 0.5 ? 'grand_hall' : 'hallway';
+      usedIds.add(r.id);
+    }
+  }
+
+  // Helper: get all descendants of a room in the spanning tree
+  const getSubtree = (rootId: string): Set<string> => {
+    const res = new Set<string>([rootId]);
+    const stack = [rootId];
+    while (stack.length) {
+      const curr = stack.pop()!;
+      for (const ch of childrenMap.get(curr) ?? []) {
+        res.add(ch);
+        stack.push(ch);
+      }
+    }
+    return res;
+  };
+
+  // Place 3 puzzle-locked doors on tree edges leading to Egg Rooms (or deeper branches)
+  // Guaranteed softlock-free: required items are ONLY placed in rooms NOT in that door's subtree!
+  const doors: DreamDoor[] = [];
+  const pickups: DreamPickup[] = [];
+  const symbolClues: SymbolClue[] = [];
+
+  const lockedSubtrees = new Set<string>();
+  const allPuzzleDoorTypes: DoorType[] = [
+    'dark_cloud',
+    'stone_wall',
+    'beetle_door',
+    'symbol_door',
+    'trap_door',
+  ];
+  const puzzleDoorTypes: DoorType[] = rng.shuffle(allPuzzleDoorTypes).slice(0, 3);
+
+  const gatedCandidates = rng.shuffle(
+    eggRooms.filter((r) => parentMap.has(r.id) && r.depth >= 2),
+  );
+
+  const getDoorTransform = (from: DreamRoom, to: DreamRoom) => {
+    const mx = (from.center.x + to.center.x) / 2;
+    const mz = (from.center.z + to.center.z) / 2;
+    const dx = to.gridX - from.gridX;
+    const rotationY = dx !== 0 ? Math.PI / 2 : 0;
+    return { position: { x: mx, y: from.elevation, z: mz }, rotationY };
+  };
+
+  const gatedRoomsInfo: { door: DreamDoor; subtree: Set<string> }[] = [];
+
+  for (let i = 0; i < Math.min(puzzleDoorTypes.length, gatedCandidates.length); i++) {
+    const targetRoom = gatedCandidates[i];
+    const parentId = parentMap.get(targetRoom.id)!;
+    const parentRoom = rooms.find((r) => r.id === parentId)!;
+    const doorType = puzzleDoorTypes[i];
+    const { position, rotationY } = getDoorTransform(parentRoom, targetRoom);
+
+    const door: DreamDoor = {
+      id: `door_${doors.length}`,
+      type: doorType,
+      position,
+      rotationY,
+      unlocked: false,
+      fromRoomId: parentRoom.id,
+      toRoomId: targetRoom.id,
+      symbolCode:
+        doorType === 'symbol_door'
+          ? rng.shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8]).slice(0, 3).sort((a, b) => a - b)
+          : undefined,
+    };
+    doors.push(door);
+    const sub = getSubtree(targetRoom.id);
+    sub.forEach((id) => lockedSubtrees.add(id));
+    gatedRoomsInfo.push({ door, subtree: sub });
+  }
+
+  // Always-accessible rooms (reachable from start without unlocking ANY puzzle door)
+  const freeRooms = rooms.filter((r) => !lockedSubtrees.has(r.id) && r.id !== startRoom.id);
+  const safeFreeRooms = freeRooms.length > 0 ? freeRooms : [startRoom];
+
+  const placeItemInRoom = (itemId: ItemId, room: DreamRoom, offsetX = 0, offsetZ = 0) => {
+    pickups.push({
+      id: `pickup_${pickups.length}`,
+      itemId,
+      position: {
+        x: room.center.x + offsetX,
+        y: room.elevation + 0.9,
+        z: room.center.z + offsetZ,
+      },
+      collected: false,
+      roomId: room.id,
+    });
+  };
+
+  // Place required puzzle items strictly in freeRooms so no circular lock can ever happen!
+  for (const { door } of gatedRoomsInfo) {
+    if (door.type === 'dark_cloud') {
+      placeItemInRoom('thunderbolt', rng.pick(safeFreeRooms), rng.int(-3, 3), rng.int(-3, 3));
+    } else if (door.type === 'beetle_door') {
+      placeItemInRoom('golden_sword', rng.pick(safeFreeRooms), rng.int(-3, 3), rng.int(-3, 3));
+    } else if (door.type === 'stone_wall') {
+      const freeStatueRoom =
+        statueRooms.find((r) => !lockedSubtrees.has(r.id)) ?? rng.pick(safeFreeRooms);
+      placeItemInRoom('small_angel_statue', freeStatueRoom, 2.2, 2.2);
+    } else if (door.type === 'trap_door') {
+      for (let c = 0; c < 3; c++) {
+        placeItemInRoom('candle', rng.pick(safeFreeRooms), rng.int(-3, 3), rng.int(-3, 3));
+      }
+    } else if (door.type === 'symbol_door' && door.symbolCode) {
+      // Place 3 glowing wall symbol clues in free rooms
+      for (let s = 0; s < 3; s++) {
+        const clueRoom = rng.pick(safeFreeRooms);
+        symbolClues.push({
+          id: `clue_${symbolClues.length}`,
+          symbolIndex: door.symbolCode[s],
+          position: {
+            x: clueRoom.center.x + (s - 1) * 2.5,
+            y: clueRoom.elevation + 2.2,
+            z: clueRoom.center.z - (CELL_SIZE / 2 - 0.8),
+          },
+          rotationY: 0,
+          discovered: false,
+          roomId: clueRoom.id,
+        });
+      }
+    }
+  }
+
+  // Place the 3 Dream Eggs in the 3 Egg Rooms
+  for (const er of eggRooms) {
+    placeItemInRoom('egg', er, 0, 0);
+  }
+
+  // Place 3 Mouths in the 3 Mouth Rooms
+  const mouths: DreamMouth[] = mouthRooms.map((mr, index) => ({
+    id: `mouth_${index}`,
+    index,
+    position: { x: mr.center.x, y: mr.elevation + 1.3, z: mr.center.z },
+    rotationY: rng.next() * Math.PI * 2,
+    fed: false,
+    roomId: mr.id,
+  }));
+
+  // Place Wooden Exit Door inside the Exit Room
+  const exitDoorId = `door_exit`;
+  doors.push({
+    id: exitDoorId,
+    type: 'wooden_exit',
+    position: { x: exitRoom.center.x, y: exitRoom.elevation, z: exitRoom.center.z },
+    rotationY: 0,
+    unlocked: false,
+    fromRoomId: exitRoom.id,
+    toRoomId: 'dream2_portal',
+  });
+
+  // Place 4 colored Chests + 4 matching Keys in accessible rooms
+  const chestColors: { color: DreamChest['color']; key: ItemId }[] = [
+    { color: 'red', key: 'key_red' },
+    { color: 'blue', key: 'key_blue' },
+    { color: 'gold', key: 'key_gold' },
+    { color: 'emerald', key: 'key_emerald' },
+  ];
+  const chestRewards: ItemId[] = rng.shuffle([
+    'crown_of_eyes',
+    'black_skull',
+    'legged_fish',
+    'golden_arrow',
+  ]);
+
+  const chests: DreamChest[] = chestColors.map((cc, idx) => {
+    const room = chestRooms[idx % chestRooms.length] ?? rng.pick(safeFreeRooms);
+    const offsetX = idx % 2 === 0 ? -3.2 : 3.2;
+    const offsetZ = idx < 2 ? -2.8 : 2.8;
+    // Place key in a free room
+    placeItemInRoom(cc.key, rng.pick(safeFreeRooms), rng.int(-4, 4), rng.int(-4, 4));
+    return {
+      id: `chest_${idx}`,
+      color: cc.color,
+      requiredKey: cc.key,
+      position: { x: room.center.x + offsetX, y: room.elevation, z: room.center.z + offsetZ },
+      rotationY: idx % 2 === 0 ? Math.PI / 4 : -Math.PI / 4,
+      opened: false,
+      rewardItemId: chestRewards[idx],
+      roomId: room.id,
+    };
+  });
+
+  // Place 2 Paintings + 1 loose Legged Fish in hallways for exploration reward
+  placeItemInRoom('painting', rng.pick(safeFreeRooms), -3.5, 2.5);
+  placeItemInRoom('painting', rng.pick(nonStart), 3.5, -2.5);
+  placeItemInRoom('legged_fish', startRoom, 3.2, -3.2);
+
+  // Randomized Entity Selection: select 3 of Dream 1's 5 entities
+  const allEntities: EntityType[] = [
+    'eye_spider',
+    'stone_statue',
+    'black_slug',
+    'cloud_man',
+    'hollow_monk',
+  ];
+  // Guarantee Eye Spider OR Stone Statue is in the 3 so there's a signature active threat
+  const primary = rng.next() < 0.7 ? 'eye_spider' : 'stone_statue';
+  const rest = rng.shuffle(allEntities.filter((e) => e !== primary)).slice(0, 2);
+  const selectedEntityTypes: EntityType[] = [primary, ...rest];
+
+  // Place statues in Egg Rooms and Statue Galleries
+  const statues: DreamStatue[] = [];
+  for (const er of eggRooms) {
+    for (let s = 0; s < 4; s++) {
+      const ang = (s / 4) * Math.PI * 2 + Math.PI / 4;
+      statues.push({
+        id: `statue_${statues.length}`,
+        position: {
+          x: er.center.x + Math.cos(ang) * 3.8,
+          y: er.elevation,
+          z: er.center.z + Math.sin(ang) * 3.8,
+        },
+        rotationY: ang + Math.PI,
+        isEntity: false,
+        roomId: er.id,
+      });
+    }
+  }
+  for (const sr of statueRooms) {
+    for (let s = 0; s < 4; s++) {
+      const sx = sr.center.x + (s % 2 === 0 ? -3.4 : 3.4);
+      const sz = sr.center.z + (s < 2 ? -3.4 : 3.4);
+      statues.push({
+        id: `statue_${statues.length}`,
+        position: { x: sx, y: sr.elevation, z: sz },
+        rotationY: rng.next() * Math.PI * 2,
+        isEntity: false,
+        roomId: sr.id,
+      });
+    }
+  }
+
+  // Spawn selected entities in rooms away from Start Room (depth >= 2)
+  const entityRooms = rng.shuffle(nonStart.filter((r) => r.depth >= 2));
+  const entitySpawns: EntitySpawn[] = selectedEntityTypes.map((type, idx) => {
+    const room =
+      type === 'stone_statue' && statueRooms[0]
+        ? statueRooms[0]
+        : type === 'cloud_man' && cloudRooms[0]
+          ? cloudRooms[0]
+          : entityRooms[idx % entityRooms.length] ?? nonStart[0];
+    return {
+      id: `entity_${idx}_${type}`,
+      type,
+      position: {
+        x: room.center.x + (type === 'stone_statue' ? 2.5 : 0),
+        y: room.elevation + (type === 'eye_spider' || type === 'black_slug' ? 2.1 : 0),
+        z: room.center.z + (type === 'stone_statue' ? -2.5 : 0),
+      },
+      roomId: room.id,
+    };
+  });
+
+  return {
+    seed,
+    rooms,
+    doors,
+    pickups,
+    chests,
+    mouths,
+    statues,
+    symbolClues,
+    entitySpawns,
+    selectedEntityTypes,
+    spawnPoint: { x: startRoom.center.x, y: startRoom.elevation + 1.7, z: startRoom.center.z + 2 },
+    exitDoorId,
+  };
+}
+
+/**
+ * BFS softlock validator: simulates exploring from Start Room, collecting accessible items,
+ * and unlocking doors iteratively until convergence. Guarantees all 3 eggs, 3 mouths, and exit are reachable.
+ */
+export function validateDream(dream: GeneratedDream): boolean {
+  const startRoom = dream.rooms.find((r) => r.type === 'start');
+  if (!startRoom) return false;
+
+  const visited = new Set<string>([startRoom.id]);
+  const owned = new Map<ItemId, number>();
+  const discoveredClues = new Set<number>();
+  const unlockedDoors = new Set<string>();
+
+  const doorBetween = (a: string, b: string) =>
+    dream.doors.find(
+      (d) =>
+        (d.fromRoomId === a && d.toRoomId === b) ||
+        (d.fromRoomId === b && d.toRoomId === a),
+    );
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+
+    // Collect items & clues in visited rooms
+    for (const p of dream.pickups) {
+      if (visited.has(p.roomId)) {
+        const key = `__collected_${p.id}`;
+        if (!unlockedDoors.has(key)) {
+          unlockedDoors.add(key);
+          owned.set(p.itemId, (owned.get(p.itemId) ?? 0) + 1);
+          changed = true;
+        }
+      }
+    }
+    for (const c of dream.symbolClues) {
+      if (visited.has(c.roomId) && !discoveredClues.has(c.symbolIndex)) {
+        discoveredClues.add(c.symbolIndex);
+        changed = true;
+      }
+    }
+
+    // Try expanding across connections
+    for (const rId of Array.from(visited)) {
+      const room = dream.rooms.find((r) => r.id === rId)!;
+      for (const neighborId of Object.values(room.connections)) {
+        if (!neighborId || visited.has(neighborId)) continue;
+        const door = doorBetween(rId, neighborId);
+        if (!door || unlockedDoors.has(door.id)) {
+          visited.add(neighborId);
+          changed = true;
+        } else {
+          let canOpen = false;
+          if (door.type === 'dark_cloud' && (owned.get('thunderbolt') ?? 0) >= 1) canOpen = true;
+          if (door.type === 'stone_wall' && (owned.get('small_angel_statue') ?? 0) >= 1) canOpen = true;
+          if (door.type === 'beetle_door' && (owned.get('golden_sword') ?? 0) >= 1) canOpen = true;
+          if (door.type === 'trap_door' && (owned.get('candle') ?? 0) >= 3) canOpen = true;
+          if (
+            door.type === 'symbol_door' &&
+            door.symbolCode &&
+            door.symbolCode.every((s) => discoveredClues.has(s))
+          ) {
+            canOpen = true;
+          }
+          if (canOpen) {
+            unlockedDoors.add(door.id);
+            visited.add(neighborId);
+            changed = true;
+          }
+        }
+      }
+    }
+  }
+
+  const reachableEggs = dream.pickups.filter((p) => p.itemId === 'egg' && visited.has(p.roomId)).length;
+  const reachableMouths = dream.mouths.filter((m) => visited.has(m.roomId)).length;
+  const exitRoom = dream.rooms.find((r) => r.type === 'exit_room');
+
+  return reachableEggs >= 3 && reachableMouths >= 3 && !!exitRoom && visited.has(exitRoom.id);
+}
+
+/**
+ * Builds AABB wall colliders and floor slabs for the generated Dream 1 labyrinth.
+ */
+export function buildDreamColliders(dream: GeneratedDream): { walls: AABB[]; floors: AABB[] } {
+  const walls: AABB[] = [];
+  const floors: AABB[] = [];
+  const half = CELL_SIZE / 2;
+  const t = WALL_THICKNESS / 2;
+  const doorHalf = DOORWAY_WIDTH / 2;
+
+  for (const room of dream.rooms) {
+    const { x, y, z } = room.center;
+
+    if (room.isCloud) {
+      // Cloud Bridge: central floating cloud island + narrow stone bridges to connected exits
+      floors.push({
+        minX: x - 3.6,
+        maxX: x + 3.6,
+        minY: y - 1,
+        maxY: y,
+        minZ: z - 3.6,
+        maxZ: z + 3.6,
+        isCloud: true,
+      });
+      if (room.connections.north) {
+        floors.push({ minX: x - 2, maxX: x + 2, minY: y - 1, maxY: y, minZ: z - half, maxZ: z - 3.0, isCloud: true });
+      }
+      if (room.connections.south) {
+        floors.push({ minX: x - 2, maxX: x + 2, minY: y - 1, maxY: y, minZ: z + 3.0, maxZ: z + half, isCloud: true });
+      }
+      if (room.connections.east) {
+        floors.push({ minX: x + 3.0, maxX: x + half, minY: y - 1, maxY: y, minZ: z - 2, maxZ: z + 2, isCloud: true });
+      }
+      if (room.connections.west) {
+        floors.push({ minX: x - half, maxX: x - 3.0, minY: y - 1, maxY: y, minZ: z - 2, maxZ: z + 2, isCloud: true });
+      }
+      // No outer walls on Cloud Bridge — open sky! Player can fall if they step off the clouds!
+      continue;
+    }
+
+    // Solid monastery floor
+    floors.push({
+      minX: x - half,
+      maxX: x + half,
+      minY: y - 1,
+      maxY: y,
+      minZ: z - half,
+      maxZ: z + half,
+    });
+
+    // Helper to add solid wall or wall with centered doorway
+    const addSideWall = (dir: Dir, hasConn: boolean) => {
+      if (dir === 'north' || dir === 'south') {
+        const wz = dir === 'north' ? z - half : z + half;
+        if (!hasConn) {
+          walls.push({ minX: x - half, maxX: x + half, minY: y, maxY: y + WALL_HEIGHT, minZ: wz - t, maxZ: wz + t });
+        } else {
+          walls.push({ minX: x - half, maxX: x - doorHalf, minY: y, maxY: y + WALL_HEIGHT, minZ: wz - t, maxZ: wz + t });
+          walls.push({ minX: x + doorHalf, maxX: x + half, minY: y, maxY: y + WALL_HEIGHT, minZ: wz - t, maxZ: wz + t });
+        }
+      } else {
+        const wx = dir === 'west' ? x - half : x + half;
+        if (!hasConn) {
+          walls.push({ minX: wx - t, maxX: wx + t, minY: y, maxY: y + WALL_HEIGHT, minZ: z - half, maxZ: z + half });
+        } else {
+          walls.push({ minX: wx - t, maxX: wx + t, minY: y, maxY: y + WALL_HEIGHT, minZ: z - half, maxZ: z - doorHalf });
+          walls.push({ minX: wx - t, maxX: wx + t, minY: y, maxY: y + WALL_HEIGHT, minZ: z + doorHalf, maxZ: z + half });
+        }
+      }
+    };
+
+    addSideWall('north', !!room.connections.north);
+    addSideWall('south', !!room.connections.south);
+    addSideWall('east', !!room.connections.east);
+    addSideWall('west', !!room.connections.west);
+  }
+
+  // Add locked puzzle doors as solid wall colliders until unlocked
+  for (const door of dream.doors) {
+    if (door.type === 'wooden_exit' || door.unlocked) continue;
+    const isX = Math.abs(door.rotationY) > 0.5;
+    walls.push({
+      minX: door.position.x - (isX ? 0.5 : doorHalf),
+      maxX: door.position.x + (isX ? 0.5 : doorHalf),
+      minY: door.position.y,
+      maxY: door.position.y + WALL_HEIGHT,
+      minZ: door.position.z - (isX ? doorHalf : 0.5),
+      maxZ: door.position.z + (isX ? doorHalf : 0.5),
+      doorId: door.id,
+    });
+  }
+
+  return { walls, floors };
+}
+
+/**
+ * Apartment Hub AABB colliders — small high-floor NYC apartment:
+ * Bedroom, Kitchen, Bathroom, Closet, Empty Room.
+ */
+export function buildApartmentColliders(): { walls: AABB[]; floors: AABB[] } {
+  const floors: AABB[] = [
+    { minX: -9, maxX: 9, minY: -1, maxY: 0, minZ: -8, maxZ: 8 },
+  ];
+  const walls: AABB[] = [
+    // Outer perimeter
+    { minX: -9.3, maxX: -8.7, minY: 0, maxY: 4, minZ: -8, maxZ: 8 }, // West (window wall)
+    { minX: 8.7, maxX: 9.3, minY: 0, maxY: 4, minZ: -8, maxZ: 8 },   // East (entrance wall)
+    { minX: -9, maxX: 9, minY: 0, maxY: 4, minZ: -8.3, maxZ: -7.7 }, // North
+    { minX: -9, maxX: 9, minY: 0, maxY: 4, minZ: 7.7, maxZ: 8.3 },   // South
+
+    // Interior divider between Bedroom (west: x < 0) and Kitchen/Hall (east: x > 0) with doorway z in [-1.5, 1.5]
+    { minX: -0.2, maxX: 0.2, minY: 0, maxY: 4, minZ: -8, maxZ: -1.6 },
+    { minX: -0.2, maxX: 0.2, minY: 0, maxY: 4, minZ: 1.6, maxZ: 8 },
+
+    // Bathroom wall in north-east (x: 4..9, z: -8..-2.5) with doorway x in [4.5, 6.3]
+    { minX: 3.8, maxX: 4.2, minY: 0, maxY: 4, minZ: -8, maxZ: -2.5 },
+    { minX: 6.4, maxX: 9, minY: 0, maxY: 4, minZ: -2.7, maxZ: -2.3 },
+
+    // Empty Room wall in south-east (x: 3.5..9, z: 2.5..8) with doorway x in [4.2, 6.0]
+    { minX: 3.3, maxX: 3.7, minY: 0, maxY: 4, minZ: 2.5, maxZ: 8 },
+    { minX: 6.1, maxX: 9, minY: 0, maxY: 4, minZ: 2.3, maxZ: 2.7 },
+
+    // Bed collider (bedroom next to window)
+    { minX: -8.4, maxX: -5.4, minY: 0, maxY: 1.1, minZ: -2.4, maxZ: 1.4 },
+    // Kitchen counter
+    { minX: 0.4, maxX: 3.4, minY: 0, maxY: 1.1, minZ: -7.7, maxZ: -6.3 },
+  ];
+
+  return { walls, floors };
+}

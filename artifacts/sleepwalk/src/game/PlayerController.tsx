@@ -1,0 +1,612 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useKeyboardControls } from '@react-three/drei';
+import * as THREE from 'three';
+import { useGameStore, ITEM_CATALOG } from './store';
+import {
+  buildApartmentColliders,
+  buildDreamColliders,
+  generateDream1,
+} from './proceduralGenerator';
+import { audioEngine } from './audio';
+import type { AABB, InteractPrompt } from './types';
+
+export enum Controls {
+  forward = 'forward',
+  back = 'back',
+  left = 'left',
+  right = 'right',
+  jump = 'jump',
+  sprint = 'sprint',
+  crouch = 'crouch',
+}
+
+const PLAYER_RADIUS = 0.42;
+const STAND_EYE = 1.7;
+const CROUCH_EYE = 1.05;
+const GRAVITY = 20;
+const JUMP_VEL = 7.4;
+
+function resolveHorizontal(pos: THREE.Vector3, nextX: number, nextZ: number, walls: AABB[]) {
+  let x = nextX;
+  let z = nextZ;
+
+  // Resolve X axis
+  for (const w of walls) {
+    if (pos.y + 0.2 > w.maxY || pos.y + 1.6 < w.minY) continue;
+    if (
+      x + PLAYER_RADIUS > w.minX &&
+      x - PLAYER_RADIUS < w.maxX &&
+      pos.z + PLAYER_RADIUS > w.minZ &&
+      pos.z - PLAYER_RADIUS < w.maxZ
+    ) {
+      x = pos.x;
+      break;
+    }
+  }
+
+  // Resolve Z axis
+  for (const w of walls) {
+    if (pos.y + 0.2 > w.maxY || pos.y + 1.6 < w.minY) continue;
+    if (
+      x + PLAYER_RADIUS > w.minX &&
+      x - PLAYER_RADIUS < w.maxX &&
+      z + PLAYER_RADIUS > w.minZ &&
+      z - PLAYER_RADIUS < w.maxZ
+    ) {
+      z = pos.z;
+      break;
+    }
+  }
+
+  return { x, z };
+}
+
+function getFloorHeight(x: number, z: number, currentY: number, floors: AABB[]): { y: number | null; isCloud: boolean } {
+  let best: number | null = null;
+  let isCloud = false;
+  for (const f of floors) {
+    if (x >= f.minX - 0.15 && x <= f.maxX + 0.15 && z >= f.minZ - 0.15 && z <= f.maxZ + 0.15) {
+      if (f.maxY <= currentY + 0.65 && (best === null || f.maxY > best)) {
+        best = f.maxY;
+        isCloud = !!f.isCloud;
+      }
+    }
+  }
+  return { y: best, isCloud };
+}
+
+export function PlayerController() {
+  const { camera, gl } = useThree();
+  const [, getControls] = useKeyboardControls<Controls>();
+
+  const scene = useGameStore((s) => s.scene);
+  const dream = useGameStore((s) => s.dream);
+
+  const posRef = useRef(new THREE.Vector3(-3.2, 0, 1.5));
+  const velYRef = useRef(0);
+  const groundedRef = useRef(true);
+  const yawRef = useRef(Math.PI * 0.45);
+  const pitchRef = useRef(0);
+  const eyeHeightRef = useRef(STAND_EYE);
+  const bobPhaseRef = useRef(0);
+  const stepAccumRef = useRef(0);
+  const lastSafePosRef = useRef(new THREE.Vector3(0, 0, 0));
+  const isDraggingRef = useRef(false);
+  const interactActionRef = useRef<(() => void) | null>(null);
+
+  const colliders = useMemo(() => {
+    if (scene === 'apartment') {
+      return buildApartmentColliders();
+    }
+    if (dream) {
+      return buildDreamColliders(dream);
+    }
+    return { walls: [], floors: [] };
+  }, [scene, dream]);
+
+  // Reset player position when switching between Apartment and Dream 1
+  useEffect(() => {
+    if (scene === 'apartment') {
+      posRef.current.set(-3.2, 0, 1.8);
+      lastSafePosRef.current.set(-3.2, 0, 1.8);
+      yawRef.current = Math.PI * 0.35;
+      pitchRef.current = 0;
+      velYRef.current = 0;
+    } else if (scene === 'dream1' && dream) {
+      posRef.current.set(dream.spawnPoint.x, 0, dream.spawnPoint.z);
+      lastSafePosRef.current.set(dream.spawnPoint.x, 0, dream.spawnPoint.z);
+      yawRef.current = 0;
+      pitchRef.current = 0;
+      velYRef.current = 0;
+    }
+  }, [scene, dream?.seed]);
+
+  // Pointer Lock + Drag-Look Fallback + E / X keybindings
+  useEffect(() => {
+    const dom = gl.domElement;
+
+    const onClick = () => {
+      const st = useGameStore.getState();
+      audioEngine.init();
+      if (st.phase === 'playing' && document.pointerLockElement !== dom) {
+        dom.requestPointerLock?.();
+      }
+    };
+
+    const onPointerLockChange = () => {
+      const locked = document.pointerLockElement === dom;
+      // Delay slightly so App.tsx's pause-on-unlock handler sees the prior pointerLocked state first
+      setTimeout(() => {
+        useGameStore.getState().setPointerLocked(locked);
+      }, 0);
+    };
+
+    const onMouseDown = () => {
+      if (useGameStore.getState().phase === 'playing' && document.pointerLockElement !== dom) {
+        isDraggingRef.current = true;
+      }
+    };
+    const onMouseUp = () => {
+      isDraggingRef.current = false;
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      const st = useGameStore.getState();
+      if (st.phase !== 'playing') return;
+      if (document.pointerLockElement !== dom && !isDraggingRef.current) return;
+      const sens = 0.0022 * st.mouseSensitivity;
+      yawRef.current -= e.movementX * sens;
+      pitchRef.current = Math.max(
+        -Math.PI * 0.44,
+        Math.min(Math.PI * 0.44, pitchRef.current - e.movementY * sens),
+      );
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const st = useGameStore.getState();
+      if (st.phase !== 'playing') return;
+      audioEngine.init();
+
+      if (e.code === 'KeyE') {
+        interactActionRef.current?.();
+      } else if (e.code === 'KeyX') {
+        st.activateCrownOfEyes();
+      }
+    };
+
+    dom.addEventListener('click', onClick);
+    document.addEventListener('pointerlockchange', onPointerLockChange);
+    window.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mouseup', onMouseUp);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      dom.removeEventListener('click', onClick);
+      document.removeEventListener('pointerlockchange', onPointerLockChange);
+      window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [gl]);
+
+  // Sync audio volume/mute with store
+  useEffect(() => {
+    return useGameStore.subscribe((st) => {
+      audioEngine.setSettings(st.muted, st.volume);
+    });
+  }, []);
+
+  useFrame((_, rawDelta) => {
+    const dt = Math.min(0.05, rawDelta);
+    const state = useGameStore.getState();
+    const now = performance.now();
+
+    state.tickEffects(dt);
+    audioEngine.updateAmbient(state.scene, state.terror, now);
+
+    // On title screen, gently sway camera in the apartment bedroom
+    if (state.phase === 'title') {
+      const t = now * 0.00035;
+      camera.position.set(-3.0 + Math.sin(t) * 0.4, 1.75, 2.2);
+      camera.lookAt(-6.5, 1.2, -0.5);
+      return;
+    }
+
+    if (state.phase !== 'playing') return;
+
+    const controls = getControls();
+    const crouching = controls.crouch;
+    const speedBoost = now < state.speedBoostUntil ? 1.55 : 1.0;
+    const sprinting = controls.sprint && !crouching;
+
+    const moveSpeed = (crouching ? 2.4 : sprinting ? 7.2 : 4.5) * speedBoost;
+
+    // Forward/Right vectors from yaw (moving forward goes where camera faces!)
+    const forward = new THREE.Vector3(-Math.sin(yawRef.current), 0, -Math.cos(yawRef.current));
+    const right = new THREE.Vector3(Math.cos(yawRef.current), 0, -Math.sin(yawRef.current));
+
+    const move = new THREE.Vector3();
+    if (controls.forward) move.add(forward);
+    if (controls.back) move.sub(forward);
+    if (controls.right) move.add(right);
+    if (controls.left) move.sub(right);
+
+    const isMoving = move.lengthSq() > 0.001;
+    if (isMoving) {
+      move.normalize().multiplyScalar(moveSpeed * dt);
+      const resolved = resolveHorizontal(
+        posRef.current,
+        posRef.current.x + move.x,
+        posRef.current.z + move.z,
+        colliders.walls,
+      );
+      posRef.current.x = resolved.x;
+      posRef.current.z = resolved.z;
+    }
+
+    // Gravity, Jumping, Grounding & Cloud Falls
+    const { y: floorY, isCloud } = getFloorHeight(
+      posRef.current.x,
+      posRef.current.z,
+      posRef.current.y,
+      colliders.floors,
+    );
+
+    if (controls.jump && groundedRef.current) {
+      velYRef.current = JUMP_VEL;
+      groundedRef.current = false;
+    }
+
+    velYRef.current -= GRAVITY * dt;
+    posRef.current.y += velYRef.current * dt;
+
+    if (floorY !== null && posRef.current.y <= floorY && velYRef.current <= 0) {
+      posRef.current.y = floorY;
+      velYRef.current = 0;
+      groundedRef.current = true;
+      if (!isCloud) {
+        lastSafePosRef.current.copy(posRef.current);
+      }
+    } else if (floorY === null) {
+      groundedRef.current = false;
+    }
+
+    // Fall off Cloud Bridge respawn
+    if (state.scene === 'dream1' && posRef.current.y < -6.5) {
+      audioEngine.playFall();
+      state.triggerFallRespawn();
+      posRef.current.copy(lastSafePosRef.current);
+      posRef.current.y += 0.5;
+      velYRef.current = 0;
+    }
+
+    // Noise level for Hollow Monk stealth detection
+    const noise = !isMoving
+      ? 0.02
+      : crouching
+        ? 0.1
+        : sprinting
+          ? 0.9
+          : 0.45;
+    if (
+      state.isCrouching !== crouching ||
+      state.isSprinting !== sprinting ||
+      Math.abs(state.noiseLevel - noise) > 0.15
+    ) {
+      state.setMovementFlags(crouching, sprinting, noise);
+    }
+
+    // Footstep audio & head bob
+    if (isMoving && groundedRef.current) {
+      const bobRate = sprinting ? 12 : crouching ? 5.5 : 8.5;
+      bobPhaseRef.current += dt * bobRate;
+      stepAccumRef.current += dt * (sprinting ? 2.6 : crouching ? 1.1 : 1.8);
+      if (stepAccumRef.current >= 1) {
+        stepAccumRef.current = 0;
+        audioEngine.playFootstep(sprinting, crouching, isCloud);
+      }
+    }
+
+    // Smooth crouch eye height + camera shake
+    const targetEye = crouching ? CROUCH_EYE : STAND_EYE;
+    eyeHeightRef.current = THREE.MathUtils.lerp(eyeHeightRef.current, targetEye, dt * 10);
+    const bobOffset = isMoving && groundedRef.current ? Math.sin(bobPhaseRef.current) * 0.055 : 0;
+
+    const shake = state.cameraShake * 0.18;
+    const shakeX = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+    const shakeY = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+
+    camera.position.set(
+      posRef.current.x + shakeX,
+      posRef.current.y + eyeHeightRef.current + bobOffset + shakeY,
+      posRef.current.z,
+    );
+
+    const euler = new THREE.Euler(pitchRef.current, yawRef.current, 0, 'YXZ');
+    camera.quaternion.setFromEuler(euler);
+
+    // === PROXIMITY & LOOK INTERACTION DETECTION ===
+    let bestPrompt: InteractPrompt | null = null;
+    let bestAction: (() => void) | null = null;
+    let bestDist = 3.5;
+
+    const checkTarget = (
+      tx: number,
+      ty: number,
+      tz: number,
+      maxDist: number,
+      prompt: InteractPrompt,
+      action: () => void,
+    ) => {
+      const d = Math.hypot(tx - camera.position.x, tz - camera.position.z);
+      if (d < maxDist && d < bestDist) {
+        // Also check loosely that target is in front of player (dot > 0.2)
+        const toTarget = new THREE.Vector3(
+          tx - camera.position.x,
+          ty - camera.position.y,
+          tz - camera.position.z,
+        ).normalize();
+        const lookDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        if (toTarget.dot(lookDir) > 0.25 || d < 1.6) {
+          bestDist = d;
+          bestPrompt = prompt;
+          bestAction = action;
+        }
+      }
+    };
+
+    if (state.scene === 'apartment') {
+      // Bed -> Enter Dream 1
+      checkTarget(
+        -6.9,
+        0.8,
+        -0.5,
+        3.4,
+        {
+          label: 'Sleep in Bed',
+          sublabel: 'Enter Dream I — The Cloud Monastery',
+          keyHint: 'E',
+          actionId: 'sleep_bed',
+        },
+        () => {
+          const generated = generateDream1();
+          state.enterDream1(generated);
+        },
+      );
+
+      // TV -> Change channel
+      checkTarget(
+        -0.65,
+        1.5,
+        -0.5,
+        3.2,
+        {
+          label: 'Change TV Channel',
+          sublabel: 'Cycle late-night broadcasts',
+          keyHint: 'E',
+          actionId: 'tv',
+        },
+        () => {
+          state.cycleTvChannel();
+          audioEngine.playPickup(false);
+        },
+      );
+
+      // Empty Room Paintings
+      checkTarget(
+        7.4,
+        1.0,
+        7.0,
+        3.2,
+        {
+          label: 'Inspect Paintings',
+          sublabel:
+            state.save.apartmentStage >= 2
+              ? 'The paint looks wet. The sky in the canvas is red.'
+              : 'Strange clouds and stone arches you do not remember painting.',
+          keyHint: 'E',
+          actionId: 'paintings',
+        },
+        () => {
+          state.pushToast(
+            state.save.apartmentStage >= 2
+              ? 'The paintings have shifted since you last woke up.'
+              : 'Dreamlike paintings of a monastery above the clouds.',
+            'normal',
+          );
+        },
+      );
+    } else if (state.scene === 'dream1' && state.dream) {
+      // Pickups
+      for (const p of state.dream.pickups) {
+        if (p.collected) continue;
+        const def = ITEM_CATALOG[p.itemId];
+        checkTarget(
+          p.position.x,
+          p.position.y,
+          p.position.z,
+          2.8,
+          {
+            label: `Pick up ${def.name}`,
+            sublabel: def.category === 'egg' ? 'Feed to one of the three Mouths' : undefined,
+            keyHint: 'E',
+            actionId: p.id,
+          },
+          () => {
+            state.collectPickup(p.id);
+            audioEngine.playPickup(p.itemId === 'egg');
+          },
+        );
+      }
+
+      // Chests
+      for (const c of state.dream.chests) {
+        if (c.opened) continue;
+        const req = ITEM_CATALOG[c.requiredKey];
+        checkTarget(
+          c.position.x,
+          c.position.y + 0.6,
+          c.position.z,
+          2.9,
+          {
+            label: `Open ${c.color.toUpperCase()} Chest`,
+            sublabel: state.hasItem(c.requiredKey) ? `Use ${req.name}` : `Requires ${req.name}`,
+            keyHint: 'E',
+            actionId: c.id,
+          },
+          () => {
+            if (state.openChest(c.id)) {
+              audioEngine.playDoorUnlock();
+            }
+          },
+        );
+      }
+
+      // Mouths
+      for (const m of state.dream.mouths) {
+        if (m.fed) continue;
+        const hasEgg = state.hasItem('egg');
+        checkTarget(
+          m.position.x,
+          m.position.y,
+          m.position.z,
+          3.2,
+          {
+            label: hasEgg ? 'Feed Dream Egg to Mouth' : 'Stone Mouth',
+            sublabel: hasEgg ? `Mouths fed: ${state.eggsFed}/3` : 'Requires a Dream Egg',
+            keyHint: 'E',
+            actionId: m.id,
+          },
+          () => {
+            if (state.feedMouth(m.id)) {
+              audioEngine.playMouthFeed();
+            }
+          },
+        );
+      }
+
+      // Symbol Clues on walls
+      for (const cl of state.dream.symbolClues) {
+        if (cl.discovered) continue;
+        checkTarget(
+          cl.position.x,
+          cl.position.y,
+          cl.position.z,
+          3.3,
+          {
+            label: 'Examine Carved Symbol',
+            sublabel: 'Record rune for the Symbol Door',
+            keyHint: 'E',
+            actionId: cl.id,
+          },
+          () => {
+            state.discoverSymbol(cl.id, cl.symbolIndex);
+            audioEngine.playPickup(false);
+          },
+        );
+      }
+
+      // Doors (Puzzle Doors + Wooden Exit Door)
+      for (const d of state.dream.doors) {
+        if (d.unlocked && d.type !== 'wooden_exit') continue;
+
+        if (d.type === 'wooden_exit') {
+          checkTarget(
+            d.position.x,
+            d.position.y + 1.8,
+            d.position.z,
+            3.3,
+            {
+              label: d.unlocked ? 'Open Wooden Exit Door' : 'Sealed Wooden Exit Door',
+              sublabel: d.unlocked
+                ? 'Escape Dream I'
+                : `Feed all 3 Mouths to unlock (${state.eggsFed}/3)`,
+              keyHint: 'E',
+              actionId: d.id,
+            },
+            () => {
+              if (!d.unlocked) {
+                state.pushToast(`The exit remains sealed. Feed all 3 Mouths (${state.eggsFed}/3).`, 'warning');
+              } else {
+                audioEngine.playDoorUnlock();
+                state.returnToApartment('escape');
+              }
+            },
+          );
+          continue;
+        }
+
+        const doorLabels: Record<string, { title: string; req: string }> = {
+          dark_cloud: { title: 'Dark Cloud Door', req: 'Requires Thunderbolt' },
+          trap_door: { title: 'Monastery Trap Door', req: 'Requires 3 Monastery Candles' },
+          stone_wall: { title: 'Sealed Stone Wall', req: 'Requires Small Angel Statue' },
+          symbol_door: { title: 'Symbol Door', req: 'Enter 3 correct runes' },
+          beetle_door: { title: 'Giant Beetle Door', req: 'Requires Golden Sword' },
+        };
+        const info = doorLabels[d.type];
+
+        checkTarget(
+          d.position.x,
+          d.position.y + 1.8,
+          d.position.z,
+          3.4,
+          {
+            label: info.title,
+            sublabel: info.req,
+            keyHint: 'E',
+            actionId: d.id,
+          },
+          () => {
+            if (d.type === 'dark_cloud') {
+              if (state.consumeItem('thunderbolt', 1)) {
+                state.unlockDoor(d.id);
+                audioEngine.playDoorUnlock();
+                state.pushToast('Thunderbolt shattered the Dark Cloud Door!', 'discovery');
+              } else {
+                state.pushToast('Requires a Thunderbolt.', 'warning');
+              }
+            } else if (d.type === 'trap_door') {
+              if (state.consumeItem('candle', 3)) {
+                state.unlockDoor(d.id);
+                audioEngine.playDoorUnlock();
+                state.pushToast('Three candles unsealed the Monastery Trap Door!', 'discovery');
+              } else {
+                state.pushToast(`Requires 3 Monastery Candles (have ${state.getItemCount('candle')}/3).`, 'warning');
+              }
+            } else if (d.type === 'stone_wall') {
+              if (state.consumeItem('small_angel_statue', 1)) {
+                state.unlockDoor(d.id);
+                audioEngine.playDoorUnlock();
+                state.pushToast('The Small Angel Statue sank into the pedestal. The wall parted!', 'discovery');
+              } else {
+                state.pushToast('Requires the Small Angel Statue (found near stone statues).', 'warning');
+              }
+            } else if (d.type === 'beetle_door') {
+              if (state.consumeItem('golden_sword', 1)) {
+                state.unlockDoor(d.id);
+                audioEngine.playDoorUnlock();
+                state.pushToast('You struck the Giant Scarab — it flew away!', 'discovery');
+              } else {
+                state.pushToast('Requires the Golden Sword.', 'warning');
+              }
+            } else if (d.type === 'symbol_door') {
+              state.openSymbolPuzzle(d.id);
+            }
+          },
+        );
+      }
+    }
+
+    interactActionRef.current = bestAction;
+    const prevId = state.interactPrompt?.actionId ?? null;
+    const nextId = (bestPrompt as InteractPrompt | null)?.actionId ?? null;
+    if (prevId !== nextId) {
+      state.setInteractPrompt(bestPrompt);
+    }
+  });
+
+  return null;
+}

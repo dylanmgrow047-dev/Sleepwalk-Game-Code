@@ -1,0 +1,712 @@
+import { create } from 'zustand';
+import type {
+  EntityType,
+  GamePhase,
+  GameScene,
+  GeneratedDream,
+  InteractPrompt,
+  InventoryItem,
+  ItemId,
+  PersistentSave,
+  ToastMessage,
+  Vec3,
+} from './types';
+
+const SAVE_KEY = 'sleepwalk_save_v1';
+
+export const ITEM_CATALOG: Record<ItemId, Omit<InventoryItem, 'count'>> = {
+  egg: {
+    id: 'egg',
+    name: 'Dream Egg',
+    description: 'Warm, pale, and faintly pulsing. Feed it to one of the three stone Mouths.',
+    category: 'egg',
+    color: '#f5efe0',
+  },
+  painting: {
+    id: 'painting',
+    name: 'Surreal Painting',
+    description: 'A strange canvas from the dream. Passively slows Terror buildup. Stacks.',
+    category: 'special',
+    color: '#d9a066',
+  },
+  black_skull: {
+    id: 'black_skull',
+    name: 'Black Skull',
+    description: 'Use to banish all active entities temporarily. Shakes reality and adds +18% Terror.',
+    category: 'special',
+    usable: true,
+    color: '#3a3540',
+  },
+  crown_of_eyes: {
+    id: 'crown_of_eyes',
+    name: 'Crown of Eyes',
+    description: 'Press X to turn invisible. Entities lose sight of you and Terror cannot rise.',
+    category: 'special',
+    usable: true,
+    color: '#e8c55a',
+  },
+  legged_fish: {
+    id: 'legged_fish',
+    name: 'Legged Fish',
+    description: 'One-time use. Releases a guide trail leading toward the nearest key item or egg.',
+    category: 'special',
+    usable: true,
+    color: '#7ab8c9',
+  },
+  golden_arrow: {
+    id: 'golden_arrow',
+    name: 'Golden Arrow',
+    description: 'One-time use. Grants a surge of sprint speed for 10 seconds to outrun pursuers.',
+    category: 'special',
+    usable: true,
+    color: '#f0c44d',
+  },
+  key_red: {
+    id: 'key_red',
+    name: 'Crimson Chest Key',
+    description: 'Opens the crimson monastery chest.',
+    category: 'key',
+    color: '#c94a4a',
+  },
+  key_blue: {
+    id: 'key_blue',
+    name: 'Cerulean Chest Key',
+    description: 'Opens the cerulean monastery chest.',
+    category: 'key',
+    color: '#4a8ec9',
+  },
+  key_gold: {
+    id: 'key_gold',
+    name: 'Gilded Chest Key',
+    description: 'Opens the gilded monastery chest.',
+    category: 'key',
+    color: '#d9b44a',
+  },
+  key_emerald: {
+    id: 'key_emerald',
+    name: 'Verdant Chest Key',
+    description: 'Opens the verdant monastery chest.',
+    category: 'key',
+    color: '#4ab87a',
+  },
+  thunderbolt: {
+    id: 'thunderbolt',
+    name: 'Thunderbolt',
+    description: 'Crackling relic. Shatters a Dark Cloud Door.',
+    category: 'puzzle',
+    color: '#9ecbff',
+  },
+  candle: {
+    id: 'candle',
+    name: 'Monastery Candle',
+    description: 'Three candles unseal a Monastery Trap Door.',
+    category: 'puzzle',
+    color: '#f2d398',
+  },
+  small_angel_statue: {
+    id: 'small_angel_statue',
+    name: 'Small Angel Statue',
+    description: 'Fits the pedestal on a sealed Stone Wall. Found among stone statues.',
+    category: 'puzzle',
+    color: '#d8d4cc',
+  },
+  golden_sword: {
+    id: 'golden_sword',
+    name: 'Golden Sword',
+    description: 'Drives away the Giant Scarab blocking the Beetle Door.',
+    category: 'puzzle',
+    color: '#f5cc51',
+  },
+};
+
+const DEFAULT_SAVE: PersistentSave = {
+  runsAttempted: 0,
+  dreamsCompleted: 0,
+  bestTimeSec: null,
+  apartmentStage: 0,
+  unlockedCrownOfEyes: false,
+  crownLevel: 1,
+  totalEggsFed: 0,
+  discoveredEntities: [],
+  tvChannel: 0,
+};
+
+function loadSave(): PersistentSave {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return { ...DEFAULT_SAVE };
+    return { ...DEFAULT_SAVE, ...JSON.parse(raw) };
+  } catch {
+    return { ...DEFAULT_SAVE };
+  }
+}
+
+function persistSave(save: PersistentSave) {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+let toastCounter = 1;
+
+export interface GameState {
+  scene: GameScene;
+  phase: GamePhase;
+  pointerLocked: boolean;
+
+  // Terror & player state
+  terror: number; // 0..100
+  isCrouching: boolean;
+  isSprinting: boolean;
+  noiseLevel: number; // 0..1 for Hollow Monk detection
+  invisibleUntil: number; // timestamp ms
+  invisibilityCooldownUntil: number;
+  speedBoostUntil: number;
+  entitiesBanishedUntil: number;
+  cameraShake: number; // 0..1
+  jumpscareFlash: number; // 0..1
+  fallFade: number; // 0..1
+  transitionText: string;
+
+  // Settings
+  muted: boolean;
+  volume: number;
+  mouseSensitivity: number;
+
+  // Dream 1 run state
+  dream: GeneratedDream | null;
+  runStartTime: number;
+  eggsCollected: number;
+  eggsFed: number;
+  exitUnlocked: boolean;
+  inventory: InventoryItem[];
+  activeSymbolDoorId: string | null;
+  discoveredSymbols: number[];
+  fishGuideTarget: Vec3 | null;
+  fishGuideUntil: number;
+
+  // UI state
+  interactPrompt: InteractPrompt | null;
+  toasts: ToastMessage[];
+
+  // Persistent progression
+  save: PersistentSave;
+
+  // Actions
+  setPhase: (phase: GamePhase) => void;
+  setPointerLocked: (locked: boolean) => void;
+  setInteractPrompt: (prompt: InteractPrompt | null) => void;
+  pushToast: (text: string, tone?: ToastMessage['tone']) => void;
+  setMovementFlags: (isCrouching: boolean, isSprinting: boolean, noiseLevel: number) => void;
+
+  // Terror & effects
+  addTerror: (amount: number, source?: string) => void;
+  tickEffects: (dt: number) => void;
+  triggerJumpscare: (terrorAmount: number, entityType?: EntityType) => void;
+  triggerFallRespawn: () => void;
+
+  // Inventory & items
+  addItem: (itemId: ItemId, count?: number) => void;
+  consumeItem: (itemId: ItemId, count?: number) => boolean;
+  hasItem: (itemId: ItemId, count?: number) => boolean;
+  getItemCount: (itemId: ItemId) => number;
+  useItem: (itemId: ItemId) => void;
+  activateCrownOfEyes: () => void;
+
+  // World interactions
+  enterDream1: (dream: GeneratedDream) => void;
+  returnToApartment: (reason: 'terror' | 'escape' | 'manual') => void;
+  collectPickup: (pickupId: string) => void;
+  openChest: (chestId: string) => boolean;
+  feedMouth: (mouthId: string) => boolean;
+  unlockDoor: (doorId: string) => void;
+  openSymbolPuzzle: (doorId: string) => void;
+  discoverSymbol: (clueId: string, symbolIndex: number) => void;
+  cycleTvChannel: () => void;
+
+  // Settings & save
+  setMuted: (muted: boolean) => void;
+  setVolume: (volume: number) => void;
+  setMouseSensitivity: (sens: number) => void;
+  resetSave: () => void;
+}
+
+export const useGameStore = create<GameState>((set, get) => ({
+  scene: 'apartment',
+  phase: 'title',
+  pointerLocked: false,
+
+  terror: 0,
+  isCrouching: false,
+  isSprinting: false,
+  noiseLevel: 0,
+  invisibleUntil: 0,
+  invisibilityCooldownUntil: 0,
+  speedBoostUntil: 0,
+  entitiesBanishedUntil: 0,
+  cameraShake: 0,
+  jumpscareFlash: 0,
+  fallFade: 0,
+  transitionText: '',
+
+  muted: false,
+  volume: 0.7,
+  mouseSensitivity: 1.0,
+
+  dream: null,
+  runStartTime: 0,
+  eggsCollected: 0,
+  eggsFed: 0,
+  exitUnlocked: false,
+  inventory: [],
+  activeSymbolDoorId: null,
+  discoveredSymbols: [],
+  fishGuideTarget: null,
+  fishGuideUntil: 0,
+
+  interactPrompt: null,
+  toasts: [],
+
+  save: loadSave(),
+
+  setPhase: (phase) => set({ phase }),
+  setPointerLocked: (pointerLocked) => set({ pointerLocked }),
+  setInteractPrompt: (interactPrompt) => set({ interactPrompt }),
+
+  pushToast: (text, tone = 'normal') => {
+    const id = toastCounter++;
+    set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, tone }] }));
+    setTimeout(() => {
+      set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+    }, 3800);
+  },
+
+  setMovementFlags: (isCrouching, isSprinting, noiseLevel) =>
+    set({ isCrouching, isSprinting, noiseLevel }),
+
+  addTerror: (amount) => {
+    const state = get();
+    if (state.scene !== 'dream1' || state.phase !== 'playing') return;
+    const now = performance.now();
+    if (amount > 0 && now < state.invisibleUntil) return; // Crown of Eyes blocks Terror increase
+
+    let adjusted = amount;
+    if (amount > 0) {
+      const paintings = state.getItemCount('painting');
+      // Each painting slows terror buildup by 15% (capped at 60% reduction)
+      const factor = Math.max(0.4, 1 - paintings * 0.15);
+      adjusted = amount * factor;
+    }
+
+    const next = Math.max(0, Math.min(100, state.terror + adjusted));
+    if (next >= 100) {
+      set({ terror: 100, phase: 'waking_up', jumpscareFlash: 1, cameraShake: 1 });
+      setTimeout(() => {
+        get().returnToApartment('terror');
+      }, 2400);
+    } else {
+      set({ terror: next });
+    }
+  },
+
+  tickEffects: (dt) => {
+    const state = get();
+    const updates: Partial<GameState> = {};
+    if (state.cameraShake > 0) {
+      updates.cameraShake = Math.max(0, state.cameraShake - dt * 1.8);
+    }
+    if (state.jumpscareFlash > 0) {
+      updates.jumpscareFlash = Math.max(0, state.jumpscareFlash - dt * 1.5);
+    }
+    if (state.fallFade > 0) {
+      updates.fallFade = Math.max(0, state.fallFade - dt * 1.2);
+    }
+    // Natural slow terror recovery when in Dream 1 and playing
+    if (state.scene === 'dream1' && state.phase === 'playing' && state.terror > 0 && state.terror < 100) {
+      const recoveryRate = 0.55 + state.getItemCount('painting') * 0.25;
+      updates.terror = Math.max(0, state.terror - recoveryRate * dt);
+    }
+    if (Object.keys(updates).length > 0) {
+      set(updates);
+    }
+  },
+
+  triggerJumpscare: (terrorAmount, entityType) => {
+    const state = get();
+    if (state.phase !== 'playing') return;
+    if (performance.now() < state.invisibleUntil) return;
+
+    if (entityType && !state.save.discoveredEntities.includes(entityType)) {
+      const nextSave: PersistentSave = {
+        ...state.save,
+        discoveredEntities: [...state.save.discoveredEntities, entityType],
+      };
+      persistSave(nextSave);
+      set({ save: nextSave });
+    }
+
+    set({ cameraShake: 0.9, jumpscareFlash: 0.85 });
+    state.addTerror(terrorAmount, entityType);
+  },
+
+  triggerFallRespawn: () => {
+    set({ fallFade: 1 });
+    get().addTerror(8, 'fall');
+    get().pushToast('You fell through the clouds... (+Terror)', 'warning');
+  },
+
+  addItem: (itemId, count = 1) => {
+    const def = ITEM_CATALOG[itemId];
+    if (!def) return;
+    set((s) => {
+      const existing = s.inventory.find((i) => i.id === itemId);
+      let nextInv: InventoryItem[];
+      if (existing) {
+        nextInv = s.inventory.map((i) =>
+          i.id === itemId ? { ...i, count: i.count + count } : i,
+        );
+      } else {
+        nextInv = [...s.inventory, { ...def, count }];
+      }
+      return { inventory: nextInv };
+    });
+
+    if (itemId === 'crown_of_eyes') {
+      const save = get().save;
+      const nextSave: PersistentSave = {
+        ...save,
+        unlockedCrownOfEyes: true,
+        crownLevel: save.unlockedCrownOfEyes ? save.crownLevel + 1 : 1,
+      };
+      persistSave(nextSave);
+      set({ save: nextSave });
+    }
+  },
+
+  consumeItem: (itemId, count = 1) => {
+    const current = get().getItemCount(itemId);
+    if (current < count) return false;
+    set((s) => ({
+      inventory: s.inventory
+        .map((i) => (i.id === itemId ? { ...i, count: i.count - count } : i))
+        .filter((i) => i.count > 0),
+    }));
+    return true;
+  },
+
+  hasItem: (itemId, count = 1) => get().getItemCount(itemId) >= count,
+
+  getItemCount: (itemId) => {
+    const item = get().inventory.find((i) => i.id === itemId);
+    return item ? item.count : 0;
+  },
+
+  useItem: (itemId) => {
+    const state = get();
+    if (state.scene !== 'dream1') {
+      state.pushToast('That can only be used inside a Dream.', 'normal');
+      return;
+    }
+    if (itemId === 'crown_of_eyes') {
+      state.activateCrownOfEyes();
+      return;
+    }
+    if (itemId === 'black_skull') {
+      if (!state.consumeItem('black_skull', 1)) return;
+      const now = performance.now();
+      set({
+        entitiesBanishedUntil: now + 18000,
+        cameraShake: 1.0,
+      });
+      state.addTerror(18, 'black_skull');
+      state.pushToast('The Black Skull shatters. Entities recoil into the fog! (+Terror)', 'warning');
+      return;
+    }
+    if (itemId === 'golden_arrow') {
+      if (!state.consumeItem('golden_arrow', 1)) return;
+      set({ speedBoostUntil: performance.now() + 10000 });
+      state.pushToast('Golden Arrow: Surge of speed for 10 seconds!', 'discovery');
+      return;
+    }
+    if (itemId === 'legged_fish') {
+      if (!state.dream) return;
+      if (!state.consumeItem('legged_fish', 1)) return;
+      // Find nearest uncollected egg, else nearest puzzle item, else nearest unfed mouth, else exit
+      const egg = state.dream.pickups.find((p) => !p.collected && p.itemId === 'egg');
+      const puzzle = state.dream.pickups.find(
+        (p) => !p.collected && ITEM_CATALOG[p.itemId].category === 'puzzle',
+      );
+      const mouth = state.dream.mouths.find((m) => !m.fed);
+      const exitDoor = state.dream.doors.find((d) => d.id === state.dream?.exitDoorId);
+
+      const target = egg?.position ?? puzzle?.position ?? mouth?.position ?? exitDoor?.position ?? null;
+      if (target) {
+        set({
+          fishGuideTarget: target,
+          fishGuideUntil: performance.now() + 25000,
+        });
+        state.pushToast('The Legged Fish skitters ahead, leaving a glowing trail.', 'discovery');
+      }
+      return;
+    }
+  },
+
+  activateCrownOfEyes: () => {
+    const state = get();
+    if (state.scene !== 'dream1' || state.phase !== 'playing') return;
+    const hasCrown = state.hasItem('crown_of_eyes') || state.save.unlockedCrownOfEyes;
+    if (!hasCrown) {
+      state.pushToast('You have not found the Crown of Eyes yet.', 'normal');
+      return;
+    }
+    const now = performance.now();
+    if (now < state.invisibleUntil) return;
+    if (now < state.invisibilityCooldownUntil) {
+      const left = Math.ceil((state.invisibilityCooldownUntil - now) / 1000);
+      state.pushToast(`Crown of Eyes recharging (${left}s)...`, 'normal');
+      return;
+    }
+    const durationMs = 7000 + (state.save.crownLevel - 1) * 2000;
+    set({
+      invisibleUntil: now + durationMs,
+      invisibilityCooldownUntil: now + durationMs + 14000,
+    });
+    state.pushToast(`Crown of Eyes active — Invisible for ${Math.round(durationMs / 1000)}s.`, 'discovery');
+  },
+
+  enterDream1: (dream) => {
+    const save = get().save;
+    const nextSave: PersistentSave = {
+      ...save,
+      runsAttempted: save.runsAttempted + 1,
+    };
+    persistSave(nextSave);
+
+    const startInv: InventoryItem[] = [];
+    if (nextSave.unlockedCrownOfEyes) {
+      startInv.push({ ...ITEM_CATALOG.crown_of_eyes, count: 1 });
+    }
+
+    set({
+      save: nextSave,
+      phase: 'transitioning',
+      transitionText: 'DREAM I — THE CLOUD MONASTERY',
+      dream,
+      terror: 0,
+      eggsCollected: 0,
+      eggsFed: 0,
+      exitUnlocked: false,
+      inventory: startInv,
+      discoveredSymbols: [],
+      activeSymbolDoorId: null,
+      fishGuideTarget: null,
+      fishGuideUntil: 0,
+      invisibleUntil: 0,
+      invisibilityCooldownUntil: 0,
+      speedBoostUntil: 0,
+      entitiesBanishedUntil: 0,
+      interactPrompt: null,
+    });
+
+    setTimeout(() => {
+      set({
+        scene: 'dream1',
+        phase: 'playing',
+        runStartTime: performance.now(),
+        transitionText: '',
+      });
+      get().pushToast('Find 3 Eggs. Feed them to 3 Mouths. Escape through the Wooden Door.', 'normal');
+    }, 1800);
+  },
+
+  returnToApartment: (reason) => {
+    const state = get();
+    const save = state.save;
+    let nextStage = save.apartmentStage;
+    let dreamsCompleted = save.dreamsCompleted;
+    let bestTimeSec = save.bestTimeSec;
+
+    if (reason === 'escape') {
+      dreamsCompleted += 1;
+      nextStage = Math.min(3, Math.max(nextStage + 1, 2));
+      const elapsed = Math.round((performance.now() - state.runStartTime) / 1000);
+      if (bestTimeSec === null || elapsed < bestTimeSec) {
+        bestTimeSec = elapsed;
+      }
+    } else if (reason === 'terror') {
+      nextStage = Math.min(3, Math.max(nextStage, 1));
+    }
+
+    const nextSave: PersistentSave = {
+      ...save,
+      dreamsCompleted,
+      bestTimeSec,
+      apartmentStage: nextStage,
+    };
+    persistSave(nextSave);
+
+    set({
+      save: nextSave,
+      scene: 'apartment',
+      phase: reason === 'escape' ? 'dream_complete' : 'playing',
+      dream: null,
+      terror: 0,
+      jumpscareFlash: 0,
+      cameraShake: 0,
+      fallFade: 0,
+      inventory: [],
+      eggsCollected: 0,
+      eggsFed: 0,
+      exitUnlocked: false,
+      activeSymbolDoorId: null,
+      discoveredSymbols: [],
+      fishGuideTarget: null,
+      interactPrompt: null,
+    });
+
+    if (reason === 'terror') {
+      get().pushToast('You gasped awake in your apartment. Something lingered.', 'danger');
+    }
+  },
+
+  collectPickup: (pickupId) => {
+    const state = get();
+    if (!state.dream) return;
+    const pickup = state.dream.pickups.find((p) => p.id === pickupId);
+    if (!pickup || pickup.collected) return;
+
+    const updatedPickups = state.dream.pickups.map((p) =>
+      p.id === pickupId ? { ...p, collected: true } : p,
+    );
+    set({
+      dream: { ...state.dream, pickups: updatedPickups },
+      eggsCollected: pickup.itemId === 'egg' ? state.eggsCollected + 1 : state.eggsCollected,
+    });
+    state.addItem(pickup.itemId, 1);
+    const def = ITEM_CATALOG[pickup.itemId];
+    state.pushToast(`Picked up ${def.name}`, pickup.itemId === 'egg' ? 'discovery' : 'normal');
+  },
+
+  openChest: (chestId) => {
+    const state = get();
+    if (!state.dream) return false;
+    const chest = state.dream.chests.find((c) => c.id === chestId);
+    if (!chest || chest.opened) return false;
+    if (!state.hasItem(chest.requiredKey)) {
+      const keyDef = ITEM_CATALOG[chest.requiredKey];
+      state.pushToast(`Requires ${keyDef.name}.`, 'warning');
+      return false;
+    }
+    state.consumeItem(chest.requiredKey, 1);
+    const updatedChests = state.dream.chests.map((c) =>
+      c.id === chestId ? { ...c, opened: true } : c,
+    );
+    set({ dream: { ...state.dream, chests: updatedChests } });
+    state.addItem(chest.rewardItemId, 1);
+    const reward = ITEM_CATALOG[chest.rewardItemId];
+    state.pushToast(`Chest opened! Found ${reward.name}.`, 'discovery');
+    return true;
+  },
+
+  feedMouth: (mouthId) => {
+    const state = get();
+    if (!state.dream) return false;
+    const mouth = state.dream.mouths.find((m) => m.id === mouthId);
+    if (!mouth || mouth.fed) return false;
+    if (!state.consumeItem('egg', 1)) {
+      state.pushToast('The Mouth waits silently. It wants a Dream Egg.', 'warning');
+      return false;
+    }
+
+    const updatedMouths = state.dream.mouths.map((m) =>
+      m.id === mouthId ? { ...m, fed: true } : m,
+    );
+    const nextFed = state.eggsFed + 1;
+    const unlockExit = nextFed >= 3;
+
+    const updatedDoors = unlockExit
+      ? state.dream.doors.map((d) =>
+          d.id === state.dream!.exitDoorId ? { ...d, unlocked: true } : d,
+        )
+      : state.dream.doors;
+
+    const nextSave: PersistentSave = {
+      ...state.save,
+      totalEggsFed: state.save.totalEggsFed + 1,
+    };
+    persistSave(nextSave);
+
+    set({
+      save: nextSave,
+      dream: { ...state.dream, mouths: updatedMouths, doors: updatedDoors },
+      eggsFed: nextFed,
+      exitUnlocked: unlockExit,
+      cameraShake: 0.35,
+    });
+
+    if (unlockExit) {
+      state.pushToast('All 3 Mouths are sated! The Wooden Exit Door has unlocked!', 'discovery');
+    } else {
+      state.pushToast(`Mouth fed (${nextFed}/3). A distant latch echoes...`, 'discovery');
+    }
+    return true;
+  },
+
+  unlockDoor: (doorId) => {
+    const state = get();
+    if (!state.dream) return;
+    const updatedDoors = state.dream.doors.map((d) =>
+      d.id === doorId ? { ...d, unlocked: true } : d,
+    );
+    set({
+      dream: { ...state.dream, doors: updatedDoors },
+      activeSymbolDoorId: state.activeSymbolDoorId === doorId ? null : state.activeSymbolDoorId,
+      phase: state.phase === 'symbol_puzzle' ? 'playing' : state.phase,
+    });
+  },
+
+  openSymbolPuzzle: (doorId) => {
+    set({ activeSymbolDoorId: doorId, phase: 'symbol_puzzle' });
+    if (document.pointerLockElement) {
+      document.exitPointerLock();
+    }
+  },
+
+  discoverSymbol: (clueId, symbolIndex) => {
+    const state = get();
+    if (!state.dream) return;
+    const updatedClues = state.dream.symbolClues.map((c) =>
+      c.id === clueId ? { ...c, discovered: true } : c,
+    );
+    const nextDiscovered = state.discoveredSymbols.includes(symbolIndex)
+      ? state.discoveredSymbols
+      : [...state.discoveredSymbols, symbolIndex];
+    set({
+      dream: { ...state.dream, symbolClues: updatedClues },
+      discoveredSymbols: nextDiscovered,
+    });
+    state.pushToast(`Symbol #${symbolIndex + 1} recorded (${nextDiscovered.length}/3 found).`, 'discovery');
+  },
+
+  cycleTvChannel: () => {
+    const save = get().save;
+    const nextSave: PersistentSave = {
+      ...save,
+      tvChannel: (save.tvChannel + 1) % 4,
+    };
+    persistSave(nextSave);
+    set({ save: nextSave });
+  },
+
+  setMuted: (muted) => set({ muted }),
+  setVolume: (volume) => set({ volume }),
+  setMouseSensitivity: (mouseSensitivity) => set({ mouseSensitivity }),
+
+  resetSave: () => {
+    persistSave({ ...DEFAULT_SAVE });
+    set({ save: { ...DEFAULT_SAVE } });
+    get().pushToast('Saved progression reset.', 'normal');
+  },
+}));

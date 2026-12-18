@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Sleepwalk — 3D Horror Game"
+description = "A playable 3D first-person horror game where players start in a persistent New York apartment hub, sleep to enter procedurally generated surreal Dreams, manage Terror as the nightmare reveals itself, solve door puzzles, evade randomized entities, feed three eggs to three mouths, and escape."
+version = "1.0.0"
+id = "artifacts/sleepwalk"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19950
+
+[services.development]
+run = "pnpm --filter @workspace/sleepwalk run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/sleepwalk", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/sleepwalk/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19950"
+BASE_PATH = "/"

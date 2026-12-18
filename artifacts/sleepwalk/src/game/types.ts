@@ -1,0 +1,204 @@
+export type GameScene = 'apartment' | 'dream1';
+
+export type GamePhase =
+  | 'title'
+  | 'playing'
+  | 'paused'
+  | 'transitioning'
+  | 'symbol_puzzle'
+  | 'inventory'
+  | 'waking_up'
+  | 'dream_complete';
+
+export type ItemCategory = 'key' | 'puzzle' | 'special' | 'egg';
+
+export type ItemId =
+  | 'egg'
+  | 'painting'
+  | 'black_skull'
+  | 'crown_of_eyes'
+  | 'legged_fish'
+  | 'golden_arrow'
+  | 'key_red'
+  | 'key_blue'
+  | 'key_gold'
+  | 'key_emerald'
+  | 'thunderbolt'
+  | 'candle'
+  | 'small_angel_statue'
+  | 'golden_sword';
+
+export interface InventoryItem {
+  id: ItemId;
+  name: string;
+  description: string;
+  category: ItemCategory;
+  count: number;
+  usable?: boolean;
+  color?: string;
+}
+
+export type DoorType =
+  | 'dark_cloud'
+  | 'trap_door'
+  | 'stone_wall'
+  | 'symbol_door'
+  | 'beetle_door'
+  | 'wooden_exit';
+
+export type EntityType =
+  | 'eye_spider'
+  | 'stone_statue'
+  | 'black_slug'
+  | 'cloud_man'
+  | 'hollow_monk';
+
+export type RoomType =
+  | 'start'
+  | 'hallway'
+  | 'grand_hall'
+  | 'cloud_bridge'
+  | 'statue_gallery'
+  | 'egg_room'
+  | 'mouth_room'
+  | 'puzzle_room'
+  | 'chest_room'
+  | 'exit_room';
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface AABB {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  minZ: number;
+  maxZ: number;
+  isCloud?: boolean;
+  doorId?: string;
+}
+
+export interface DreamRoom {
+  id: string;
+  type: RoomType;
+  gridX: number;
+  gridZ: number;
+  elevation: number;
+  center: Vec3;
+  size: Vec3;
+  connections: {
+    north?: string;
+    south?: string;
+    east?: string;
+    west?: string;
+  };
+  isCloud?: boolean;
+  depth: number;
+}
+
+export interface DreamDoor {
+  id: string;
+  type: DoorType;
+  position: Vec3;
+  rotationY: number;
+  unlocked: boolean;
+  fromRoomId: string;
+  toRoomId: string;
+  symbolCode?: number[]; // 3 indices 0..8 for symbol_door
+}
+
+export interface DreamPickup {
+  id: string;
+  itemId: ItemId;
+  position: Vec3;
+  collected: boolean;
+  roomId: string;
+}
+
+export interface DreamChest {
+  id: string;
+  color: 'red' | 'blue' | 'gold' | 'emerald';
+  requiredKey: ItemId;
+  position: Vec3;
+  rotationY: number;
+  opened: boolean;
+  rewardItemId: ItemId;
+  roomId: string;
+}
+
+export interface DreamMouth {
+  id: string;
+  index: number;
+  position: Vec3;
+  rotationY: number;
+  fed: boolean;
+  roomId: string;
+}
+
+export interface DreamStatue {
+  id: string;
+  position: Vec3;
+  rotationY: number;
+  isEntity: boolean;
+  roomId: string;
+}
+
+export interface SymbolClue {
+  id: string;
+  symbolIndex: number; // 0..8
+  position: Vec3;
+  rotationY: number;
+  discovered: boolean;
+  roomId: string;
+}
+
+export interface EntitySpawn {
+  id: string;
+  type: EntityType;
+  position: Vec3;
+  roomId: string;
+}
+
+export interface GeneratedDream {
+  seed: number;
+  rooms: DreamRoom[];
+  doors: DreamDoor[];
+  pickups: DreamPickup[];
+  chests: DreamChest[];
+  mouths: DreamMouth[];
+  statues: DreamStatue[];
+  symbolClues: SymbolClue[];
+  entitySpawns: EntitySpawn[];
+  selectedEntityTypes: EntityType[];
+  spawnPoint: Vec3;
+  exitDoorId: string;
+}
+
+export interface InteractPrompt {
+  label: string;
+  sublabel?: string;
+  keyHint?: string;
+  actionId: string;
+}
+
+export interface ToastMessage {
+  id: number;
+  text: string;
+  tone?: 'normal' | 'warning' | 'danger' | 'discovery';
+}
+
+export interface PersistentSave {
+  runsAttempted: number;
+  dreamsCompleted: number;
+  bestTimeSec: number | null;
+  apartmentStage: number; // 0 = normal, 1 = subtle shifts, 2 = dream bleed, 3 = deep anomaly
+  unlockedCrownOfEyes: boolean;
+  crownLevel: number;
+  totalEggsFed: number;
+  discoveredEntities: EntityType[];
+  tvChannel: number;
+}
