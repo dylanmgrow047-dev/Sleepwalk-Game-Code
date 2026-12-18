@@ -748,7 +748,7 @@ export function buildDreamColliders(dream: GeneratedDream): { walls: AABB[]; flo
 
     // Grand Hall: walkable twin stone staircase rising to an elevated central monastery overlook (y = 1.75)
     if (room.type === 'grand_hall') {
-      // Upper central platform
+      // Upper central platform floor
       floors.push({
         minX: x - 2.1,
         maxX: x + 2.1,
@@ -757,11 +757,19 @@ export function buildDreamColliders(dream: GeneratedDream): { walls: AABB[]; flo
         minZ: z - 1.8,
         maxZ: z + 1.8,
       });
+      // Solid walls on the North & South sides of the central platform so you cannot clip inside from the sides!
+      walls.push(
+        { minX: x - 2.1, maxX: x + 2.1, minY: y, maxY: y + 1.75, minZ: z - 1.85, maxZ: z - 1.55 },
+        { minX: x - 2.1, maxX: x + 2.1, minY: y, maxY: y + 1.75, minZ: z + 1.55, maxZ: z + 1.85 },
+        // North & South stone balusters atop the overlook
+        { minX: x - 2.05, maxX: x + 2.05, minY: y + 1.75, maxY: y + 2.55, minZ: z - 1.75, maxZ: z - 1.48 },
+        { minX: x - 2.05, maxX: x + 2.05, minY: y + 1.75, maxY: y + 2.55, minZ: z + 1.48, maxZ: z + 1.75 },
+      );
       // 5 walkable steps ascending on West & East sides of the platform
       for (let step = 0; step < 5; step++) {
         const stepTop = (step + 1) * 0.35;
         const distFromCenter = 2.1 + (4 - step) * 0.55;
-        // East stairs
+        // East stairs floor
         floors.push({
           minX: x + distFromCenter - 0.55,
           maxX: x + distFromCenter,
@@ -770,7 +778,7 @@ export function buildDreamColliders(dream: GeneratedDream): { walls: AABB[]; flo
           minZ: z - 1.5,
           maxZ: z + 1.5,
         });
-        // West stairs
+        // West stairs floor
         floors.push({
           minX: x - distFromCenter,
           maxX: x - distFromCenter + 0.55,
@@ -779,6 +787,16 @@ export function buildDreamColliders(dream: GeneratedDream): { walls: AABB[]; flo
           minZ: z - 1.5,
           maxZ: z + 1.5,
         });
+        // Solid side skirts on taller steps (step >= 2) so you can't clip through the side of the staircase!
+        if (step >= 2) {
+          const wallTop = y + stepTop - 0.32;
+          walls.push(
+            { minX: x + distFromCenter - 0.55, maxX: x + distFromCenter, minY: y, maxY: wallTop, minZ: z - 1.55, maxZ: z - 1.35 },
+            { minX: x + distFromCenter - 0.55, maxX: x + distFromCenter, minY: y, maxY: wallTop, minZ: z + 1.35, maxZ: z + 1.55 },
+            { minX: x - distFromCenter, maxX: x - distFromCenter + 0.55, minY: y, maxY: wallTop, minZ: z - 1.55, maxZ: z - 1.35 },
+            { minX: x - distFromCenter, maxX: x - distFromCenter + 0.55, minY: y, maxY: wallTop, minZ: z + 1.35, maxZ: z + 1.55 },
+          );
+        }
       }
     }
 
@@ -854,12 +872,22 @@ export function buildApartmentColliders(): { walls: AABB[]; floors: AABB[] } {
     { minX: 3.3, maxX: 3.7, minY: 0, maxY: 4, minZ: 2.5, maxZ: 8 },
     { minX: 6.1, maxX: 9, minY: 0, maxY: 4, minZ: 2.3, maxZ: 2.7 },
 
-    // Bed collider (bedroom next to window)
-    { minX: -8.4, maxX: -5.4, minY: 0, maxY: 1.1, minZ: -2.4, maxZ: 1.4 },
-    // TV Mantle collider (north wall of bedroom, clear of doorway)
-    { minX: -6.1, maxX: -3.1, minY: 0, maxY: 1.2, minZ: -7.8, maxZ: -6.7 },
+    // Bed + headboard + nightstand full collider (bedroom next to window)
+    { minX: -8.75, maxX: -5.3, minY: 0, maxY: 2.3, minZ: -3.3, maxZ: 1.48 },
+    // TV Mantle + CRT TV collider (north wall of bedroom, clear of doorway)
+    { minX: -6.15, maxX: -3.05, minY: 0, maxY: 2.5, minZ: -7.9, maxZ: -6.65 },
+    // Bedroom wooden chair
+    { minX: -2.65, maxX: -1.75, minY: 0, maxY: 1.6, minZ: 4.75, maxZ: 5.65 },
     // Kitchen counter
-    { minX: 0.4, maxX: 3.4, minY: 0, maxY: 1.1, minZ: -7.7, maxZ: -6.3 },
+    { minX: 0.25, maxX: 3.6, minY: 0, maxY: 1.5, minZ: -7.8, maxZ: -6.3 },
+    // Kitchen retro fridge
+    { minX: 0.0, maxX: 1.05, minY: 0, maxY: 2.7, minZ: -6.2, maxZ: -5.05 },
+    // Bathroom bathtub & shower full collider
+    { minX: 7.18, maxX: 8.85, minY: 0, maxY: 2.5, minZ: -7.85, maxZ: -5.18 },
+    // Bathroom sink vanity (west bathroom wall)
+    { minX: 4.15, maxX: 5.05, minY: 0, maxY: 2.2, minZ: -7.2, maxZ: -5.45 },
+    // Bathroom toilet (north bathroom wall)
+    { minX: 5.75, maxX: 6.55, minY: 0, maxY: 1.5, minZ: -7.8, maxZ: -6.85 },
   ];
 
   return { walls, floors };

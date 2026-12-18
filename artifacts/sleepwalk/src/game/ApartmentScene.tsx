@@ -117,6 +117,143 @@ function useTvTexture(channel: number, hasStrangeChannel: boolean) {
   return texture;
 }
 
+function createApartmentPaintingTexture(
+  variant: 'night_city' | 'monastery' | 'doorway',
+  stage: number,
+): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+
+  if (variant === 'night_city') {
+    // Stylized quirky midnight NYC skyline with tilted crescent moon
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#18243d');
+    grad.addColorStop(1, '#3b4a69');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Glowing cartoon moon
+    ctx.fillStyle = '#fae6a7';
+    ctx.beginPath();
+    ctx.arc(192, 62, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#223150';
+    ctx.beginPath();
+    ctx.arc(204, 56, 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Slightly skewed Hello Neighbor-style skyscrapers
+    const towers = [
+      { x: 14, y: 120, w: 42, h: 136, tilt: -0.05 },
+      { x: 64, y: 88, w: 48, h: 168, tilt: 0.04 },
+      { x: 120, y: 108, w: 44, h: 148, tilt: -0.03 },
+      { x: 172, y: 130, w: 56, h: 126, tilt: 0.06 },
+    ];
+    for (const tw of towers) {
+      ctx.save();
+      ctx.translate(tw.x + tw.w / 2, 256);
+      ctx.rotate(tw.tilt);
+      ctx.fillStyle = '#121826';
+      ctx.fillRect(-tw.w / 2, -tw.h, tw.w, tw.h);
+      ctx.fillStyle = '#f2cc72';
+      for (let wy = -tw.h + 16; wy < -18; wy += 24) {
+        for (let wx = -tw.w / 2 + 8; wx < tw.w / 2 - 12; wx += 14) {
+          if ((wx * 7 + wy * 3) % 5 !== 0) {
+            ctx.fillRect(wx, wy, 7, 11);
+          }
+        }
+      }
+      ctx.restore();
+    }
+  } else if (variant === 'monastery') {
+    // Surreal Cloud Monastery painting (shifts crimson & ominous at higher stages!)
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, stage >= 2 ? '#59111a' : '#4a72a6');
+    grad.addColorStop(1, stage >= 2 ? '#b53c3c' : '#c9dff5');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Billowing stylized clouds
+    ctx.fillStyle = stage >= 2 ? '#8c3b46' : '#f2f6fa';
+    for (const [cx, cy, r] of [
+      [40, 210, 48],
+      [110, 220, 56],
+      [190, 208, 52],
+      [240, 225, 42],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Floating alabaster monastery spire & arches
+    ctx.fillStyle = stage >= 2 ? '#3b1d24' : '#e8e0cf';
+    ctx.fillRect(88, 92, 80, 112);
+    ctx.beginPath();
+    ctx.moveTo(80, 96);
+    ctx.lineTo(128, 32);
+    ctx.lineTo(176, 96);
+    ctx.closePath();
+    ctx.fill();
+
+    // Dark arched doorway + golden/crimson eye at stage >= 2
+    ctx.fillStyle = '#18141c';
+    ctx.beginPath();
+    ctx.arc(128, 152, 20, Math.PI, 0);
+    ctx.lineTo(148, 204);
+    ctx.lineTo(108, 204);
+    ctx.closePath();
+    ctx.fill();
+
+    if (stage >= 2) {
+      ctx.fillStyle = '#ff4d4d';
+      ctx.beginPath();
+      ctx.arc(128, 146, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#090306';
+      ctx.beginPath();
+      ctx.arc(128, 146, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    // Surreal crooked doorway & shadowy visitor painting
+    ctx.fillStyle = stage >= 2 ? '#3b1414' : '#2e2720';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Warm ochre/crimson hallway glow
+    ctx.fillStyle = stage >= 2 ? '#b83c2c' : '#cfa86b';
+    ctx.beginPath();
+    ctx.moveTo(76, 44);
+    ctx.lineTo(186, 54);
+    ctx.lineTo(178, 238);
+    ctx.lineTo(68, 238);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tall quirky shadow figure standing in doorway
+    ctx.fillStyle = '#140f12';
+    ctx.beginPath();
+    ctx.ellipse(128, 168, 26, 68, 0.04, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(128, 92, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Two tiny pale staring dots
+    ctx.fillStyle = '#fff3d1';
+    ctx.beginPath();
+    ctx.arc(120, 90, 3.5, 0, Math.PI * 2);
+    ctx.arc(136, 90, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
 type ApartmentAnomaly =
   | 'none'
   | 'chair_turned'
@@ -165,6 +302,22 @@ export function ApartmentScene() {
   }, [activeAnomaly, anomalySeed]);
 
   const tvTexture = useTvTexture(tvChannel, anomalies.extraTvChannel);
+
+  const paintingTextures = useMemo(() => {
+    return {
+      city: createApartmentPaintingTexture('night_city', apartmentStage),
+      monastery: createApartmentPaintingTexture('monastery', apartmentStage),
+      doorway: createApartmentPaintingTexture('doorway', apartmentStage),
+    };
+  }, [apartmentStage]);
+
+  useEffect(() => {
+    return () => {
+      paintingTextures.city.dispose();
+      paintingTextures.monastery.dispose();
+      paintingTextures.doorway.dispose();
+    };
+  }, [paintingTextures]);
 
   useFrame(({ clock }) => {
     if (!flickerLightRef.current) return;
@@ -271,25 +424,36 @@ export function ApartmentScene() {
           <meshStandardMaterial color="#131620" roughness={0.9} />
         </mesh>
         {neighborWindows.map((w, idx) => (
-          <mesh key={idx} position={[5.06, w.y, w.x]}>
+          <mesh key={idx} position={[5.06, w.y, w.x]} rotation={[0, Math.PI / 2, 0]}>
             <planeGeometry args={[1.3, 1.6]} />
             <meshBasicMaterial
               color={w.lit ? (w.warm ? '#d4b47c' : '#8ea6c9') : '#0b0d14'}
             />
           </mesh>
         ))}
-        {/* Subtle dark silhouette in a randomized opposite window */}
+        {/* Subtle dark head-and-shoulders silhouette in a randomized opposite lit window */}
         {anomalies.hasNeighborWatcher && (
-          <mesh
+          <group
             position={[
-              5.09,
+              5.1,
               anomalies.neighborWindowRow * 2.6 + 2.6,
               anomalies.neighborWindowCol * 2.4,
             ]}
           >
-            <boxGeometry args={[0.05, 1.35, 0.45]} />
-            <meshBasicMaterial color="#050508" />
-          </mesh>
+            {/* Ensure the watcher's window is softly lit behind them */}
+            <mesh position={[-0.02, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+              <planeGeometry args={[1.3, 1.6]} />
+              <meshBasicMaterial color="#d4b47c" />
+            </mesh>
+            <mesh position={[0.02, -0.22, 0]}>
+              <boxGeometry args={[0.06, 0.85, 0.52]} />
+              <meshBasicMaterial color="#050508" />
+            </mesh>
+            <mesh position={[0.02, 0.36, 0]}>
+              <sphereGeometry args={[0.2, 8, 8]} />
+              <meshBasicMaterial color="#050508" />
+            </mesh>
+          </group>
         )}
       </group>
 
@@ -529,21 +693,16 @@ export function ApartmentScene() {
       {/* Chunky Framed Print on south bedroom wall — sometimes subtly crooked */}
       <group position={[-4.5, 2.05, 7.75]} rotation={[0, Math.PI, anomalies.crookedPainting ? 0.12 : 0]}>
         <mesh>
-          <boxGeometry args={[1.52, 1.12, 0.1]} />
+          <boxGeometry args={[1.56, 1.16, 0.1]} />
           <meshStandardMaterial color="#3a281d" roughness={0.68} />
         </mesh>
         <mesh position={[0, 0, 0.055]}>
-          <boxGeometry args={[1.32, 0.92, 0.02]} />
+          <boxGeometry args={[1.34, 0.94, 0.02]} />
           <meshStandardMaterial color="#e8dfc8" roughness={0.9} />
         </mesh>
-        <mesh position={[0, 0, 0.07]}>
-          <planeGeometry args={[1.14, 0.74]} />
-          <meshStandardMaterial color="#536b82" roughness={0.85} />
-        </mesh>
-        {/* Stylized moon & silhouette hills inside painting */}
-        <mesh position={[0.28, 0.16, 0.075]}>
-          <circleGeometry args={[0.13, 12]} />
-          <meshBasicMaterial color="#f5e3b0" />
+        <mesh position={[0, 0, 0.072]}>
+          <planeGeometry args={[1.18, 0.78]} />
+          <meshStandardMaterial map={paintingTextures.city} roughness={0.82} />
         </mesh>
       </group>
 
@@ -669,12 +828,18 @@ export function ApartmentScene() {
         </mesh>
       </group>
 
-      {/* === BATHROOM (North-East) === */}
+      {/* === BATHROOM (North-East) — Full quirky Hello Neighbor-style bathroom! === */}
       <mesh position={[6.5, 0.02, -5.2]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[4.8, 5.2]} />
         <meshStandardMaterial color="#aeb8bf" roughness={0.4} />
       </mesh>
-      {/* Chunky rounded porcelain bathtub with brass faucet */}
+      {/* Cozy woven bathmat beside tub */}
+      <mesh position={[6.6, 0.035, -6.2]} rotation={[-Math.PI / 2, 0, 0.04]}>
+        <planeGeometry args={[0.95, 1.55]} />
+        <meshStandardMaterial color="#4b6b7a" roughness={0.95} />
+      </mesh>
+
+      {/* Chunky Porcelain Bathtub + Tall Curved Shower + Curtain Rod & Drape */}
       <group position={[8.0, 0, -6.5]}>
         <mesh position={[0, 0.44, 0]}>
           <boxGeometry args={[1.44, 0.86, 2.44]} />
@@ -686,11 +851,149 @@ export function ApartmentScene() {
         </mesh>
         <mesh position={[0, 0.86, 0]}>
           <boxGeometry args={[1.1, 0.14, 2.08]} />
-          <meshStandardMaterial color="#c8d4dc" roughness={0.3} />
+          <meshStandardMaterial color="#c4d2db" roughness={0.3} />
         </mesh>
+        {/* Tub spout & chunky temperature knobs */}
         <mesh position={[0, 1.05, -1.16]}>
           <cylinderGeometry args={[0.04, 0.05, 0.35, 8]} />
           <meshStandardMaterial color="#c9a555" metalness={0.75} roughness={0.25} />
+        </mesh>
+        {[-0.22, 0.22].map((kx, i) => (
+          <mesh key={i} position={[kx, 1.15, -1.18]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.06, 0.06, 0.08, 8]} />
+            <meshStandardMaterial color="#d4b05c" metalness={0.7} roughness={0.28} />
+          </mesh>
+        ))}
+        {/* Tall Chrome Shower Riser Pipe + Curved Neck + Oversized Cartoon Showerhead */}
+        <mesh position={[0, 1.9, -1.2]}>
+          <cylinderGeometry args={[0.032, 0.035, 1.65, 8]} />
+          <meshStandardMaterial color="#cfd7e0" metalness={0.8} roughness={0.22} />
+        </mesh>
+        <mesh position={[0, 2.66, -1.02]} rotation={[Math.PI / 2.6, 0, 0]}>
+          <cylinderGeometry args={[0.028, 0.03, 0.42, 8]} />
+          <meshStandardMaterial color="#cfd7e0" metalness={0.8} roughness={0.22} />
+        </mesh>
+        <mesh position={[0, 2.52, -0.85]} rotation={[0.45, 0, 0]}>
+          <coneGeometry args={[0.19, 0.22, 10]} />
+          <meshStandardMaterial color="#dce3eb" metalness={0.8} roughness={0.2} />
+        </mesh>
+        {/* Shower Curtain Rod + Pulled-back Stylized Curtain Folds */}
+        <mesh position={[-0.72, 2.55, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.025, 0.025, 2.5, 8]} />
+          <meshStandardMaterial color="#cfd7e0" metalness={0.8} roughness={0.22} />
+        </mesh>
+        {[0.55, 0.78, 0.98, 1.15].map((cz, i) => (
+          <mesh key={i} position={[-0.72 + (i % 2 === 0 ? 0.03 : -0.03), 1.48, cz]}>
+            <cylinderGeometry args={[0.1, 0.13, 2.1, 8]} />
+            <meshStandardMaterial color="#dce6ed" roughness={0.82} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Chunky Bathroom Sink Vanity + Faucet + Toothbrush Mug + Tilted Framed Mirror (West bathroom wall) */}
+      <group position={[4.58, 0, -6.3]}>
+        {/* Wooden cabinet base */}
+        <mesh position={[0, 0.44, 0]}>
+          <boxGeometry args={[0.82, 0.88, 1.65]} />
+          <meshStandardMaterial color="#4e5d69" roughness={0.75} />
+        </mesh>
+        {[-0.38, 0.38].map((dz, i) => (
+          <group key={i} position={[0.42, 0.44, dz]}>
+            <mesh>
+              <boxGeometry args={[0.04, 0.68, 0.64]} />
+              <meshStandardMaterial color="#3e4b56" roughness={0.78} />
+            </mesh>
+            <mesh position={[0.05, 0.1, 0]}>
+              <sphereGeometry args={[0.045, 8, 8]} />
+              <meshStandardMaterial color="#d4b05c" metalness={0.7} roughness={0.3} />
+            </mesh>
+          </group>
+        ))}
+        {/* Porcelain countertop & sunken oval sink basin */}
+        <mesh position={[0.02, 0.91, 0]}>
+          <boxGeometry args={[0.9, 0.08, 1.74]} />
+          <meshStandardMaterial color="#f0f4f7" roughness={0.25} />
+        </mesh>
+        <mesh position={[0.06, 0.96, 0]} scale={[1.0, 0.35, 1.35]}>
+          <cylinderGeometry args={[0.28, 0.22, 0.12, 12]} />
+          <meshStandardMaterial color="#cad7e0" roughness={0.22} />
+        </mesh>
+        {/* Curved Brass Faucet */}
+        <mesh position={[-0.24, 1.12, 0]}>
+          <cylinderGeometry args={[0.03, 0.038, 0.34, 8]} />
+          <meshStandardMaterial color="#d4b05c" metalness={0.78} roughness={0.24} />
+        </mesh>
+        <mesh position={[-0.12, 1.26, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.028, 0.028, 0.24, 8]} />
+          <meshStandardMaterial color="#d4b05c" metalness={0.78} roughness={0.24} />
+        </mesh>
+        {/* Quirky blue toothbrush cup on vanity */}
+        <mesh position={[0.05, 1.04, 0.58]}>
+          <cylinderGeometry args={[0.065, 0.055, 0.18, 10]} />
+          <meshStandardMaterial color="#5c9ead" roughness={0.35} />
+        </mesh>
+        <mesh position={[0.04, 1.17, 0.59]} rotation={[0.2, 0, 0.18]}>
+          <cylinderGeometry args={[0.012, 0.012, 0.22, 6]} />
+          <meshStandardMaterial color="#e06753" roughness={0.4} />
+        </mesh>
+        {/* Slightly tilted chunky bathroom mirror cabinet on west wall */}
+        <group position={[-0.36, 1.92, 0]} rotation={[0.03, Math.PI / 2, 0]}>
+          <mesh>
+            <boxGeometry args={[1.18, 1.28, 0.1]} />
+            <meshStandardMaterial color="#3b4652" roughness={0.68} />
+          </mesh>
+          <mesh position={[0, 0, 0.06]}>
+            <planeGeometry args={[1.0, 1.1]} />
+            <meshStandardMaterial color="#a8bfcf" metalness={0.85} roughness={0.12} />
+          </mesh>
+        </group>
+      </group>
+
+      {/* Chunky Stylized Toilet + Wall Toilet Paper Roll (North bathroom wall) */}
+      <group position={[6.15, 0, -7.35]}>
+        {/* Pedestal & rounded bowl */}
+        <mesh position={[0, 0.24, 0.1]}>
+          <cylinderGeometry args={[0.2, 0.26, 0.48, 10]} />
+          <meshStandardMaterial color="#f2f5f7" roughness={0.22} />
+        </mesh>
+        <mesh position={[0, 0.5, 0.18]} scale={[0.92, 0.65, 1.18]}>
+          <sphereGeometry args={[0.3, 12, 10]} />
+          <meshStandardMaterial color="#f2f5f7" roughness={0.22} />
+        </mesh>
+        {/* Chunky toilet lid */}
+        <mesh position={[0, 0.64, 0.18]} rotation={[0.06, 0, 0]}>
+          <cylinderGeometry args={[0.29, 0.29, 0.06, 12]} />
+          <meshStandardMaterial color="#e5ebf0" roughness={0.25} />
+        </mesh>
+        {/* Tall chunky rear water tank & brass flush lever */}
+        <mesh position={[0, 0.85, -0.22]}>
+          <boxGeometry args={[0.58, 0.72, 0.34]} />
+          <meshStandardMaterial color="#eff3f5" roughness={0.22} />
+        </mesh>
+        <mesh position={[0, 1.23, -0.22]}>
+          <boxGeometry args={[0.64, 0.07, 0.38]} />
+          <meshStandardMaterial color="#e4eaef" roughness={0.22} />
+        </mesh>
+        <mesh position={[0.33, 1.08, -0.18]} rotation={[0, 0, -0.2]}>
+          <boxGeometry args={[0.14, 0.04, 0.04]} />
+          <meshStandardMaterial color="#d4b05c" metalness={0.75} roughness={0.25} />
+        </mesh>
+        {/* Toilet paper roll mounted nearby */}
+        <mesh position={[-0.68, 0.68, -0.34]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.085, 0.085, 0.16, 10]} />
+          <meshStandardMaterial color="#f7f4ed" roughness={0.9} />
+        </mesh>
+      </group>
+
+      {/* Wall Towel Bar with Hanging Towel (South bathroom wall) */}
+      <group position={[7.6, 1.45, -2.72]}>
+        <mesh rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.022, 0.022, 0.85, 8]} />
+          <meshStandardMaterial color="#cfd7e0" metalness={0.78} roughness={0.25} />
+        </mesh>
+        <mesh position={[0, -0.26, -0.02]}>
+          <boxGeometry args={[0.56, 0.54, 0.08]} />
+          <meshStandardMaterial color="#c9795b" roughness={0.92} />
         </mesh>
       </group>
 
@@ -701,11 +1004,11 @@ export function ApartmentScene() {
           <meshStandardMaterial color="#38251a" roughness={0.7} />
         </mesh>
         <mesh position={[0, 0, 0.06]}>
-          <planeGeometry args={[1.14, 1.34]} />
+          <planeGeometry args={[1.18, 1.38]} />
           <meshStandardMaterial
-            color={apartmentStage >= 1 ? '#963d45' : '#739ac2'}
-            emissive={apartmentStage >= 2 ? '#59161b' : '#21344d'}
-            emissiveIntensity={0.45}
+            map={paintingTextures.monastery}
+            emissive={apartmentStage >= 2 ? '#4d1414' : '#182436'}
+            emissiveIntensity={0.25}
           />
         </mesh>
       </group>
@@ -715,30 +1018,49 @@ export function ApartmentScene() {
           <meshStandardMaterial color="#38251a" roughness={0.7} />
         </mesh>
         <mesh position={[0, 0, 0.06]}>
-          <planeGeometry args={[0.96, 1.1]} />
+          <planeGeometry args={[0.98, 1.12]} />
           <meshStandardMaterial
-            color={apartmentStage >= 2 ? '#cc523f' : '#cfb98c'}
-            emissive={apartmentStage >= 2 ? '#4d1414' : '#3d3320'}
-            emissiveIntensity={0.35}
+            map={paintingTextures.doorway}
+            emissive={apartmentStage >= 2 ? '#3d1010' : '#211a12'}
+            emissiveIntensity={0.25}
           />
         </mesh>
       </group>
 
-      <mesh position={[4.8, 1.35, 7.65]}>
-        <boxGeometry args={[1.55, 2.74, 0.26]} />
-        <meshStandardMaterial color="#4a3528" roughness={0.82} />
-      </mesh>
+      {/* Stylized Paneled Empty Room Closet Door */}
+      <group position={[4.8, 1.35, 7.65]}>
+        <mesh>
+          <boxGeometry args={[1.55, 2.74, 0.26]} />
+          <meshStandardMaterial color="#4a3528" roughness={0.82} />
+        </mesh>
+        <mesh position={[0, 0.55, -0.14]}>
+          <boxGeometry args={[1.1, 0.92, 0.05]} />
+          <meshStandardMaterial color="#3b291e" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, -0.58, -0.14]}>
+          <boxGeometry args={[1.1, 0.92, 0.05]} />
+          <meshStandardMaterial color="#3b291e" roughness={0.85} />
+        </mesh>
+        <mesh position={[0.48, -0.04, -0.2]}>
+          <sphereGeometry args={[0.075, 10, 10]} />
+          <meshStandardMaterial color="#d4b05c" metalness={0.7} roughness={0.28} />
+        </mesh>
+      </group>
 
       {apartmentStage >= 2 && (
         <group position={[8.65, 1.5, 5.0]}>
           <mesh>
-            <boxGeometry args={[0.16, 2.65, 1.36]} />
+            <boxGeometry args={[0.18, 2.68, 1.38]} />
             <meshStandardMaterial
-              color="#331a13"
+              color="#3d1812"
               emissive="#6e1a1a"
               emissiveIntensity={0.42}
-              roughness={0.88}
+              roughness={0.86}
             />
+          </mesh>
+          <mesh position={[-0.12, -0.05, 0.45]}>
+            <sphereGeometry args={[0.09, 10, 10]} />
+            <meshStandardMaterial color="#e0b254" emissive="#8c5a14" emissiveIntensity={0.4} metalness={0.7} roughness={0.28} />
           </mesh>
         </group>
       )}
