@@ -585,7 +585,7 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
     'the_listener',
     'long_man',
   ];
-  const selectedEntityTypes = rng.shuffle(pool).slice(0, 3);
+  const selectedEntityTypes = rng.shuffle(pool).slice(0, 5);
   const spawnCandidates = rng.shuffle(rooms.filter((r) => r.depth >= 2 && !r.isCloud));
   const entitySpawns: EntitySpawn[] = selectedEntityTypes.map((type, idx) => {
     const r = spawnCandidates[idx % Math.max(1, spawnCandidates.length)] ?? rooms[rooms.length - 1];

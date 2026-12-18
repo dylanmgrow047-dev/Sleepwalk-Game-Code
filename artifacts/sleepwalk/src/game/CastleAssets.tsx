@@ -864,16 +864,16 @@ export function CastleChunkMesh({
   return (
     <group ref={groupRef} position={[room.center.x, room.center.y, room.center.z]}>
       {/* 1. RESTORED ORIGINAL INLAID MONASTERY FLOOR across the full multi-cell footprint! */}
-      <mesh position={[0, -0.3, 0]} material={mats.flagstoneFloor}>
-        <boxGeometry args={[widthX, 0.6, widthZ]} />
+      <mesh position={[0, -0.18, 0]} material={mats.flagstoneFloor}>
+        <boxGeometry args={[widthX, 0.34, widthZ]} />
       </mesh>
       <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.floorAccent}>
         <ringGeometry args={[Math.max(2.2, ringR - 0.55), Math.max(2.75, ringR), 4]} />
       </mesh>
 
-      {/* Castle foundation stone skirt strictly on Floor 0 (!hasRoomBelow) */}
-      {!hasRoomBelow && (
-        <mesh position={[0, -5.5, 0]} material={mats.vaultStone}>
+      {/* Castle foundation stone skirt STRICTLY on Ground Floor (elevation <= 0.5) — NEVER hangs into lower rooms! */}
+      {room.elevation <= 0.5 && !hasRoomBelow && (
+        <mesh position={[0, -5.4, 0]} material={mats.vaultStone}>
           <boxGeometry args={[widthX - 0.6, 10, widthZ - 0.6]} />
         </mesh>
       )}
@@ -910,18 +910,19 @@ export function CastleChunkMesh({
         </group>
       ) : (
         <group>
-          <mesh position={[0, totalH + 0.25, 0]} material={mats.vaultStone}>
-            <boxGeometry args={[widthX, 0.5, widthZ]} />
+          {/* Ceiling slab strictly flush BELOW totalH (y = totalH - 0.30 .. totalH - 0.02) so it NEVER pokes through Floor 2! */}
+          <mesh position={[0, totalH - 0.16, 0]} material={mats.vaultStone}>
+            <boxGeometry args={[widthX, 0.28, widthZ]} />
           </mesh>
           {/* Transverse Gothic Vault Ribs spaced every 8m along the room! */}
           {Array.from({ length: Math.max(1, sx - 1) }).map((_, i) => (
-            <mesh key={`rx_${i}`} position={[-halfX + (i + 1) * cellSize, totalH - 0.22, 0]} material={mats.carvedTrim}>
-              <boxGeometry args={[0.56, 0.52, widthZ]} />
+            <mesh key={`rx_${i}`} position={[-halfX + (i + 1) * cellSize, totalH - 0.44, 0]} material={mats.carvedTrim}>
+              <boxGeometry args={[0.56, 0.38, widthZ]} />
             </mesh>
           ))}
           {Array.from({ length: Math.max(1, sz - 1) }).map((_, i) => (
-            <mesh key={`rz_${i}`} position={[0, totalH - 0.22, -halfZ + (i + 1) * cellSize]} material={mats.carvedTrim}>
-              <boxGeometry args={[widthX, 0.52, 0.56]} />
+            <mesh key={`rz_${i}`} position={[0, totalH - 0.44, -halfZ + (i + 1) * cellSize]} material={mats.carvedTrim}>
+              <boxGeometry args={[widthX, 0.38, 0.56]} />
             </mesh>
           ))}
           {/* Hanging Iron Cathedral Chandeliers */}

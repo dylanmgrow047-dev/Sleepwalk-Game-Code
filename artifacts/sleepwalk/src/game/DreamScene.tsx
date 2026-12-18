@@ -1949,12 +1949,19 @@ export function DreamScene() {
 
       {dream.rooms.map((room) => {
         const gy = room.gridY ?? 0;
-        const hasRoomAbove = dream.rooms.some(
-          (other) => other.gridX === room.gridX && other.gridZ === room.gridZ && (other.gridY ?? 0) > gy,
-        );
-        const hasRoomBelow = dream.rooms.some(
-          (other) => other.gridX === room.gridX && other.gridZ === room.gridZ && (other.gridY ?? 0) < gy,
-        );
+        const rMinX = room.gridX;
+        const rMaxX = room.gridX + (room.spanX ?? 1);
+        const rMinZ = room.gridZ;
+        const rMaxZ = room.gridZ + (room.spanZ ?? 1);
+        const overlapsXZ = (other: DreamRoom) => {
+          const oMinX = other.gridX;
+          const oMaxX = other.gridX + (other.spanX ?? 1);
+          const oMinZ = other.gridZ;
+          const oMaxZ = other.gridZ + (other.spanZ ?? 1);
+          return rMinX < oMaxX && rMaxX > oMinX && rMinZ < oMaxZ && rMaxZ > oMinZ;
+        };
+        const hasRoomAbove = dream.rooms.some((other) => other.id !== room.id && overlapsXZ(other) && (other.gridY ?? 0) > gy);
+        const hasRoomBelow = dream.rooms.some((other) => other.id !== room.id && overlapsXZ(other) && (other.gridY ?? 0) < gy);
         return (
           <CastleChunkMesh
             key={room.id}
