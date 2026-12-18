@@ -1883,6 +1883,8 @@ export function DreamScene() {
       castleMats.darkBasalt.dispose();
       castleMats.wroughtIron.dispose();
       castleMats.oakWood.dispose();
+      castleMats.bookcaseFront.dispose();
+      castleMats.parchment.dispose();
       castleMats.crimsonTapestry.dispose();
       castleMats.lancetGlass.dispose();
       castleMats.gildedBronze.dispose();

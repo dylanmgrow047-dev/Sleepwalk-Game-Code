@@ -443,7 +443,7 @@ function EntityInstance({
       entityRoom?.id === playerRoom?.id &&
       (rt.activated || spawn.type !== 'stone_statue')
     ) {
-      const terrorHit = spawn.type === 'eye_spider' ? 16 : spawn.type === 'stone_statue' ? 18 : 15;
+      const terrorHit = spawn.type === 'stone_statue' ? 28 : 25;
       audioEngine.playJumpscare();
       state.triggerJumpscare(terrorHit, spawn.type);
 
