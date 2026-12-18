@@ -537,7 +537,7 @@ function PickupMesh({ pickup }: { pickup: DreamPickup }) {
   });
 
   if (pickup.collected) {
-    // Keep the wooden/stone wall shelf in place even after taking the item off it
+    // Keep the stylized wooden wall shelf with corbel brackets even after taking the item
     if (!isShelf) return null;
     return (
       <group
@@ -545,9 +545,15 @@ function PickupMesh({ pickup }: { pickup: DreamPickup }) {
         rotation={[0, pickup.rotationY ?? 0, 0]}
       >
         <mesh>
-          <boxGeometry args={[1.25, 0.1, 0.55]} />
-          <meshStandardMaterial color="#5c4636" roughness={0.85} />
+          <boxGeometry args={[1.32, 0.12, 0.58]} />
+          <meshStandardMaterial color="#634835" roughness={0.82} />
         </mesh>
+        {[-0.44, 0.44].map((bx, bi) => (
+          <mesh key={bi} position={[bx, -0.18, -0.12]} rotation={[0.45, 0, 0]}>
+            <boxGeometry args={[0.1, 0.32, 0.18]} />
+            <meshStandardMaterial color="#4a3425" roughness={0.85} />
+          </mesh>
+        ))}
       </group>
     );
   }
@@ -557,171 +563,279 @@ function PickupMesh({ pickup }: { pickup: DreamPickup }) {
 
   return (
     <group position={[pickup.position.x, pickup.position.y, pickup.position.z]} rotation={[0, pickup.rotationY ?? 0, 0]}>
-      {/* Wall shelf prop for stashed puzzle items / keys */}
+      {/* Stylized chunky wall shelf with angled corbel brackets */}
       {isShelf && (
-        <mesh position={[0, -0.16, 0]}>
-          <boxGeometry args={[1.25, 0.1, 0.55]} />
-          <meshStandardMaterial color="#5c4636" roughness={0.85} />
-        </mesh>
+        <group position={[0, -0.16, 0]}>
+          <mesh>
+            <boxGeometry args={[1.32, 0.12, 0.58]} />
+            <meshStandardMaterial color="#634835" roughness={0.82} />
+          </mesh>
+          {[-0.44, 0.44].map((bx, bi) => (
+            <mesh key={bi} position={[bx, -0.18, -0.12]} rotation={[0.45, 0, 0]}>
+              <boxGeometry args={[0.1, 0.32, 0.18]} />
+              <meshStandardMaterial color="#4a3425" roughness={0.85} />
+            </mesh>
+          ))}
+        </group>
       )}
 
       <group ref={itemRef}>
-        {/* === DREAM EGG === */}
+        {/* === DREAM EGG: Glossy ovoid relic with ornate golden filigree belly band === */}
         {id === 'egg' && (
           <>
-            <mesh scale={[0.48, 0.68, 0.48]}>
-              <sphereGeometry args={[1, 14, 14]} />
-              <meshStandardMaterial color="#fff8eb" emissive="#f5d593" emissiveIntensity={0.85} roughness={0.2} />
+            <mesh scale={[0.5, 0.72, 0.5]}>
+              <sphereGeometry args={[1, 16, 14]} />
+              <meshStandardMaterial color="#fff7e8" emissive="#f5d593" emissiveIntensity={0.82} roughness={0.22} />
             </mesh>
-            <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.78, 0.035, 6, 20]} />
-              <meshBasicMaterial color="#ffe2a8" transparent opacity={0.75} />
+            <mesh rotation={[Math.PI / 2, 0, 0.12]}>
+              <torusGeometry args={[0.51, 0.045, 8, 20]} />
+              <meshStandardMaterial color="#e0b548" metalness={0.75} roughness={0.25} />
+            </mesh>
+            <mesh rotation={[Math.PI / 2 + 0.18, 0.25, 0]}>
+              <torusGeometry args={[0.84, 0.035, 6, 22]} />
+              <meshBasicMaterial color="#ffe2a8" transparent opacity={0.72} />
             </mesh>
           </>
         )}
 
-        {/* === PUZZLE ITEMS (Grounded, recognizable real 3D props!) === */}
+        {/* === PUZZLE ITEMS (Chunky, expressive Hello Neighbor-style stylized 3D props!) === */}
         {id === 'thunderbolt' && (
-          <group rotation={[0, 0, -0.35]}>
-            <mesh position={[0, 0.22, 0]}>
-              <boxGeometry args={[0.16, 0.48, 0.1]} />
-              <meshStandardMaterial color="#9ecbff" emissive="#5ca6ff" emissiveIntensity={0.7} />
+          <group rotation={[0, 0, -0.22]}>
+            <mesh position={[-0.08, 0.3, 0]} rotation={[0, 0, -0.35]}>
+              <boxGeometry args={[0.2, 0.44, 0.14]} />
+              <meshStandardMaterial color="#8cc2ff" emissive="#4d9dff" emissiveIntensity={0.75} roughness={0.25} />
             </mesh>
-            <mesh position={[0.12, -0.05, 0]} rotation={[0, 0, 0.55]}>
-              <boxGeometry args={[0.14, 0.45, 0.1]} />
-              <meshStandardMaterial color="#e8f4ff" emissive="#7cc0ff" emissiveIntensity={0.8} />
+            <mesh position={[0.04, 0.08, 0]} rotation={[0, 0, 0.65]}>
+              <boxGeometry args={[0.18, 0.36, 0.14]} />
+              <meshStandardMaterial color="#d4ebff" emissive="#7cc0ff" emissiveIntensity={0.85} roughness={0.2} />
+            </mesh>
+            <mesh position={[0.1, -0.18, 0]} rotation={[0, 0, -0.35]}>
+              <coneGeometry args={[0.13, 0.36, 4]} />
+              <meshStandardMaterial color="#f0f8ff" emissive="#8cc8ff" emissiveIntensity={0.9} roughness={0.2} />
             </mesh>
           </group>
         )}
 
         {id === 'candle' && (
           <group>
+            {/* Chunky brass saucer + curved finger-loop handle */}
             <mesh position={[0, -0.08, 0]}>
-              <cylinderGeometry args={[0.2, 0.24, 0.06, 10]} />
-              <meshStandardMaterial color="#8c6d3b" metalness={0.5} roughness={0.4} />
+              <cylinderGeometry args={[0.24, 0.28, 0.08, 12]} />
+              <meshStandardMaterial color="#a88240" metalness={0.55} roughness={0.35} />
             </mesh>
-            <mesh position={[0, 0.12, 0]}>
-              <cylinderGeometry args={[0.085, 0.095, 0.38, 10]} />
-              <meshStandardMaterial color="#f2e6cf" roughness={0.75} />
+            <mesh position={[0.26, -0.02, 0]}>
+              <torusGeometry args={[0.085, 0.024, 7, 12]} />
+              <meshStandardMaterial color="#a88240" metalness={0.55} roughness={0.35} />
             </mesh>
-            <mesh position={[0, 0.36, 0]}>
-              <coneGeometry args={[0.045, 0.14, 6]} />
-              <meshBasicMaterial color="#ffcf6e" />
+            {/* Stubby slightly tilted melting wax pillar */}
+            <mesh position={[0, 0.14, 0]} rotation={[0.04, 0, -0.06]}>
+              <cylinderGeometry args={[0.1, 0.12, 0.42, 12]} />
+              <meshStandardMaterial color="#f7ebd2" roughness={0.7} />
+            </mesh>
+            {/* Chunky wax drip blobs */}
+            <mesh position={[0.09, 0.22, 0.05]}>
+              <sphereGeometry args={[0.045, 7, 7]} />
+              <meshStandardMaterial color="#f2e4c7" roughness={0.65} />
+            </mesh>
+            <mesh position={[-0.08, 0.15, 0.07]}>
+              <sphereGeometry args={[0.038, 7, 7]} />
+              <meshStandardMaterial color="#f2e4c7" roughness={0.65} />
+            </mesh>
+            {/* Layered teardrop flame */}
+            <mesh position={[0, 0.41, 0]}>
+              <coneGeometry args={[0.065, 0.18, 8]} />
+              <meshBasicMaterial color="#ff9d3b" />
+            </mesh>
+            <mesh position={[0, 0.39, 0]}>
+              <sphereGeometry args={[0.045, 8, 8]} />
+              <meshBasicMaterial color="#fff1a6" />
             </mesh>
           </group>
         )}
 
         {id === 'small_angel_statue' && (
           <group>
+            {/* Chunky octagonal base */}
             <mesh position={[0, -0.04, 0]}>
-              <boxGeometry args={[0.28, 0.08, 0.28]} />
-              <meshStandardMaterial color="#b5afa6" roughness={0.9} />
+              <cylinderGeometry args={[0.2, 0.24, 0.1, 8]} />
+              <meshStandardMaterial color="#b0a99f" roughness={0.88} />
             </mesh>
-            <mesh position={[0, 0.18, 0]}>
-              <coneGeometry args={[0.12, 0.38, 7]} />
-              <meshStandardMaterial color="#dcd6cc" roughness={0.85} />
+            {/* Flared sculpted robe */}
+            <mesh position={[0, 0.2, 0]}>
+              <cylinderGeometry args={[0.09, 0.17, 0.42, 9]} />
+              <meshStandardMaterial color="#e0dad0" roughness={0.82} />
             </mesh>
-            <mesh position={[0, 0.42, 0]}>
-              <sphereGeometry args={[0.085, 8, 8]} />
-              <meshStandardMaterial color="#dcd6cc" roughness={0.85} />
+            {/* Oversized cute-eerie round head + tilted golden halo */}
+            <mesh position={[0, 0.48, 0]}>
+              <sphereGeometry args={[0.115, 10, 10]} />
+              <meshStandardMaterial color="#e6e0d6" roughness={0.82} />
             </mesh>
-            {/* Wings */}
-            <mesh position={[-0.14, 0.24, -0.04]} rotation={[0, 0, 0.45]}>
-              <boxGeometry args={[0.18, 0.26, 0.04]} />
-              <meshStandardMaterial color="#e8e2d8" roughness={0.8} />
+            <mesh position={[0, 0.64, -0.02]} rotation={[Math.PI / 2 - 0.18, 0, 0.14]}>
+              <torusGeometry args={[0.11, 0.02, 6, 14]} />
+              <meshStandardMaterial color="#e8c354" metalness={0.7} roughness={0.28} />
             </mesh>
-            <mesh position={[0.14, 0.24, -0.04]} rotation={[0, 0, -0.45]}>
-              <boxGeometry args={[0.18, 0.26, 0.04]} />
-              <meshStandardMaterial color="#e8e2d8" roughness={0.8} />
-            </mesh>
+            {/* Layered feathery swept cartoon wings */}
+            {[-1, 1].map((side) => (
+              <group key={side} position={[side * 0.15, 0.3, -0.07]} rotation={[0.15, 0, side * -0.45]}>
+                <mesh>
+                  <boxGeometry args={[0.24, 0.32, 0.06]} />
+                  <meshStandardMaterial color="#ede8df" roughness={0.78} />
+                </mesh>
+                <mesh position={[side * 0.06, -0.1, 0]} rotation={[0, 0, side * 0.25]}>
+                  <boxGeometry args={[0.18, 0.22, 0.05]} />
+                  <meshStandardMaterial color="#ded8ce" roughness={0.8} />
+                </mesh>
+              </group>
+            ))}
           </group>
         )}
 
         {id === 'golden_sword' && (
-          <group rotation={[0, 0, -0.45]}>
-            {/* Blade */}
-            <mesh position={[0, 0.28, 0]}>
-              <boxGeometry args={[0.1, 0.85, 0.04]} />
-              <meshStandardMaterial color="#f5cc51" emissive="#8c6d1a" emissiveIntensity={0.4} metalness={0.75} roughness={0.25} />
+          <group rotation={[0, 0, -0.38]}>
+            {/* Chunky tapered cartoon-fantasy broadsword blade */}
+            <mesh position={[0, 0.26, 0]}>
+              <boxGeometry args={[0.15, 0.78, 0.055]} />
+              <meshStandardMaterial color="#f7cf54" emissive="#8c6d1a" emissiveIntensity={0.38} metalness={0.72} roughness={0.25} />
             </mesh>
-            {/* Crossguard */}
-            <mesh position={[0, -0.14, 0]}>
-              <boxGeometry args={[0.38, 0.07, 0.08]} />
-              <meshStandardMaterial color="#d4a835" metalness={0.7} roughness={0.3} />
+            <mesh position={[0, 0.74, 0]}>
+              <coneGeometry args={[0.1, 0.22, 4]} />
+              <meshStandardMaterial color="#ffe27d" emissive="#a8811d" emissiveIntensity={0.45} metalness={0.75} roughness={0.2} />
             </mesh>
-            {/* Hilt */}
+            {/* Oversized curved winged crossguard */}
+            <mesh position={[0, -0.12, 0]}>
+              <boxGeometry args={[0.46, 0.1, 0.11]} />
+              <meshStandardMaterial color="#d4a42f" metalness={0.7} roughness={0.3} />
+            </mesh>
+            {/* Leather-wrapped grip + bulbous ruby pommel */}
             <mesh position={[0, -0.28, 0]}>
-              <cylinderGeometry args={[0.035, 0.035, 0.24, 6]} />
-              <meshStandardMaterial color="#4a2e1d" roughness={0.8} />
+              <cylinderGeometry args={[0.045, 0.04, 0.26, 8]} />
+              <meshStandardMaterial color="#593522" roughness={0.8} />
+            </mesh>
+            <mesh position={[0, -0.44, 0]}>
+              <sphereGeometry args={[0.08, 10, 10]} />
+              <meshStandardMaterial color="#c92c3c" emissive="#75121d" emissiveIntensity={0.4} roughness={0.25} />
             </mesh>
           </group>
         )}
 
-        {/* === COLORED CHEST KEYS === */}
+        {/* === COLORED CHEST KEYS (Chunky oversized cartoon skeleton keys!) === */}
         {id.startsWith('key_') && (
-          <group rotation={[Math.PI / 2, 0, 0.4]}>
-            {/* Key bow ring */}
-            <mesh position={[-0.18, 0, 0]}>
-              <torusGeometry args={[0.11, 0.03, 6, 12]} />
-              <meshStandardMaterial color={c} emissive={c} emissiveIntensity={0.45} metalness={0.65} roughness={0.3} />
+          <group rotation={[Math.PI / 2, 0, 0.35]}>
+            {/* Ornate cloverleaf key bow */}
+            <mesh position={[-0.22, 0, 0]}>
+              <torusGeometry args={[0.13, 0.038, 8, 14]} />
+              <meshStandardMaterial color={c} emissive={c} emissiveIntensity={0.42} metalness={0.62} roughness={0.3} />
             </mesh>
-            {/* Key shaft */}
-            <mesh position={[0.08, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.028, 0.028, 0.36, 6]} />
-              <meshStandardMaterial color={c} emissive={c} emissiveIntensity={0.45} metalness={0.65} roughness={0.3} />
+            <mesh position={[-0.28, 0.11, 0]}>
+              <sphereGeometry args={[0.048, 8, 8]} />
+              <meshStandardMaterial color={c} metalness={0.65} roughness={0.3} />
             </mesh>
-            {/* Key teeth */}
-            <mesh position={[0.2, -0.06, 0]}>
-              <boxGeometry args={[0.09, 0.1, 0.03]} />
+            <mesh position={[-0.28, -0.11, 0]}>
+              <sphereGeometry args={[0.048, 8, 8]} />
+              <meshStandardMaterial color={c} metalness={0.65} roughness={0.3} />
+            </mesh>
+            {/* Collar ring + chunky shaft */}
+            <mesh position={[-0.08, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.055, 0.055, 0.06, 8]} />
+              <meshStandardMaterial color={c} metalness={0.65} roughness={0.3} />
+            </mesh>
+            <mesh position={[0.1, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.034, 0.034, 0.4, 8]} />
+              <meshStandardMaterial color={c} emissive={c} emissiveIntensity={0.42} metalness={0.62} roughness={0.3} />
+            </mesh>
+            {/* Twin notched key teeth */}
+            <mesh position={[0.18, -0.075, 0]}>
+              <boxGeometry args={[0.055, 0.13, 0.04]} />
+              <meshStandardMaterial color={c} metalness={0.65} roughness={0.3} />
+            </mesh>
+            <mesh position={[0.26, -0.06, 0]}>
+              <boxGeometry args={[0.055, 0.1, 0.04]} />
               <meshStandardMaterial color={c} metalness={0.65} roughness={0.3} />
             </mesh>
           </group>
         )}
 
-        {/* === POWERUP / SPECIAL ITEMS (Distinct shapes + subtle mystical halo ring!) === */}
+        {/* === POWERUP / SPECIAL ITEMS (Chunky oddball cartoon relics + mystical halo ring!) === */}
         {id === 'painting' && (
           <group>
             <mesh>
-              <boxGeometry args={[0.62, 0.78, 0.06]} />
-              <meshStandardMaterial color="#3b2618" roughness={0.7} />
+              <boxGeometry args={[0.68, 0.84, 0.1]} />
+              <meshStandardMaterial color="#4d311f" roughness={0.68} />
             </mesh>
-            <mesh position={[0, 0, 0.04]}>
-              <planeGeometry args={[0.5, 0.66]} />
-              <meshStandardMaterial color="#d9a066" emissive="#6e431c" emissiveIntensity={0.45} />
+            <mesh position={[0, 0, 0.055]}>
+              <boxGeometry args={[0.56, 0.72, 0.02]} />
+              <meshStandardMaterial color="#d4aa52" metalness={0.5} roughness={0.35} />
+            </mesh>
+            <mesh position={[0, 0, 0.07]}>
+              <planeGeometry args={[0.48, 0.64]} />
+              <meshStandardMaterial color="#d99c5e" emissive="#6e431c" emissiveIntensity={0.45} />
+            </mesh>
+            <mesh position={[0, 0.06, 0.08]}>
+              <circleGeometry args={[0.12, 12]} />
+              <meshBasicMaterial color="#fff1c9" />
             </mesh>
           </group>
         )}
 
         {id === 'black_skull' && (
           <group>
-            <mesh>
-              <sphereGeometry args={[0.28, 10, 10]} />
-              <meshStandardMaterial color="#231f29" emissive="#3d1428" emissiveIntensity={0.5} roughness={0.4} />
+            {/* Bulbous cartoon cranium */}
+            <mesh position={[0, 0.08, 0]} scale={[1.05, 1.0, 1.08]}>
+              <sphereGeometry args={[0.28, 12, 12]} />
+              <meshStandardMaterial color="#231e2b" emissive="#3d1428" emissiveIntensity={0.5} roughness={0.38} />
             </mesh>
-            <mesh position={[-0.1, 0.02, 0.24]}>
-              <sphereGeometry args={[0.06, 6, 6]} />
+            {/* Protruding chunky jaw */}
+            <mesh position={[0, -0.14, 0.12]}>
+              <boxGeometry args={[0.28, 0.18, 0.24]} />
+              <meshStandardMaterial color="#1d1824" roughness={0.45} />
+            </mesh>
+            {/* Deep hollow eye sockets with faint ember glint */}
+            <mesh position={[-0.1, 0.06, 0.26]}>
+              <sphereGeometry args={[0.075, 8, 8]} />
               <meshBasicMaterial color="#050408" />
             </mesh>
-            <mesh position={[0.1, 0.02, 0.24]}>
-              <sphereGeometry args={[0.06, 6, 6]} />
+            <mesh position={[0.1, 0.06, 0.26]}>
+              <sphereGeometry args={[0.075, 8, 8]} />
               <meshBasicMaterial color="#050408" />
+            </mesh>
+            <mesh position={[-0.1, 0.06, 0.31]}>
+              <sphereGeometry args={[0.025, 6, 6]} />
+              <meshBasicMaterial color="#ff5e7e" />
+            </mesh>
+            <mesh position={[0.1, 0.06, 0.31]}>
+              <sphereGeometry args={[0.025, 6, 6]} />
+              <meshBasicMaterial color="#ff5e7e" />
             </mesh>
           </group>
         )}
 
         {id === 'crown_of_eyes' && (
           <group>
-            <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.32, 0.06, 8, 16]} />
-              <meshStandardMaterial color="#e8c55a" emissive="#8c6e20" emissiveIntensity={0.6} metalness={0.7} roughness={0.25} />
+            {/* Chunky flared royal gold band */}
+            <mesh>
+              <cylinderGeometry args={[0.36, 0.3, 0.18, 12]} />
+              <meshStandardMaterial color="#e8c252" emissive="#8c6e20" emissiveIntensity={0.55} metalness={0.7} roughness={0.25} />
             </mesh>
-            {[0, 1, 2, 3].map((ei) => {
-              const a = (ei / 4) * Math.PI * 2;
+            {/* 5 Crown spires with staring cartoon eyeballs! */}
+            {[0, 1, 2, 3, 4].map((ei) => {
+              const a = (ei / 5) * Math.PI * 2;
+              const cx = Math.cos(a) * 0.33;
+              const cz = Math.sin(a) * 0.33;
               return (
-                <mesh key={ei} position={[Math.cos(a) * 0.34, 0.04, Math.sin(a) * 0.34]}>
-                  <sphereGeometry args={[0.07, 6, 6]} />
-                  <meshBasicMaterial color="#fff4e0" />
-                </mesh>
+                <group key={ei} position={[cx, 0.18, cz]} rotation={[0, -a + Math.PI / 2, 0]}>
+                  <mesh position={[0, -0.02, 0]}>
+                    <coneGeometry args={[0.09, 0.22, 5]} />
+                    <meshStandardMaterial color="#f0cc5e" metalness={0.72} roughness={0.25} />
+                  </mesh>
+                  <mesh position={[0, 0.12, 0]}>
+                    <sphereGeometry args={[0.08, 8, 8]} />
+                    <meshBasicMaterial color="#fff7e8" />
+                  </mesh>
+                  <mesh position={[0, 0.12, 0.065]}>
+                    <sphereGeometry args={[0.038, 6, 6]} />
+                    <meshBasicMaterial color="#140c1a" />
+                  </mesh>
+                </group>
               );
             })}
           </group>
@@ -729,43 +843,76 @@ function PickupMesh({ pickup }: { pickup: DreamPickup }) {
 
         {id === 'legged_fish' && (
           <group>
-            <mesh scale={[1.2, 0.55, 0.45]}>
-              <sphereGeometry args={[0.32, 10, 10]} />
-              <meshStandardMaterial color="#7ab8c9" emissive="#2a687a" emissiveIntensity={0.5} roughness={0.35} />
+            {/* Plump goofy cartoon fish body */}
+            <mesh scale={[1.25, 0.65, 0.52]}>
+              <sphereGeometry args={[0.32, 12, 12]} />
+              <meshStandardMaterial color="#73b8cc" emissive="#256275" emissiveIntensity={0.48} roughness={0.32} />
             </mesh>
-            <mesh position={[-0.4, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-              <coneGeometry args={[0.18, 0.22, 4]} />
-              <meshStandardMaterial color="#68a2b3" roughness={0.4} />
+            {/* Dorsal fin */}
+            <mesh position={[0, 0.24, 0]} rotation={[0, 0, -0.35]}>
+              <coneGeometry args={[0.14, 0.2, 4]} />
+              <meshStandardMaterial color="#589eb3" roughness={0.38} />
             </mesh>
-            <mesh position={[0.05, -0.25, 0.08]}>
-              <cylinderGeometry args={[0.025, 0.02, 0.28, 5]} />
-              <meshStandardMaterial color="#e0cfc0" />
+            {/* Fanned tail fin */}
+            <mesh position={[-0.44, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+              <coneGeometry args={[0.22, 0.26, 4]} />
+              <meshStandardMaterial color="#589eb3" roughness={0.38} />
             </mesh>
-            <mesh position={[0.05, -0.25, -0.08]}>
-              <cylinderGeometry args={[0.025, 0.02, 0.28, 5]} />
-              <meshStandardMaterial color="#e0cfc0" />
-            </mesh>
+            {/* Big googly cartoon side eyes */}
+            {[-0.14, 0.14].map((ez, i) => (
+              <group key={i} position={[0.24, 0.06, ez]}>
+                <mesh>
+                  <sphereGeometry args={[0.07, 8, 8]} />
+                  <meshBasicMaterial color="#ffffff" />
+                </mesh>
+                <mesh position={[0.04, 0, ez > 0 ? 0.045 : -0.045]}>
+                  <sphereGeometry args={[0.032, 6, 6]} />
+                  <meshBasicMaterial color="#0b0b12" />
+                </mesh>
+              </group>
+            ))}
+            {/* Two quirky cartoon human-ish legs with little shoes/feet! */}
+            {[-0.09, 0.09].map((lz, i) => (
+              <group key={i} position={[0.04, -0.26, lz]}>
+                <mesh>
+                  <cylinderGeometry args={[0.03, 0.025, 0.3, 6]} />
+                  <meshStandardMaterial color="#e8d0ba" roughness={0.75} />
+                </mesh>
+                <mesh position={[0.04, -0.16, 0]}>
+                  <boxGeometry args={[0.12, 0.055, 0.065]} />
+                  <meshStandardMaterial color="#d9bc9e" roughness={0.75} />
+                </mesh>
+              </group>
+            ))}
           </group>
         )}
 
         {id === 'golden_arrow' && (
           <group rotation={[0, 0, -Math.PI / 4]}>
             <mesh>
-              <cylinderGeometry args={[0.025, 0.025, 0.85, 6]} />
-              <meshStandardMaterial color="#f0c44d" emissive="#a87c18" emissiveIntensity={0.6} metalness={0.7} roughness={0.25} />
+              <cylinderGeometry args={[0.032, 0.032, 0.88, 8]} />
+              <meshStandardMaterial color="#f2c64d" emissive="#a87c18" emissiveIntensity={0.58} metalness={0.72} roughness={0.24} />
             </mesh>
-            <mesh position={[0, 0.45, 0]}>
-              <coneGeometry args={[0.09, 0.22, 5]} />
-              <meshStandardMaterial color="#ffe285" emissive="#e8b838" emissiveIntensity={0.7} />
+            {/* Oversized barbed arrowhead */}
+            <mesh position={[0, 0.48, 0]}>
+              <coneGeometry args={[0.13, 0.28, 4]} />
+              <meshStandardMaterial color="#ffe48a" emissive="#e8b838" emissiveIntensity={0.72} metalness={0.75} roughness={0.2} />
             </mesh>
+            {/* Chunky feathered fletching vanes */}
+            {[-0.08, 0.08].map((fx, i) => (
+              <mesh key={i} position={[fx, -0.36, 0]} rotation={[0, 0, fx < 0 ? 0.35 : -0.35]}>
+                <boxGeometry args={[0.12, 0.22, 0.03]} />
+                <meshStandardMaterial color="#fff1c7" roughness={0.65} />
+              </mesh>
+            ))}
           </group>
         )}
 
         {/* Powerups get a soft mystical halo ring so you immediately recognize them vs grounded puzzle items */}
         {pickup.placement === 'hover' && id !== 'egg' && (
-          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.35, 0]}>
-            <torusGeometry args={[0.48, 0.02, 6, 16]} />
-            <meshBasicMaterial color={c} transparent opacity={0.5} />
+          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.38, 0]}>
+            <torusGeometry args={[0.5, 0.025, 6, 18]} />
+            <meshBasicMaterial color={c} transparent opacity={0.52} />
           </mesh>
         )}
       </group>
@@ -774,72 +921,131 @@ function PickupMesh({ pickup }: { pickup: DreamPickup }) {
 }
 
 function MouthMesh({ mouth, mats }: { mouth: DreamMouth; mats: SharedDreamMaterials }) {
-  const jawRef = useRef<THREE.Mesh>(null);
+  const jawRef = useRef<THREE.Group>(null);
 
   useFrame(({ clock }) => {
     if (!jawRef.current) return;
     const terror = useGameStore.getState().terror;
     const t = clock.getElapsedTime();
     const alive = terror > 25 ? (terror - 25) / 75 : 0;
-    const chomp = mouth.fed ? 0.05 : 0.14 + alive * 0.35;
-    jawRef.current.position.y = -0.35 - Math.abs(Math.sin(t * (1.8 + alive * 4))) * chomp;
+    const chomp = mouth.fed ? 0.04 : 0.16 + alive * 0.34;
+    jawRef.current.position.y = -0.34 - Math.abs(Math.sin(t * (1.8 + alive * 4))) * chomp;
+    jawRef.current.rotation.x = Math.abs(Math.sin(t * (1.8 + alive * 4))) * (mouth.fed ? 0.05 : 0.28);
   });
 
   const mat = mouth.fed ? mats.mouthFed : mats.mouthFlesh;
 
   return (
     <group position={[mouth.position.x, mouth.position.y, mouth.position.z]} rotation={[0, mouth.rotationY, 0]}>
-      {/* Sculpted Shrine Pedestal */}
-      <mesh position={[0, -0.85, 0]} material={mats.stoneTrim}>
-        <cylinderGeometry args={[1.15, 1.45, 1.0, 10]} />
+      {/* Chunky Tiered Tapered Shrine Pedestal */}
+      <mesh position={[0, -0.92, 0]} material={mats.stoneTrim}>
+        <cylinderGeometry args={[1.15, 1.52, 0.88, 10]} />
       </mesh>
-      <mesh position={[0, 0.25, 0]} scale={[1.1, 0.65, 0.9]} material={mat}>
-        <sphereGeometry args={[0.9, 12, 12]} />
+      <mesh position={[0, -0.44, 0]} material={mats.stone}>
+        <cylinderGeometry args={[1.28, 1.2, 0.16, 10]} />
       </mesh>
-      <mesh position={[0, -0.05, 0.35]}>
-        <sphereGeometry args={[0.55, 8, 8]} />
-        <meshBasicMaterial color={mouth.fed ? '#3b4d38' : '#140407'} />
+      {/* Bulbous upper lip / cartoon-grotesque snout */}
+      <mesh position={[0, 0.3, 0]} scale={[1.18, 0.68, 0.96]} material={mat}>
+        <sphereGeometry args={[0.92, 14, 12]} />
       </mesh>
-      <mesh ref={jawRef} position={[0, -0.35, 0.1]} scale={[1.0, 0.45, 0.85]} material={mat}>
-        <sphereGeometry args={[0.85, 12, 12]} />
-      </mesh>
-      {[-0.35, -0.12, 0.12, 0.35].map((tx, i) => (
-        <mesh key={i} position={[tx, 0.05, 0.72]}>
-          <coneGeometry args={[0.07, 0.22, 5]} />
-          <meshStandardMaterial color="#f2ece0" roughness={0.4} />
+      {/* Flared nostril bumps on upper snout */}
+      {[-0.36, 0.36].map((nx, i) => (
+        <mesh key={i} position={[nx, 0.56, 0.62]} material={mat}>
+          <sphereGeometry args={[0.18, 8, 8]} />
         </mesh>
       ))}
+      {/* Deep dark gullet + curling cartoon tongue */}
+      <mesh position={[0, -0.02, 0.38]}>
+        <sphereGeometry args={[0.58, 10, 10]} />
+        <meshBasicMaterial color={mouth.fed ? '#3b4d38' : '#140307'} />
+      </mesh>
+      {!mouth.fed && (
+        <mesh position={[0, -0.18, 0.62]} rotation={[0.25, 0, 0]} scale={[1.1, 0.35, 1.3]}>
+          <sphereGeometry args={[0.3, 10, 8]} />
+          <meshStandardMaterial color="#b5364a" roughness={0.35} />
+        </mesh>
+      )}
+      {/* Upper chunky cartoon chomper teeth */}
+      {[-0.44, -0.16, 0.16, 0.44].map((tx, i) => (
+        <mesh key={i} position={[tx, 0.06, 0.78]} rotation={[Math.PI, 0, (i - 1.5) * 0.08]}>
+          <coneGeometry args={[0.11, 0.28, 6]} />
+          <meshStandardMaterial color="#f5efe2" roughness={0.35} />
+        </mesh>
+      ))}
+      {/* Articulated chomping lower jaw with lower teeth */}
+      <group ref={jawRef} position={[0, -0.34, 0.12]}>
+        <mesh scale={[1.08, 0.46, 0.9]} material={mat}>
+          <sphereGeometry args={[0.86, 14, 10]} />
+        </mesh>
+        {[-0.34, 0, 0.34].map((tx, i) => (
+          <mesh key={i} position={[tx, 0.2, 0.64]}>
+            <coneGeometry args={[0.1, 0.24, 6]} />
+            <meshStandardMaterial color="#f5efe2" roughness={0.35} />
+          </mesh>
+        ))}
+      </group>
     </group>
   );
 }
 
 function ChestMesh({ chest }: { chest: DreamChest }) {
   const colorMap: Record<DreamChest['color'], string> = {
-    red: '#b83b3b',
-    blue: '#3b79b8',
-    gold: '#d6ae3a',
-    emerald: '#38a368',
+    red: '#c73e3e',
+    blue: '#3d82c7',
+    gold: '#e0b73d',
+    emerald: '#38ad6d',
   };
   const c = colorMap[chest.color];
   return (
     <group position={[chest.position.x, chest.position.y, chest.position.z]} rotation={[0, chest.rotationY, 0]}>
-      <mesh position={[0, 0.45, 0]}>
-        <boxGeometry args={[1.4, 0.85, 0.9]} />
-        <meshStandardMaterial color="#3b2b20" roughness={0.75} />
+      {/* Chunky tapered wooden chest base */}
+      <mesh position={[0, 0.42, 0]}>
+        <boxGeometry args={[1.44, 0.84, 0.94]} />
+        <meshStandardMaterial color="#4a3324" roughness={0.76} />
       </mesh>
-      <mesh
-        position={[0, chest.opened ? 1.15 : 0.95, chest.opened ? -0.35 : 0]}
-        rotation={[chest.opened ? -1.1 : 0, 0, 0]}
+      {/* Iron reinforcement corner bands */}
+      {[-0.64, 0.64].map((bx, i) => (
+        <mesh key={i} position={[bx, 0.42, 0]}>
+          <boxGeometry args={[0.14, 0.88, 0.98]} />
+          <meshStandardMaterial color="#2a2930" metalness={0.55} roughness={0.45} />
+        </mesh>
+      ))}
+      {/* Rounded arched cartoon barrel lid */}
+      <group
+        position={[0, chest.opened ? 1.12 : 0.86, chest.opened ? -0.44 : 0]}
+        rotation={[chest.opened ? -1.15 : 0, 0, 0]}
       >
-        <boxGeometry args={[1.45, 0.25, 0.95]} />
-        <meshStandardMaterial
-          color={c}
-          emissive={c}
-          emissiveIntensity={chest.opened ? 0.05 : 0.35}
-          roughness={0.45}
-          metalness={0.35}
-        />
-      </mesh>
+        <mesh rotation={[0, 0, Math.PI / 2]} scale={[0.62, 1, 1]}>
+          <cylinderGeometry args={[0.48, 0.48, 1.48, 12, 1, false, 0, Math.PI]} />
+          <meshStandardMaterial
+            color={c}
+            emissive={c}
+            emissiveIntensity={chest.opened ? 0.05 : 0.34}
+            roughness={0.42}
+            metalness={0.35}
+          />
+        </mesh>
+        {/* Lid iron straps */}
+        {[-0.62, 0.62].map((bx, i) => (
+          <mesh key={i} position={[bx, 0.14, 0]}>
+            <boxGeometry args={[0.14, 0.36, 0.96]} />
+            <meshStandardMaterial color="#2a2930" metalness={0.55} roughness={0.45} />
+          </mesh>
+        ))}
+      </group>
+      {/* Oversized cartoon padlock on the front when locked */}
+      {!chest.opened && (
+        <group position={[0, 0.72, 0.5]}>
+          <mesh>
+            <boxGeometry args={[0.28, 0.3, 0.12]} />
+            <meshStandardMaterial color={c} emissive={c} emissiveIntensity={0.4} metalness={0.65} roughness={0.28} />
+          </mesh>
+          <mesh position={[0, 0.18, 0]}>
+            <torusGeometry args={[0.095, 0.032, 7, 12, Math.PI]} />
+            <meshStandardMaterial color="#cfd5de" metalness={0.8} roughness={0.22} />
+          </mesh>
+        </group>
+      )}
     </group>
   );
 }
@@ -850,41 +1056,131 @@ function DoorMesh({ door }: { door: DreamDoor }) {
   const isExit = door.type === 'wooden_exit';
   const colorByType: Record<DreamDoor['type'], string> = {
     dark_cloud: '#212233',
-    trap_door: '#543c29',
-    stone_wall: '#9e978e',
-    symbol_door: '#42394f',
-    beetle_door: '#52441b',
-    wooden_exit: door.unlocked ? '#8c582b' : '#4a311e',
+    trap_door: '#5c402a',
+    stone_wall: '#a39c92',
+    symbol_door: '#453a54',
+    beetle_door: '#54451c',
+    wooden_exit: door.unlocked ? '#9c602e' : '#52351f',
   };
 
   return (
     <group position={[door.position.x, door.position.y, door.position.z]} rotation={[0, door.rotationY, 0]}>
-      <mesh position={[0, isExit ? 1.8 : 2.4, 0]}>
-        <boxGeometry args={[isExit ? 2.2 : DOORWAY_WIDTH, isExit ? 3.6 : 4.8, 0.5]} />
-        <meshStandardMaterial
-          color={colorByType[door.type]}
-          emissive={isExit && door.unlocked ? '#e3a646' : door.type === 'dark_cloud' ? '#36416b' : '#000000'}
-          emissiveIntensity={isExit && door.unlocked ? 0.85 : 0.35}
-          roughness={0.8}
-        />
-      </mesh>
+      {door.type === 'dark_cloud' ? (
+        /* Billowing cluster of bulbous dark storm-cloud puffs blocking the doorway */
+        <group position={[0, 2.2, 0]}>
+          {[
+            [-0.95, -0.8, 0, 1.15],
+            [0.95, -0.7, 0.1, 1.1],
+            [0, 0.1, -0.05, 1.45],
+            [-0.85, 1.1, 0.08, 1.18],
+            [0.85, 1.15, -0.05, 1.15],
+            [0, 1.9, 0, 1.05],
+          ].map(([cx, cy, cz, r], i) => (
+            <mesh key={i} position={[cx, cy, cz]}>
+              <dodecahedronGeometry args={[r, 1]} />
+              <meshStandardMaterial color="#232538" emissive="#334070" emissiveIntensity={0.42} roughness={0.95} />
+            </mesh>
+          ))}
+        </group>
+      ) : (
+        <mesh position={[0, isExit ? 1.85 : 2.4, 0]}>
+          <boxGeometry args={[isExit ? 2.3 : DOORWAY_WIDTH, isExit ? 3.7 : 4.8, 0.54]} />
+          <meshStandardMaterial
+            color={colorByType[door.type]}
+            emissive={isExit && door.unlocked ? '#e3a646' : '#000000'}
+            emissiveIntensity={isExit && door.unlocked ? 0.85 : 0}
+            roughness={0.78}
+          />
+        </mesh>
+      )}
+
+      {/* Chunky cross-braces & bolts for trap_door */}
+      {door.type === 'trap_door' && (
+        <group position={[0, 2.35, 0.3]}>
+          <mesh rotation={[0, 0, 0.48]}>
+            <boxGeometry args={[3.4, 0.3, 0.12]} />
+            <meshStandardMaterial color="#382519" roughness={0.85} />
+          </mesh>
+          <mesh rotation={[0, 0, -0.48]}>
+            <boxGeometry args={[3.4, 0.3, 0.12]} />
+            <meshStandardMaterial color="#382519" roughness={0.85} />
+          </mesh>
+          <mesh>
+            <cylinderGeometry args={[0.26, 0.26, 0.18, 8]} />
+            <meshStandardMaterial color="#2d2e36" metalness={0.65} roughness={0.38} />
+          </mesh>
+        </group>
+      )}
+
+      {/* Sculpted Cartoon-Gothic Golden Scarab Beetle on beetle_door */}
       {door.type === 'beetle_door' && (
-        <mesh position={[0, 2.2, 0.38]} scale={[1.1, 1.5, 0.5]}>
-          <dodecahedronGeometry args={[0.9, 0]} />
-          <meshStandardMaterial color="#b5942d" metalness={0.75} roughness={0.25} />
-        </mesh>
+        <group position={[0, 2.25, 0.38]}>
+          {/* Plump carapace */}
+          <mesh scale={[1.05, 1.38, 0.52]}>
+            <sphereGeometry args={[0.78, 12, 10]} />
+            <meshStandardMaterial color="#c9a332" metalness={0.75} roughness={0.25} />
+          </mesh>
+          {/* Head & curved cartoon horns */}
+          <mesh position={[0, 1.05, 0.05]}>
+            <sphereGeometry args={[0.38, 10, 8]} />
+            <meshStandardMaterial color="#b38d22" metalness={0.75} roughness={0.25} />
+          </mesh>
+          {[-0.26, 0.26].map((hx, i) => (
+            <mesh key={i} position={[hx, 1.38, 0.08]} rotation={[0, 0, hx < 0 ? 0.42 : -0.42]}>
+              <coneGeometry args={[0.1, 0.44, 6]} />
+              <meshStandardMaterial color="#e0be53" metalness={0.78} roughness={0.22} />
+            </mesh>
+          ))}
+          {/* 6 chunky legs */}
+          {[-0.55, 0, 0.55].map((ly, i) => (
+            <group key={i} position={[0, ly, 0]}>
+              <mesh position={[-0.95, 0, 0]} rotation={[0, 0, 0.3]}>
+                <boxGeometry args={[0.55, 0.12, 0.12]} />
+                <meshStandardMaterial color="#8f6e18" metalness={0.7} roughness={0.35} />
+              </mesh>
+              <mesh position={[0.95, 0, 0]} rotation={[0, 0, -0.3]}>
+                <boxGeometry args={[0.55, 0.12, 0.12]} />
+                <meshStandardMaterial color="#8f6e18" metalness={0.7} roughness={0.35} />
+              </mesh>
+            </group>
+          ))}
+        </group>
       )}
+
+      {/* Ornate chunky frame & tilted glowing tablet on symbol_door */}
       {door.type === 'symbol_door' && (
-        <mesh position={[0, 2.3, 0.3]}>
-          <boxGeometry args={[1.6, 1.6, 0.12]} />
-          <meshStandardMaterial color="#73638a" emissive="#a88ae0" emissiveIntensity={0.5} />
-        </mesh>
+        <group position={[0, 2.35, 0.32]} rotation={[0, 0, 0.03]}>
+          <mesh>
+            <boxGeometry args={[1.95, 1.95, 0.14]} />
+            <meshStandardMaterial color="#2a2236" roughness={0.8} />
+          </mesh>
+          <mesh position={[0, 0, 0.08]}>
+            <boxGeometry args={[1.55, 1.55, 0.08]} />
+            <meshStandardMaterial color="#7d6999" emissive="#b394eb" emissiveIntensity={0.55} />
+          </mesh>
+        </group>
       )}
+
+      {/* Chunky wooden exit door paneling, iron hinges & oversized golden knob */}
       {isExit && (
-        <mesh position={[0.75, 1.7, 0.32]}>
-          <sphereGeometry args={[0.1, 8, 8]} />
-          <meshStandardMaterial color="#e8c55a" emissive="#e8c55a" emissiveIntensity={0.6} />
-        </mesh>
+        <group>
+          <mesh position={[0, 3.75, 0]}>
+            <boxGeometry args={[2.65, 0.28, 0.68]} />
+            <meshStandardMaterial color="#3b2517" roughness={0.82} />
+          </mesh>
+          <mesh position={[0, 2.55, 0.3]}>
+            <boxGeometry args={[1.7, 1.15, 0.06]} />
+            <meshStandardMaterial color="#3f2718" roughness={0.8} />
+          </mesh>
+          <mesh position={[0, 1.1, 0.3]}>
+            <boxGeometry args={[1.7, 1.15, 0.06]} />
+            <meshStandardMaterial color="#3f2718" roughness={0.8} />
+          </mesh>
+          <mesh position={[0.78, 1.75, 0.38]}>
+            <sphereGeometry args={[0.14, 10, 10]} />
+            <meshStandardMaterial color="#f0c959" emissive="#e8c55a" emissiveIntensity={0.65} metalness={0.7} roughness={0.25} />
+          </mesh>
+        </group>
       )}
     </group>
   );
@@ -1120,18 +1416,38 @@ export function DreamScene() {
         })}
       </group>
 
-      {/* Decorative Stone Statues */}
+      {/* Decorative Oddball Cartoon-Gothic Stone Statues (match the living Stone Statue entity!) */}
       {dream.statues.map((st) => (
         <group key={st.id} position={[st.position.x, st.position.y, st.position.z]} rotation={[0, st.rotationY, 0]}>
-          <mesh position={[0, 0.35, 0]} material={mats.stoneTrim}>
-            <boxGeometry args={[1.0, 0.7, 1.0]} />
+          <mesh position={[0, 0.34, 0]} material={mats.stoneTrim}>
+            <cylinderGeometry args={[0.62, 0.78, 0.68, 8]} />
           </mesh>
-          <mesh position={[0, 1.4, 0]} material={mats.stone}>
-            <cylinderGeometry args={[0.32, 0.42, 1.5, 8]} />
+          <mesh position={[0, 0.7, 0]} material={mats.stoneTrim}>
+            <cylinderGeometry args={[0.68, 0.64, 0.12, 8]} />
           </mesh>
-          <mesh position={[0, 2.35, 0]} material={mats.stone}>
-            <sphereGeometry args={[0.28, 8, 8]} />
+          <mesh position={[0, 1.48, 0]} material={mats.stone}>
+            <cylinderGeometry args={[0.28, 0.56, 1.5, 9]} />
           </mesh>
+          <mesh position={[0, 2.08, 0]} scale={[1.22, 0.65, 0.9]} material={mats.stoneTrim}>
+            <sphereGeometry args={[0.42, 10, 8]} />
+          </mesh>
+          <mesh position={[-0.24, 1.65, 0.28]} rotation={[0.4, 0.3, -0.45]} material={mats.stone}>
+            <capsuleGeometry args={[0.11, 0.35, 5, 8]} />
+          </mesh>
+          <mesh position={[0.24, 1.65, 0.28]} rotation={[0.4, -0.3, 0.45]} material={mats.stone}>
+            <capsuleGeometry args={[0.11, 0.35, 5, 8]} />
+          </mesh>
+          <group position={[0, 2.52, 0.04]} rotation={[0.06, 0, 0.07]}>
+            <mesh scale={[0.95, 1.12, 0.98]} material={mats.stone}>
+              <sphereGeometry args={[0.34, 12, 10]} />
+            </mesh>
+            <mesh position={[0, -0.02, 0.34]} scale={[0.85, 1.15, 1.1]} material={mats.stone}>
+              <sphereGeometry args={[0.095, 8, 8]} />
+            </mesh>
+            <mesh position={[0, 0.14, 0.28]} rotation={[0, 0, -0.05]} material={mats.stoneTrim}>
+              <boxGeometry args={[0.46, 0.1, 0.14]} />
+            </mesh>
+          </group>
         </group>
       ))}
 

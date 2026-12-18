@@ -399,26 +399,57 @@ function EntityInstance({
 
   return (
     <group ref={groupRef} position={[spawn.position.x, spawn.position.y, spawn.position.z]} visible={false}>
+      {/* === EYE SPIDER: Oddball bulbous cartoon eyeball with heavy lid & 8 bent-knee spindly legs === */}
       {spawn.type === 'eye_spider' && (
         <group>
-          <mesh>
-            <sphereGeometry args={[0.92, 14, 14]} />
-            <meshStandardMaterial color="#f0e8de" roughness={0.35} />
+          {/* Slightly squashed plump eyeball */}
+          <mesh scale={[1.05, 0.96, 1.0]}>
+            <sphereGeometry args={[0.92, 16, 14]} />
+            <meshStandardMaterial color="#f5ede0" roughness={0.32} />
           </mesh>
-          <mesh position={[0, 0, 0.82]}>
-            <sphereGeometry args={[0.42, 10, 10]} />
-            <meshStandardMaterial color="#b81d26" emissive="#9e1018" emissiveIntensity={1.1} />
+          {/* Chunky fleshy upper eyelid / furrowed brow */}
+          <mesh position={[0, 0.42, 0.14]} rotation={[0.32, 0, 0]} scale={[1.08, 0.62, 1.04]}>
+            <sphereGeometry args={[0.92, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+            <meshStandardMaterial color="#593640" roughness={0.72} />
           </mesh>
-          <mesh position={[0, 0, 1.08]}>
-            <sphereGeometry args={[0.2, 8, 8]} />
+          {/* Lower baggy eyelid rim */}
+          <mesh position={[0, -0.34, 0.25]} rotation={[-0.25, 0, 0]} scale={[1.04, 0.35, 0.95]}>
+            <torusGeometry args={[0.78, 0.12, 8, 16]} />
+            <meshStandardMaterial color="#4a2b34" roughness={0.75} />
+          </mesh>
+          {/* Oversized glossy crimson iris */}
+          <mesh position={[0, -0.02, 0.8]}>
+            <sphereGeometry args={[0.46, 12, 12]} />
+            <meshStandardMaterial color="#c9222d" emissive="#9e1018" emissiveIntensity={1.15} roughness={0.2} />
+          </mesh>
+          {/* Deep cartoon pupil */}
+          <mesh position={[0, -0.02, 1.12]}>
+            <sphereGeometry args={[0.23, 10, 10]} />
             <meshBasicMaterial color="#050408" />
           </mesh>
+          {/* Stylized glossy catchlight dot */}
+          <mesh position={[0.14, 0.16, 1.24]}>
+            <sphereGeometry args={[0.08, 8, 8]} />
+            <meshBasicMaterial color="#fff8f0" />
+          </mesh>
+          {/* 8 Articulated 2-jointed cartoon spider legs with knees & pointy feet */}
           <group ref={armsRef}>
             {legAngles.map((ang, i) => (
               <group key={i} rotation={[0, ang, 0]}>
-                <mesh position={[1.45, -0.35, 0]} rotation={[0, 0, -0.85]}>
-                  <cylinderGeometry args={[0.045, 0.03, 2.7, 5]} />
-                  <meshStandardMaterial color="#241c21" roughness={0.8} />
+                {/* Upper femur angled up-out */}
+                <mesh position={[1.05, 0.22, 0]} rotation={[0, 0, 0.55]}>
+                  <cylinderGeometry args={[0.075, 0.055, 1.15, 6]} />
+                  <meshStandardMaterial color="#2b2028" roughness={0.75} />
+                </mesh>
+                {/* Bulky cartoon knee joint */}
+                <mesh position={[1.5, 0.52, 0]}>
+                  <sphereGeometry args={[0.1, 7, 7]} />
+                  <meshStandardMaterial color="#402d38" roughness={0.7} />
+                </mesh>
+                {/* Lower tibia tapering sharply down */}
+                <mesh position={[1.82, -0.45, 0]} rotation={[0, 0, -0.32]}>
+                  <cylinderGeometry args={[0.065, 0.022, 2.05, 6]} />
+                  <meshStandardMaterial color="#221920" roughness={0.8} />
                 </mesh>
               </group>
             ))}
@@ -426,75 +457,234 @@ function EntityInstance({
         </group>
       )}
 
+      {/* === STONE STATUE: Oddball cartoon-gothic monk statue matching decorative statues === */}
       {spawn.type === 'stone_statue' && (
         <group>
-          <mesh position={[0, 0.35, 0]}>
-            <boxGeometry args={[0.95, 0.7, 0.95]} />
-            <meshStandardMaterial color="#b3ada4" roughness={0.92} />
+          {/* Chunky tapered octagonal plinth */}
+          <mesh position={[0, 0.34, 0]}>
+            <cylinderGeometry args={[0.62, 0.78, 0.68, 8]} />
+            <meshStandardMaterial color="#b3ada4" roughness={0.9} />
           </mesh>
-          <mesh position={[0, 1.4, 0]}>
-            <cylinderGeometry args={[0.31, 0.41, 1.5, 8]} />
-            <meshStandardMaterial color="#c4beb3" roughness={0.9} />
+          <mesh position={[0, 0.7, 0]}>
+            <cylinderGeometry args={[0.68, 0.64, 0.12, 8]} />
+            <meshStandardMaterial color="#a19b92" roughness={0.92} />
           </mesh>
-          <mesh position={[0, 2.35, 0]}>
-            <sphereGeometry args={[0.28, 10, 10]} />
-            <meshStandardMaterial color="#c4beb3" roughness={0.9} />
+          {/* Flared quirky stone monk robe */}
+          <mesh position={[0, 1.48, 0]}>
+            <cylinderGeometry args={[0.28, 0.56, 1.5, 9]} />
+            <meshStandardMaterial color="#c9c2b6" roughness={0.88} />
           </mesh>
-          <mesh position={[-0.09, 2.38, 0.25]}>
-            <sphereGeometry args={[0.045, 6, 6]} />
-            <meshBasicMaterial color="#fff1d6" />
+          {/* Exaggerated hunched stone shoulders / cowl collar */}
+          <mesh position={[0, 2.08, 0]} scale={[1.22, 0.65, 0.9]}>
+            <sphereGeometry args={[0.42, 10, 8]} />
+            <meshStandardMaterial color="#bdb6aa" roughness={0.9} />
           </mesh>
-          <mesh position={[0.09, 2.38, 0.25]}>
-            <sphereGeometry args={[0.045, 6, 6]} />
-            <meshBasicMaterial color="#fff1d6" />
+          {/* Folded cartoon stubby sleeves in front */}
+          <mesh position={[-0.24, 1.65, 0.28]} rotation={[0.4, 0.3, -0.45]}>
+            <capsuleGeometry args={[0.11, 0.35, 5, 8]} />
+            <meshStandardMaterial color="#c4bdb1" roughness={0.9} />
           </mesh>
+          <mesh position={[0.24, 1.65, 0.28]} rotation={[0.4, -0.3, 0.45]}>
+            <capsuleGeometry args={[0.11, 0.35, 5, 8]} />
+            <meshStandardMaterial color="#c4bdb1" roughness={0.9} />
+          </mesh>
+          {/* Slightly oversized tilted cartoon head */}
+          <group position={[0, 2.52, 0.04]} rotation={[0.06, 0, 0.07]}>
+            <mesh scale={[0.95, 1.12, 0.98]}>
+              <sphereGeometry args={[0.34, 12, 10]} />
+              <meshStandardMaterial color="#cfc8bc" roughness={0.88} />
+            </mesh>
+            {/* Big bulbous Hello-Neighbor-style cartoon nose */}
+            <mesh position={[0, -0.02, 0.34]} scale={[0.85, 1.15, 1.1]}>
+              <sphereGeometry args={[0.095, 8, 8]} />
+              <meshStandardMaterial color="#c4bdb1" roughness={0.9} />
+            </mesh>
+            {/* Heavy furrowed stone unibrow */}
+            <mesh position={[0, 0.14, 0.28]} rotation={[0, 0, -0.05]}>
+              <boxGeometry args={[0.46, 0.1, 0.14]} />
+              <meshStandardMaterial color="#aba498" roughness={0.92} />
+            </mesh>
+            {/* Wide eerie glowing eyes */}
+            <mesh position={[-0.12, 0.05, 0.29]}>
+              <sphereGeometry args={[0.068, 8, 8]} />
+              <meshBasicMaterial color="#fff3d6" />
+            </mesh>
+            <mesh position={[0.12, 0.05, 0.29]}>
+              <sphereGeometry args={[0.068, 8, 8]} />
+              <meshBasicMaterial color="#fff3d6" />
+            </mesh>
+            <mesh position={[-0.12, 0.05, 0.35]}>
+              <sphereGeometry args={[0.028, 6, 6]} />
+              <meshBasicMaterial color="#181210" />
+            </mesh>
+            <mesh position={[0.12, 0.05, 0.35]}>
+              <sphereGeometry args={[0.028, 6, 6]} />
+              <meshBasicMaterial color="#181210" />
+            </mesh>
+          </group>
         </group>
       )}
 
+      {/* === BLACK SLUG: Glossy rubbery cartoon-horror leech with wobbly eyestalks & crooked grin === */}
       {spawn.type === 'black_slug' && (
         <group>
-          <mesh scale={[0.75, 0.55, 1.25]}>
-            <sphereGeometry args={[0.9, 12, 12]} />
-            <meshStandardMaterial color="#0b090e" emissive="#2b0d24" emissiveIntensity={0.5} roughness={0.2} />
+          {/* Plump front head bulge */}
+          <mesh position={[0, 0.08, 0.25]} scale={[0.82, 0.68, 1.05]}>
+            <sphereGeometry args={[0.85, 14, 12]} />
+            <meshStandardMaterial color="#120e17" emissive="#330e2b" emissiveIntensity={0.55} roughness={0.18} />
           </mesh>
-          <mesh position={[0, -0.05, -1.1]} scale={[0.55, 0.42, 0.9]}>
-            <sphereGeometry args={[0.8, 10, 10]} />
-            <meshStandardMaterial color="#120e17" roughness={0.25} />
+          {/* Segmented undulating body lumps */}
+          <mesh position={[0, -0.02, -0.75]} scale={[0.68, 0.52, 0.92]}>
+            <sphereGeometry args={[0.8, 12, 10]} />
+            <meshStandardMaterial color="#17121f" emissive="#240a1f" emissiveIntensity={0.4} roughness={0.22} />
           </mesh>
-          <mesh position={[0, -0.1, -2.0]} scale={[0.38, 0.3, 0.7]}>
-            <sphereGeometry args={[0.7, 8, 8]} />
-            <meshStandardMaterial color="#1a1421" roughness={0.3} />
+          <mesh position={[0, -0.08, -1.58]} scale={[0.5, 0.38, 0.8]}>
+            <sphereGeometry args={[0.72, 10, 10]} />
+            <meshStandardMaterial color="#1d1626" roughness={0.28} />
           </mesh>
+          <mesh position={[0, -0.14, -2.25]} scale={[0.3, 0.22, 0.65]}>
+            <sphereGeometry args={[0.6, 8, 8]} />
+            <meshStandardMaterial color="#231a2e" roughness={0.32} />
+          </mesh>
+          {/* Goofy-creepy tall eyestalks with pale staring eyes */}
+          {[-0.28, 0.28].map((ex, i) => (
+            <group key={i} position={[ex, 0.58, 0.72]} rotation={[0.25, 0, ex < 0 ? 0.22 : -0.22]}>
+              <mesh>
+                <cylinderGeometry args={[0.045, 0.07, 0.58, 7]} />
+                <meshStandardMaterial color="#1a1324" roughness={0.25} />
+              </mesh>
+              <mesh position={[0, 0.32, 0]}>
+                <sphereGeometry args={[0.13, 10, 10]} />
+                <meshStandardMaterial color="#f2e9d8" emissive="#d9c6a3" emissiveIntensity={0.35} roughness={0.2} />
+              </mesh>
+              <mesh position={[0, 0.32, 0.11]}>
+                <sphereGeometry args={[0.055, 8, 8]} />
+                <meshBasicMaterial color="#08050a" />
+              </mesh>
+            </group>
+          ))}
+          {/* Wide cartoon toothy grin */}
+          <mesh position={[0, -0.12, 0.96]} scale={[1.1, 0.38, 0.35]}>
+            <sphereGeometry args={[0.38, 10, 8]} />
+            <meshBasicMaterial color="#380814" />
+          </mesh>
+          {[-0.22, -0.08, 0.08, 0.22].map((tx, i) => (
+            <mesh key={i} position={[tx, -0.04, 1.09]} rotation={[Math.PI, 0, 0]}>
+              <coneGeometry args={[0.05, 0.14, 5]} />
+              <meshStandardMaterial color="#efe8da" roughness={0.35} />
+            </mesh>
+          ))}
         </group>
       )}
 
+      {/* === CLOUD MAN: Lanky, top-heavy puffy cartoon gentleman with crooked storm-cloud bowler hat === */}
       {spawn.type === 'cloud_man' && (
         <group>
-          <mesh position={[0, 1.7, 0]}>
-            <cylinderGeometry args={[0.45, 0.65, 3.0, 8]} />
-            <meshStandardMaterial color="#d9e3f0" transparent opacity={0.65} roughness={1} />
+          {/* Tapered wispy coat torso */}
+          <mesh position={[0, 1.65, 0]}>
+            <cylinderGeometry args={[0.62, 0.25, 2.7, 10]} />
+            <meshStandardMaterial color="#dce6f2" transparent opacity={0.78} roughness={0.95} />
           </mesh>
-          <mesh position={[0, 3.55, 0]}>
-            <sphereGeometry args={[0.52, 10, 10]} />
-            <meshStandardMaterial color="#e8f0fa" transparent opacity={0.75} roughness={1} />
+          {/* Puffy cartoonish broad shoulders */}
+          <mesh position={[-0.58, 2.72, 0]}>
+            <sphereGeometry args={[0.45, 10, 10]} />
+            <meshStandardMaterial color="#e8f0fa" transparent opacity={0.82} roughness={0.95} />
           </mesh>
+          <mesh position={[0.58, 2.72, 0]}>
+            <sphereGeometry args={[0.45, 10, 10]} />
+            <meshStandardMaterial color="#e8f0fa" transparent opacity={0.82} roughness={0.95} />
+          </mesh>
+          {/* Long gangly cartoon arms & oversized mittens */}
+          <mesh position={[-0.78, 1.85, 0.18]} rotation={[0.2, 0, 0.18]}>
+            <capsuleGeometry args={[0.14, 1.3, 6, 8]} />
+            <meshStandardMaterial color="#d2dff0" transparent opacity={0.75} roughness={0.95} />
+          </mesh>
+          <mesh position={[0.78, 1.85, 0.18]} rotation={[0.2, 0, -0.18]}>
+            <capsuleGeometry args={[0.14, 1.3, 6, 8]} />
+            <meshStandardMaterial color="#d2dff0" transparent opacity={0.75} roughness={0.95} />
+          </mesh>
+          {/* Oversized puffy head */}
+          <group position={[0, 3.45, 0.05]} rotation={[0, 0, -0.08]}>
+            <mesh scale={[1.05, 1.15, 0.98]}>
+              <sphereGeometry args={[0.54, 12, 12]} />
+              <meshStandardMaterial color="#eef4fc" transparent opacity={0.88} roughness={0.9} />
+            </mesh>
+            {/* Hollow dark cartoon eyes & surprised O-mouth */}
+            <mesh position={[-0.18, 0.06, 0.48]} scale={[1.1, 1.35, 0.4]}>
+              <sphereGeometry args={[0.1, 8, 8]} />
+              <meshBasicMaterial color="#1a2233" />
+            </mesh>
+            <mesh position={[0.18, 0.06, 0.48]} scale={[1.1, 1.35, 0.4]}>
+              <sphereGeometry args={[0.1, 8, 8]} />
+              <meshBasicMaterial color="#1a2233" />
+            </mesh>
+            <mesh position={[0, -0.2, 0.49]} scale={[0.8, 1.2, 0.4]}>
+              <sphereGeometry args={[0.09, 8, 8]} />
+              <meshBasicMaterial color="#1a2233" />
+            </mesh>
+            {/* Crooked dark storm-cloud bowler hat */}
+            <group position={[0.05, 0.56, 0]} rotation={[0.08, 0, -0.16]}>
+              <mesh>
+                <cylinderGeometry args={[0.56, 0.58, 0.08, 12]} />
+                <meshStandardMaterial color="#364154" roughness={0.9} />
+              </mesh>
+              <mesh position={[0, 0.24, 0]}>
+                <cylinderGeometry args={[0.32, 0.38, 0.46, 12]} />
+                <meshStandardMaterial color="#2a3342" roughness={0.9} />
+              </mesh>
+            </group>
+          </group>
         </group>
       )}
 
+      {/* === HOLLOW MONK: Hunched spindly cartoon-gothic figure with oversized pointed hood & rope belt === */}
       {spawn.type === 'hollow_monk' && (
         <group>
-          <mesh position={[0, 1.25, 0]}>
-            <coneGeometry args={[0.68, 2.5, 8]} />
-            <meshStandardMaterial color="#1e191c" roughness={0.95} />
+          {/* Chunky flared robe skirt */}
+          <mesh position={[0, 1.15, 0]}>
+            <cylinderGeometry args={[0.32, 0.78, 2.3, 10]} />
+            <meshStandardMaterial color="#241c24" roughness={0.92} />
           </mesh>
-          <mesh position={[0, 2.55, 0]}>
-            <sphereGeometry args={[0.34, 8, 8]} />
-            <meshStandardMaterial color="#120e11" roughness={0.95} />
+          {/* Cinched golden-brown cartoon rope belt */}
+          <mesh position={[0, 1.35, 0]} rotation={[Math.PI / 2, 0, 0.06]}>
+            <torusGeometry args={[0.48, 0.065, 8, 16]} />
+            <meshStandardMaterial color="#a38246" roughness={0.85} />
           </mesh>
-          <mesh position={[0, 2.55, 0.24]}>
-            <sphereGeometry args={[0.2, 6, 6]} />
-            <meshBasicMaterial color="#030204" />
+          {/* Droopy oversized robe sleeves */}
+          <mesh position={[-0.48, 1.72, 0.22]} rotation={[0.55, 0, 0.32]}>
+            <coneGeometry args={[0.24, 0.95, 8]} />
+            <meshStandardMaterial color="#1f1820" roughness={0.94} />
           </mesh>
+          <mesh position={[0.48, 1.72, 0.22]} rotation={[0.55, 0, -0.32]}>
+            <coneGeometry args={[0.24, 0.95, 8]} />
+            <meshStandardMaterial color="#1f1820" roughness={0.94} />
+          </mesh>
+          {/* Hunched oversized crooked hood */}
+          <group position={[0, 2.48, 0.14]} rotation={[0.28, 0, 0.05]}>
+            <mesh>
+              <sphereGeometry args={[0.45, 12, 10]} />
+              <meshStandardMaterial color="#1c151c" roughness={0.95} />
+            </mesh>
+            {/* Pointed floppy cartoon hood tip */}
+            <mesh position={[0, 0.38, -0.28]} rotation={[-0.75, 0, 0]}>
+              <coneGeometry args={[0.32, 0.75, 8]} />
+              <meshStandardMaterial color="#1a131a" roughness={0.95} />
+            </mesh>
+            {/* Hollow pitch-black face opening */}
+            <mesh position={[0, -0.02, 0.32]} scale={[0.92, 1.15, 0.4]}>
+              <sphereGeometry args={[0.31, 10, 10]} />
+              <meshBasicMaterial color="#030205" />
+            </mesh>
+            {/* Two tiny eerie pinpoint glints deep inside the hood */}
+            <mesh position={[-0.1, 0.04, 0.43]}>
+              <sphereGeometry args={[0.032, 6, 6]} />
+              <meshBasicMaterial color="#ffe2a8" />
+            </mesh>
+            <mesh position={[0.1, 0.04, 0.43]}>
+              <sphereGeometry args={[0.032, 6, 6]} />
+              <meshBasicMaterial color="#ffe2a8" />
+            </mesh>
+          </group>
         </group>
       )}
     </group>

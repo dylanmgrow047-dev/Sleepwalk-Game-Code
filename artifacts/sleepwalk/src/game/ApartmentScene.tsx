@@ -328,178 +328,396 @@ export function ApartmentScene() {
         <meshStandardMaterial color="#bfb8ac" roughness={0.92} />
       </mesh>
 
-      {/* === BEDROOM === */}
-      {/* Bed next to window */}
+      {/* === BEDROOM (Hello Neighbor-inspired chunky, slightly quirky stylized furniture) === */}
+      {/* Chunky Bed next to window with flared headboard posts, puffy duvet & tilted pillows */}
       <group position={[-6.9, 0, -0.5]}>
-        <mesh position={[0, 0.3, 0]}>
-          <boxGeometry args={[3.0, 0.45, 3.6]} />
-          <meshStandardMaterial color="#3c281c" roughness={0.75} />
+        {/* Chunky bed base */}
+        <mesh position={[0, 0.28, 0]}>
+          <boxGeometry args={[3.05, 0.44, 3.65]} />
+          <meshStandardMaterial color="#4a3020" roughness={0.72} />
         </mesh>
-        <mesh position={[0, 0.65, 0]}>
-          <boxGeometry args={[2.8, 0.35, 3.4]} />
-          <meshStandardMaterial color="#e8e2d5" roughness={0.9} />
+        {/* Flared cartoon wooden headboard & rounded finials */}
+        <mesh position={[-1.48, 0.98, 0]} rotation={[0, 0, 0.05]}>
+          <boxGeometry args={[0.2, 1.45, 3.72]} />
+          <meshStandardMaterial color="#3d2618" roughness={0.75} />
         </mesh>
-        <mesh position={[0.15, 0.72, 0.35]}>
-          <boxGeometry args={[2.85, 0.25, 2.3]} />
-          <meshStandardMaterial color={apartmentStage >= 2 ? '#4d3038' : '#334052'} roughness={0.9} />
+        {[-1.72, 1.72].map((pz, i) => (
+          <group key={i} position={[-1.5, 1.65, pz]}>
+            <mesh>
+              <cylinderGeometry args={[0.13, 0.1, 0.35, 8]} />
+              <meshStandardMaterial color="#593a25" roughness={0.7} />
+            </mesh>
+            <mesh position={[0, 0.2, 0]}>
+              <sphereGeometry args={[0.16, 10, 10]} />
+              <meshStandardMaterial color="#c99b49" metalness={0.45} roughness={0.38} />
+            </mesh>
+          </group>
+        ))}
+        {/* Footboard */}
+        <mesh position={[1.48, 0.62, 0]} rotation={[0, 0, -0.05]}>
+          <boxGeometry args={[0.18, 0.85, 3.68]} />
+          <meshStandardMaterial color="#3d2618" roughness={0.75} />
         </mesh>
-        <mesh position={[-0.9, 0.92, -0.7]}>
-          <boxGeometry args={[0.7, 0.22, 1.1]} />
-          <meshStandardMaterial color="#f2ece0" roughness={0.85} />
+        {/* Plump rounded mattress */}
+        <mesh position={[0, 0.64, 0]}>
+          <boxGeometry args={[2.76, 0.34, 3.36]} />
+          <meshStandardMaterial color="#f0e9da" roughness={0.88} />
         </mesh>
-        <mesh position={[-0.9, 0.92, 0.65]}>
-          <boxGeometry args={[0.7, 0.22, 1.1]} />
-          <meshStandardMaterial color="#f2ece0" roughness={0.85} />
+        {/* Puffy stylized duvet with folded blanket collar */}
+        <mesh position={[0.2, 0.76, 0.25]} scale={[1.0, 0.95, 1.0]}>
+          <boxGeometry args={[2.68, 0.28, 2.45]} />
+          <meshStandardMaterial color={apartmentStage >= 2 ? '#5e323c' : '#354b66'} roughness={0.85} />
         </mesh>
-        <mesh position={[-1.0, 0.9, -2.3]}>
-          <cylinderGeometry args={[0.18, 0.24, 0.45, 12]} />
-          <meshStandardMaterial color="#f7d59c" emissive="#e8b86b" emissiveIntensity={0.6} />
+        <mesh position={[-1.12, 0.82, 0.25]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.14, 0.14, 2.48, 10]} />
+          <meshStandardMaterial color={apartmentStage >= 2 ? '#78414d' : '#4a6687'} roughness={0.85} />
         </mesh>
+        {/* Two plump, slightly crooked cartoon pillows */}
+        <mesh position={[-0.92, 0.96, -0.72]} rotation={[0.04, 0.12, -0.14]} scale={[0.9, 0.42, 1.25]}>
+          <sphereGeometry args={[0.46, 12, 10]} />
+          <meshStandardMaterial color="#f7f1e3" roughness={0.82} />
+        </mesh>
+        <mesh position={[-0.9, 0.96, 0.68]} rotation={[-0.05, -0.14, -0.12]} scale={[0.9, 0.42, 1.25]}>
+          <sphereGeometry args={[0.46, 12, 10]} />
+          <meshStandardMaterial color="#f7f1e3" roughness={0.82} />
+        </mesh>
+        {/* Quirky tapered nightstand + angled cartoon lamp */}
+        <group position={[-0.95, 0, -2.35]}>
+          <mesh position={[0, 0.38, 0]}>
+            <cylinderGeometry args={[0.44, 0.34, 0.68, 4]} />
+            <meshStandardMaterial color="#4f3422" roughness={0.75} />
+          </mesh>
+          <mesh position={[0.25, 0.42, 0]}>
+            <sphereGeometry args={[0.055, 8, 8]} />
+            <meshStandardMaterial color="#d4a950" metalness={0.6} roughness={0.35} />
+          </mesh>
+          {/* Lamp stem */}
+          <mesh position={[0, 0.86, 0]}>
+            <cylinderGeometry args={[0.045, 0.085, 0.34, 8]} />
+            <meshStandardMaterial color="#b89248" metalness={0.5} roughness={0.4} />
+          </mesh>
+          {/* Slightly crooked flared lampshade */}
+          <mesh position={[0, 1.15, 0]} rotation={[0.06, 0, -0.09]}>
+            <cylinderGeometry args={[0.16, 0.32, 0.42, 12]} />
+            <meshStandardMaterial color="#ffe0a6" emissive="#ebba67" emissiveIntensity={0.68} roughness={0.65} />
+          </mesh>
+        </group>
       </group>
 
-      {/* Mantle & TV on the NORTH wall of the bedroom (completely clear of doorway!) */}
+      {/* Stylized Retro CRT TV & Tapered Mid-Century Mantle on NORTH bedroom wall (clear of doorway!) */}
       <group position={[-4.6, 0, -7.25]}>
-        <mesh position={[0, 0.55, 0]}>
-          <boxGeometry args={[2.8, 1.1, 0.9]} />
-          <meshStandardMaterial color="#38251a" roughness={0.7} />
+        {/* Tapered console cabinet */}
+        <mesh position={[0, 0.62, 0]}>
+          <boxGeometry args={[2.75, 0.82, 0.9]} />
+          <meshStandardMaterial color="#4a3121" roughness={0.72} />
         </mesh>
-        {/* Mantle top trim */}
-        <mesh position={[0, 1.13, 0]}>
-          <boxGeometry args={[3.0, 0.08, 1.0]} />
-          <meshStandardMaterial color="#2b1b12" roughness={0.6} />
+        {/* Splayed cartoon cabinet legs */}
+        {[
+          [-1.12, -0.32, 0.14],
+          [1.12, -0.32, -0.14],
+          [-1.12, 0.32, 0.14],
+          [1.12, 0.32, -0.14],
+        ].map(([lx, lz, rotZ], i) => (
+          <mesh key={i} position={[lx, 0.14, lz]} rotation={[0, 0, rotZ]}>
+            <cylinderGeometry args={[0.055, 0.032, 0.32, 6]} />
+            <meshStandardMaterial color="#2e1d13" roughness={0.75} />
+          </mesh>
+        ))}
+        {/* Chunky drawer knobs */}
+        {[-0.65, 0.65].map((kx, i) => (
+          <mesh key={i} position={[kx, 0.62, 0.49]}>
+            <sphereGeometry args={[0.065, 8, 8]} />
+            <meshStandardMaterial color="#d4aa52" metalness={0.65} roughness={0.3} />
+          </mesh>
+        ))}
+        {/* Overhanging beveled top slab */}
+        <mesh position={[0, 1.07, 0]}>
+          <boxGeometry args={[3.0, 0.1, 1.02]} />
+          <meshStandardMaterial color="#332015" roughness={0.62} />
         </mesh>
-        {/* Retro-modern TV facing South toward the bedroom */}
-        <mesh position={[0, 1.62, 0]}>
-          <boxGeometry args={[1.55, 0.96, 0.72]} />
-          <meshStandardMaterial color="#1d1e22" roughness={0.6} />
-        </mesh>
-        {/* Animated TV Screen */}
-        <mesh position={[0, 1.62, 0.37]}>
-          <planeGeometry args={[1.34, 0.78]} />
-          <meshBasicMaterial map={tvTexture} />
-        </mesh>
+        {/* Chunky Retro Cartoon CRT TV Box */}
+        <group position={[0, 1.62, 0]}>
+          {/* Main woodgrain-trimmed CRT cabinet */}
+          <mesh>
+            <boxGeometry args={[1.68, 1.04, 0.78]} />
+            <meshStandardMaterial color="#2d2629" roughness={0.58} />
+          </mesh>
+          {/* Chunky dark bezel around screen */}
+          <mesh position={[-0.14, 0, 0.38]}>
+            <boxGeometry args={[1.28, 0.86, 0.08]} />
+            <meshStandardMaterial color="#18191f" roughness={0.45} />
+          </mesh>
+          {/* Animated TV Screen */}
+          <mesh position={[-0.14, 0, 0.43]}>
+            <planeGeometry args={[1.16, 0.74]} />
+            <meshBasicMaterial map={tvTexture} />
+          </mesh>
+          {/* Big chunky cartoon tuning dials on the right */}
+          {[0.2, -0.05].map((dy, i) => (
+            <mesh key={i} position={[0.64, dy, 0.41]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.095, 0.105, 0.08, 10]} />
+              <meshStandardMaterial color="#c9c0b2" metalness={0.4} roughness={0.35} />
+            </mesh>
+          ))}
+          {/* Retro rabbit-ear V-antennas with quirky ball tips */}
+          <mesh position={[0, 0.54, 0]}>
+            <cylinderGeometry args={[0.14, 0.18, 0.08, 8]} />
+            <meshStandardMaterial color="#1e1f24" roughness={0.5} />
+          </mesh>
+          <mesh position={[-0.32, 0.92, 0]} rotation={[0, 0, 0.58]}>
+            <cylinderGeometry args={[0.016, 0.022, 0.88, 6]} />
+            <meshStandardMaterial color="#b0b8c4" metalness={0.75} roughness={0.25} />
+          </mesh>
+          <mesh position={[-0.56, 1.29, 0]}>
+            <sphereGeometry args={[0.045, 8, 8]} />
+            <meshStandardMaterial color="#d4554a" roughness={0.35} />
+          </mesh>
+          <mesh position={[0.34, 0.94, 0]} rotation={[0, 0, -0.52]}>
+            <cylinderGeometry args={[0.016, 0.022, 0.92, 6]} />
+            <meshStandardMaterial color="#b0b8c4" metalness={0.75} roughness={0.25} />
+          </mesh>
+          <mesh position={[0.58, 1.33, 0]}>
+            <sphereGeometry args={[0.045, 8, 8]} />
+            <meshStandardMaterial color="#d4554a" roughness={0.35} />
+          </mesh>
+        </group>
       </group>
 
-      {/* Small bedroom wooden chair — subtly turns toward the bed on some runs! */}
+      {/* Quirky Stylized Wooden Chair — subtly turns toward the bed on some runs! */}
       <group
         position={[-2.2, 0, 5.2]}
         rotation={[0, anomalies.chairFacingBed ? -Math.PI * 0.68 : -Math.PI * 0.15, 0]}
       >
-        <mesh position={[0, 0.48, 0]}>
-          <boxGeometry args={[0.72, 0.08, 0.72]} />
-          <meshStandardMaterial color="#4a3325" roughness={0.8} />
+        {/* Thick contoured seat + cushion */}
+        <mesh position={[0, 0.5, 0]}>
+          <boxGeometry args={[0.78, 0.1, 0.78]} />
+          <meshStandardMaterial color="#593c2a" roughness={0.76} />
         </mesh>
-        <mesh position={[0, 0.95, -0.32]}>
-          <boxGeometry args={[0.72, 0.88, 0.08]} />
-          <meshStandardMaterial color="#4a3325" roughness={0.8} />
+        <mesh position={[0, 0.56, 0.02]}>
+          <boxGeometry args={[0.64, 0.08, 0.64]} />
+          <meshStandardMaterial color="#7a423a" roughness={0.88} />
         </mesh>
+        {/* Flared chunky backrest posts + slatted rails */}
+        {[-0.32, 0.32].map((bx, i) => (
+          <mesh key={i} position={[bx, 1.05, -0.35]} rotation={[-0.08, 0, bx < 0 ? 0.06 : -0.06]}>
+            <cylinderGeometry args={[0.045, 0.05, 1.08, 7]} />
+            <meshStandardMaterial color="#4a3122" roughness={0.78} />
+          </mesh>
+        ))}
+        <mesh position={[0, 1.48, -0.38]}>
+          <boxGeometry args={[0.84, 0.18, 0.09]} />
+          <meshStandardMaterial color="#593c2a" roughness={0.76} />
+        </mesh>
+        <mesh position={[0, 1.05, -0.36]}>
+          <boxGeometry args={[0.66, 0.14, 0.07]} />
+          <meshStandardMaterial color="#593c2a" roughness={0.76} />
+        </mesh>
+        {/* Slightly splayed cartoon legs */}
         {[
-          [-0.3, -0.3],
-          [0.3, -0.3],
-          [-0.3, 0.3],
-          [0.3, 0.3],
-        ].map(([lx, lz], i) => (
-          <mesh key={i} position={[lx, 0.24, lz]}>
-            <boxGeometry args={[0.07, 0.48, 0.07]} />
-            <meshStandardMaterial color="#3b281d" roughness={0.8} />
+          [-0.31, -0.31, 0.08, -0.08],
+          [0.31, -0.31, -0.08, -0.08],
+          [-0.31, 0.31, 0.08, 0.08],
+          [0.31, 0.31, -0.08, 0.08],
+        ].map(([lx, lz, rz, rx], i) => (
+          <mesh key={i} position={[lx, 0.25, lz]} rotation={[rx, 0, rz]}>
+            <cylinderGeometry args={[0.045, 0.032, 0.52, 7]} />
+            <meshStandardMaterial color="#3d271b" roughness={0.8} />
           </mesh>
         ))}
       </group>
 
-      {/* Subtle framed print on south bedroom wall — sometimes subtly crooked */}
-      <group position={[-4.5, 2.05, 7.75]} rotation={[0, Math.PI, anomalies.crookedPainting ? 0.11 : 0]}>
+      {/* Chunky Framed Print on south bedroom wall — sometimes subtly crooked */}
+      <group position={[-4.5, 2.05, 7.75]} rotation={[0, Math.PI, anomalies.crookedPainting ? 0.12 : 0]}>
         <mesh>
-          <boxGeometry args={[1.4, 1.0, 0.06]} />
-          <meshStandardMaterial color="#2a211b" roughness={0.7} />
+          <boxGeometry args={[1.52, 1.12, 0.1]} />
+          <meshStandardMaterial color="#3a281d" roughness={0.68} />
         </mesh>
-        <mesh position={[0, 0, 0.04]}>
-          <planeGeometry args={[1.22, 0.82]} />
-          <meshStandardMaterial color="#6e7c8c" roughness={0.9} />
+        <mesh position={[0, 0, 0.055]}>
+          <boxGeometry args={[1.32, 0.92, 0.02]} />
+          <meshStandardMaterial color="#e8dfc8" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 0, 0.07]}>
+          <planeGeometry args={[1.14, 0.74]} />
+          <meshStandardMaterial color="#536b82" roughness={0.85} />
+        </mesh>
+        {/* Stylized moon & silhouette hills inside painting */}
+        <mesh position={[0.28, 0.16, 0.075]}>
+          <circleGeometry args={[0.13, 12]} />
+          <meshBasicMaterial color="#f5e3b0" />
         </mesh>
       </group>
 
-      {/* Rug in bedroom */}
-      <mesh position={[-3.8, 0.02, -0.5]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[4.2, 4.8]} />
-        <meshStandardMaterial color="#59463e" roughness={0.95} />
-      </mesh>
-
-      {/* Subtle randomized oddity: stray ceramic mug or monastery stone fragment on the rug */}
-      {anomalies.strayMugOnRug && (
-        <mesh position={[-2.9, 0.12, 0.9]}>
-          <cylinderGeometry args={[0.09, 0.08, 0.2, 10]} />
-          <meshStandardMaterial color="#d9d2c5" roughness={0.35} />
+      {/* Layered Woven Rug in bedroom */}
+      <group position={[-3.8, 0.02, -0.5]} rotation={[0, 0.02, 0]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[4.4, 5.0]} />
+          <meshStandardMaterial color="#6e4d40" roughness={0.95} />
         </mesh>
+        <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[3.7, 4.3]} />
+          <meshStandardMaterial color="#523b34" roughness={0.95} />
+        </mesh>
+      </group>
+
+      {/* Subtle randomized oddity: chunky ceramic mug with handle OR monastery pebble on the rug */}
+      {anomalies.strayMugOnRug && (
+        <group position={[-2.9, 0.13, 0.9]} rotation={[0, 0.7, 0]}>
+          <mesh>
+            <cylinderGeometry args={[0.105, 0.085, 0.23, 12]} />
+            <meshStandardMaterial color="#e6dfd0" roughness={0.32} />
+          </mesh>
+          <mesh position={[0, 0.09, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.085, 10]} />
+            <meshStandardMaterial color="#2b1a10" roughness={0.2} />
+          </mesh>
+          <mesh position={[0.11, 0, 0]}>
+            <torusGeometry args={[0.065, 0.022, 7, 12]} />
+            <meshStandardMaterial color="#e6dfd0" roughness={0.32} />
+          </mesh>
+        </group>
       )}
       {anomalies.monasteryPebble && (
-        <mesh position={[-4.6, 0.08, -1.6]} rotation={[0.4, 0.9, 0.2]}>
-          <dodecahedronGeometry args={[0.11, 0]} />
-          <meshStandardMaterial color="#dfd8cb" emissive="#5c4a28" emissiveIntensity={0.3} />
+        <mesh position={[-4.6, 0.09, -1.6]} rotation={[0.4, 0.9, 0.2]}>
+          <dodecahedronGeometry args={[0.12, 0]} />
+          <meshStandardMaterial color="#e6dfd2" emissive="#5c4a28" emissiveIntensity={0.3} />
         </mesh>
       )}
 
-      {/* === KITCHEN (North-Center) === */}
+      {/* === KITCHEN (North-Center) — Retro chunky Hello Neighbor-style appliances === */}
       <group position={[1.9, 0, -7.0]}>
+        {/* Lower cabinets + chunky doors & brass knobs */}
         <mesh position={[0, 0.5, 0]}>
           <boxGeometry args={[3.2, 1.0, 1.2]} />
-          <meshStandardMaterial color="#4a3c32" roughness={0.75} />
+          <meshStandardMaterial color="#594537" roughness={0.75} />
         </mesh>
-        <mesh position={[0, 1.03, 0]}>
-          <boxGeometry args={[3.25, 0.08, 1.25]} />
-          <meshStandardMaterial color="#d4cfc7" roughness={0.4} />
+        {[-1.0, 0, 1.0].map((cx, i) => (
+          <group key={i} position={[cx, 0.5, 0.61]}>
+            <mesh>
+              <boxGeometry args={[0.88, 0.78, 0.05]} />
+              <meshStandardMaterial color="#4a382c" roughness={0.78} />
+            </mesh>
+            <mesh position={[0.3, 0.12, 0.05]}>
+              <sphereGeometry args={[0.045, 8, 8]} />
+              <meshStandardMaterial color="#d4aa52" metalness={0.65} roughness={0.3} />
+            </mesh>
+          </group>
+        ))}
+        {/* Thick overhanging countertop */}
+        <mesh position={[0, 1.04, 0.03]}>
+          <boxGeometry args={[3.32, 0.1, 1.3]} />
+          <meshStandardMaterial color="#ded8ce" roughness={0.38} />
         </mesh>
-        <mesh position={[-1.4, 1.25, 1.4]}>
-          <boxGeometry args={[0.9, 2.5, 1.0]} />
-          <meshStandardMaterial color="#cfd5db" roughness={0.4} metalness={0.2} />
+        {/* Chunky retro faucet & sink basin */}
+        <mesh position={[0.5, 1.1, 0]}>
+          <boxGeometry args={[0.9, 0.04, 0.68]} />
+          <meshStandardMaterial color="#8d97a3" metalness={0.6} roughness={0.3} />
         </mesh>
+        <mesh position={[0.5, 1.32, -0.34]}>
+          <cylinderGeometry args={[0.035, 0.04, 0.42, 8]} />
+          <meshStandardMaterial color="#bfc8d4" metalness={0.75} roughness={0.22} />
+        </mesh>
+        <mesh position={[0.5, 1.5, -0.22]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.032, 0.032, 0.28, 8]} />
+          <meshStandardMaterial color="#bfc8d4" metalness={0.75} roughness={0.22} />
+        </mesh>
+        {/* Chunky retro pastel-steel fridge with rounded cap & oversized chrome handles */}
+        <group position={[-1.4, 1.25, 1.4]}>
+          <mesh>
+            <boxGeometry args={[0.96, 2.42, 1.04]} />
+            <meshStandardMaterial color="#c2d1d6" roughness={0.35} metalness={0.22} />
+          </mesh>
+          <mesh position={[0, 1.23, 0]} scale={[0.96, 0.25, 1.04]}>
+            <cylinderGeometry args={[0.5, 0.54, 0.4, 8]} />
+            <meshStandardMaterial color="#b4c5cb" roughness={0.35} metalness={0.22} />
+          </mesh>
+          {/* Freezer split seam */}
+          <mesh position={[0.49, 0.48, 0]}>
+            <boxGeometry args={[0.03, 0.04, 1.0]} />
+            <meshStandardMaterial color="#6e7c82" />
+          </mesh>
+          {/* Oversized chrome door handles */}
+          <mesh position={[0.54, 0.8, 0.32]}>
+            <capsuleGeometry args={[0.035, 0.34, 5, 8]} />
+            <meshStandardMaterial color="#dce4eb" metalness={0.85} roughness={0.2} />
+          </mesh>
+          <mesh position={[0.54, 0.05, 0.32]}>
+            <capsuleGeometry args={[0.035, 0.52, 5, 8]} />
+            <meshStandardMaterial color="#dce4eb" metalness={0.85} roughness={0.2} />
+          </mesh>
+        </group>
       </group>
 
-      {/* Closet opposite kitchen (South-Center) */}
+      {/* Stylized Paneled Closet opposite kitchen (South-Center) */}
       <group position={[1.8, 1.35, 7.6]}>
         <mesh>
-          <boxGeometry args={[2.0, 2.7, 0.25]} />
-          <meshStandardMaterial color="#473326" roughness={0.8} />
+          <boxGeometry args={[2.08, 2.74, 0.26]} />
+          <meshStandardMaterial color="#4f3728" roughness={0.78} />
         </mesh>
-        <mesh position={[0.15, -0.1, -0.16]}>
-          <sphereGeometry args={[0.06, 8, 8]} />
-          <meshStandardMaterial color="#c9a85c" metalness={0.7} roughness={0.3} />
+        {[-0.48, 0.48].map((px, i) => (
+          <mesh key={i} position={[px, 0, -0.14]}>
+            <boxGeometry args={[0.76, 2.24, 0.05]} />
+            <meshStandardMaterial color="#3d2a1e" roughness={0.82} />
+          </mesh>
+        ))}
+        <mesh position={[-0.14, -0.05, -0.2]}>
+          <sphereGeometry args={[0.075, 10, 10]} />
+          <meshStandardMaterial color="#d4b05c" metalness={0.7} roughness={0.28} />
+        </mesh>
+        <mesh position={[0.14, -0.05, -0.2]}>
+          <sphereGeometry args={[0.075, 10, 10]} />
+          <meshStandardMaterial color="#d4b05c" metalness={0.7} roughness={0.28} />
         </mesh>
       </group>
 
       {/* === BATHROOM (North-East) === */}
       <mesh position={[6.5, 0.02, -5.2]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[4.8, 5.2]} />
-        <meshStandardMaterial color="#aeb6bd" roughness={0.4} />
+        <meshStandardMaterial color="#aeb8bf" roughness={0.4} />
       </mesh>
-      <mesh position={[8.0, 0.45, -6.5]}>
-        <boxGeometry args={[1.4, 0.9, 2.4]} />
-        <meshStandardMaterial color="#e8ecee" roughness={0.25} />
-      </mesh>
+      {/* Chunky rounded porcelain bathtub with brass faucet */}
+      <group position={[8.0, 0, -6.5]}>
+        <mesh position={[0, 0.44, 0]}>
+          <boxGeometry args={[1.44, 0.86, 2.44]} />
+          <meshStandardMaterial color="#eff2f4" roughness={0.24} />
+        </mesh>
+        <mesh position={[0, 0.88, 0]}>
+          <boxGeometry args={[1.52, 0.1, 2.52]} />
+          <meshStandardMaterial color="#dfe6ea" roughness={0.24} />
+        </mesh>
+        <mesh position={[0, 0.86, 0]}>
+          <boxGeometry args={[1.1, 0.14, 2.08]} />
+          <meshStandardMaterial color="#c8d4dc" roughness={0.3} />
+        </mesh>
+        <mesh position={[0, 1.05, -1.16]}>
+          <cylinderGeometry args={[0.04, 0.05, 0.35, 8]} />
+          <meshStandardMaterial color="#c9a555" metalness={0.75} roughness={0.25} />
+        </mesh>
+      </group>
 
       {/* === EMPTY ROOM (South-East, beside entrance) === */}
-      <group position={[7.8, 0.75, 6.8]} rotation={[0, -Math.PI * 0.75, -0.12]}>
+      <group position={[7.8, 0.78, 6.8]} rotation={[0, -Math.PI * 0.75, -0.14]}>
         <mesh>
-          <boxGeometry args={[1.3, 1.5, 0.08]} />
-          <meshStandardMaterial color="#2b1e16" roughness={0.7} />
+          <boxGeometry args={[1.38, 1.58, 0.1]} />
+          <meshStandardMaterial color="#38251a" roughness={0.7} />
         </mesh>
-        <mesh position={[0, 0, 0.05]}>
-          <planeGeometry args={[1.12, 1.32]} />
+        <mesh position={[0, 0, 0.06]}>
+          <planeGeometry args={[1.14, 1.34]} />
           <meshStandardMaterial
-            color={apartmentStage >= 1 ? '#8c3b42' : '#7a9ec2'}
+            color={apartmentStage >= 1 ? '#963d45' : '#739ac2'}
             emissive={apartmentStage >= 2 ? '#59161b' : '#21344d'}
             emissiveIntensity={0.45}
           />
         </mesh>
       </group>
-      <group position={[6.5, 0.65, 7.5]} rotation={[-0.1, Math.PI, 0]}>
+      <group position={[6.5, 0.68, 7.5]} rotation={[-0.12, Math.PI, 0.04]}>
         <mesh>
-          <boxGeometry args={[1.1, 1.25, 0.08]} />
-          <meshStandardMaterial color="#2b1e16" roughness={0.7} />
+          <boxGeometry args={[1.18, 1.32, 0.1]} />
+          <meshStandardMaterial color="#38251a" roughness={0.7} />
         </mesh>
-        <mesh position={[0, 0, 0.05]}>
-          <planeGeometry args={[0.94, 1.08]} />
+        <mesh position={[0, 0, 0.06]}>
+          <planeGeometry args={[0.96, 1.1]} />
           <meshStandardMaterial
-            color={apartmentStage >= 2 ? '#c44d3b' : '#c9b48a'}
+            color={apartmentStage >= 2 ? '#cc523f' : '#cfb98c'}
             emissive={apartmentStage >= 2 ? '#4d1414' : '#3d3320'}
             emissiveIntensity={0.35}
           />
@@ -507,29 +725,43 @@ export function ApartmentScene() {
       </group>
 
       <mesh position={[4.8, 1.35, 7.65]}>
-        <boxGeometry args={[1.5, 2.7, 0.25]} />
-        <meshStandardMaterial color="#423025" roughness={0.85} />
+        <boxGeometry args={[1.55, 2.74, 0.26]} />
+        <meshStandardMaterial color="#4a3528" roughness={0.82} />
       </mesh>
 
       {apartmentStage >= 2 && (
         <group position={[8.65, 1.5, 5.0]}>
           <mesh>
-            <boxGeometry args={[0.14, 2.6, 1.3]} />
+            <boxGeometry args={[0.16, 2.65, 1.36]} />
             <meshStandardMaterial
-              color="#2e1812"
+              color="#331a13"
               emissive="#6e1a1a"
-              emissiveIntensity={0.4}
-              roughness={0.9}
+              emissiveIntensity={0.42}
+              roughness={0.88}
             />
           </mesh>
         </group>
       )}
 
-      {/* Apartment Entrance Door (East Wall) */}
-      <mesh position={[8.75, 1.3, 0]}>
-        <boxGeometry args={[0.15, 2.6, 1.3]} />
-        <meshStandardMaterial color="#3a281d" roughness={0.8} />
-      </mesh>
+      {/* Stylized Apartment Entrance Door (East Wall) with trim & oversized brass doorknob */}
+      <group position={[8.75, 1.32, 0]}>
+        <mesh>
+          <boxGeometry args={[0.18, 2.68, 1.38]} />
+          <meshStandardMaterial color="#473022" roughness={0.78} />
+        </mesh>
+        <mesh position={[-0.1, 0.55, 0]}>
+          <boxGeometry args={[0.05, 0.92, 0.96]} />
+          <meshStandardMaterial color="#38251a" roughness={0.8} />
+        </mesh>
+        <mesh position={[-0.1, -0.58, 0]}>
+          <boxGeometry args={[0.05, 0.92, 0.96]} />
+          <meshStandardMaterial color="#38251a" roughness={0.8} />
+        </mesh>
+        <mesh position={[-0.16, -0.04, 0.45]}>
+          <sphereGeometry args={[0.085, 10, 10]} />
+          <meshStandardMaterial color="#d9b259" metalness={0.72} roughness={0.28} />
+        </mesh>
+      </group>
     </group>
   );
 }
