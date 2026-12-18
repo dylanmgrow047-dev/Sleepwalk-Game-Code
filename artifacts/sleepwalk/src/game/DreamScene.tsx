@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { useGameStore, ITEM_CATALOG } from './store';
 import { FloorMouthMesh, GlassEyeBeacons, ActiveUtilityProps } from './FloorMouthMesh';
 import { CastleChunkMesh, createCastleMaterials, type CastleMaterials } from './CastleAssets';
+import { ImportedModel } from './ImportedModels';
 import { CELL_SIZE, DOORWAY_WIDTH, WALL_HEIGHT, WALL_THICKNESS } from './proceduralGenerator';
 import { createMonasteryStoneTexture } from './textures';
 import type {
@@ -916,69 +917,10 @@ function CastlePropSupport({
 }) {
   return (
     <group position={[0, -1.12, 0]}>
-      {kind === 'barrel' && (
-        <group>
-          <mesh position={[0, 0.54, 0]}>
-            <cylinderGeometry args={[0.42, 0.46, 1.08, 10]} />
-            <meshStandardMaterial color="#593c26" roughness={0.86} />
-          </mesh>
-          <mesh position={[0, 0.24, 0]}>
-            <cylinderGeometry args={[0.46, 0.47, 0.08, 10]} />
-            <meshStandardMaterial color="#2a282e" roughness={0.5} metalness={0.75} />
-          </mesh>
-          <mesh position={[0, 0.84, 0]}>
-            <cylinderGeometry args={[0.44, 0.45, 0.08, 10]} />
-            <meshStandardMaterial color="#2a282e" roughness={0.5} metalness={0.75} />
-          </mesh>
-        </group>
-      )}
-      {kind === 'crate' && (
-        <group>
-          <mesh position={[0, 0.5, 0]}>
-            <boxGeometry args={[0.96, 1.0, 0.96]} />
-            <meshStandardMaterial color="#63452d" roughness={0.88} />
-          </mesh>
-          <mesh position={[0, 0.5, 0.49]}>
-            <boxGeometry args={[0.82, 0.12, 0.04]} />
-            <meshStandardMaterial color="#3d2a1b" roughness={0.9} />
-          </mesh>
-        </group>
-      )}
-      {kind === 'pedestal' && (
-        <group>
-          <mesh position={[0, 0.14, 0]}>
-            <boxGeometry args={[0.86, 0.28, 0.86]} />
-            <meshStandardMaterial color="#8f8578" roughness={0.85} />
-          </mesh>
-          <mesh position={[0, 0.56, 0]}>
-            <cylinderGeometry args={[0.28, 0.34, 0.72, 8]} />
-            <meshStandardMaterial color="#9e9486" roughness={0.84} />
-          </mesh>
-          <mesh position={[0, 0.96, 0]}>
-            <boxGeometry args={[0.84, 0.16, 0.84]} />
-            <meshStandardMaterial color="#8f8578" roughness={0.84} />
-          </mesh>
-        </group>
-      )}
-      {kind === 'table' && (
-        <group>
-          <mesh position={[0, 0.98, 0]}>
-            <boxGeometry args={[1.18, 0.12, 0.78]} />
-            <meshStandardMaterial color="#543823" roughness={0.85} />
-          </mesh>
-          {[
-            [-0.48, -0.28],
-            [0.48, -0.28],
-            [-0.48, 0.28],
-            [0.48, 0.28],
-          ].map(([lx, lz], i) => (
-            <mesh key={i} position={[lx, 0.48, lz]}>
-              <boxGeometry args={[0.1, 0.96, 0.1]} />
-              <meshStandardMaterial color="#3e2919" roughness={0.88} />
-            </mesh>
-          ))}
-        </group>
-      )}
+      {kind === 'barrel' && <ImportedModel name="barrel" scale={0.78} />}
+      {kind === 'crate' && <ImportedModel name="crate" scale={0.68} />}
+      {kind === 'pedestal' && <ImportedModel name="pillar" scale={[0.42, 0.28, 0.42]} />}
+      {kind === 'table' && <ImportedModel name="desk" scale={0.68} />}
 
       {/* Small warm wax candle + subtle golden highlight ring so items on props are unmistakable! */}
       {hasItem && (
@@ -1499,68 +1441,18 @@ function ChestMesh({ chest }: { chest: DreamChest }) {
   const c = colorMap[chest.color];
   return (
     <group position={[chest.position.x, chest.position.y, chest.position.z]} rotation={[0, chest.rotationY, 0]}>
-      {/* Chunky tapered wooden chest base */}
-      <mesh position={[0, 0.42, 0]}>
-        <boxGeometry args={[1.44, 0.84, 0.94]} />
-        <meshStandardMaterial color="#4a3324" roughness={0.76} />
-      </mesh>
-      {/* Dark recessed hollow interior visible when opened */}
-      {chest.opened && (
-        <mesh position={[0, 0.845, 0]}>
-          <boxGeometry args={[1.24, 0.04, 0.74]} />
-          <meshStandardMaterial color="#17100c" roughness={0.95} />
+      <ImportedModel name="chest" scale={0.95} />
+      {!chest.opened && (
+        <mesh position={[0, 0.72, 0.56]}>
+          <octahedronGeometry args={[0.14, 0]} />
+          <meshStandardMaterial color={c} emissive={c} emissiveIntensity={1.1} roughness={0.25} />
         </mesh>
       )}
-      {/* Iron reinforcement corner bands */}
-      {[-0.64, 0.64].map((bx, i) => (
-        <mesh key={i} position={[bx, 0.42, 0]}>
-          <boxGeometry args={[0.14, 0.88, 0.98]} />
-          <meshStandardMaterial color="#2a2930" metalness={0.55} roughness={0.45} />
-        </mesh>
-      ))}
-      {/* Rounded arched cartoon barrel lid — DoubleSide + solid underside wooden plate so it NEVER looks invisible! */}
-      <group
-        position={[0, chest.opened ? 0.88 : 0.86, chest.opened ? -0.45 : 0]}
-        rotation={[chest.opened ? -1.25 : 0, 0, 0]}
-      >
-        <group position={[0, 0, chest.opened ? 0.45 : 0]}>
-          <mesh rotation={[0, 0, Math.PI / 2]} scale={[0.62, 1, 1]}>
-            <cylinderGeometry args={[0.48, 0.48, 1.48, 12, 1, false, 0, Math.PI]} />
-            <meshStandardMaterial
-              color={c}
-              emissive={c}
-              emissiveIntensity={chest.opened ? 0.06 : 0.34}
-              roughness={0.42}
-              metalness={0.35}
-              side={THREE.DoubleSide}
-            />
-          </mesh>
-          {/* Solid wooden underside rim & inner lid backing */}
-          <mesh position={[0, 0.03, 0]}>
-            <boxGeometry args={[1.46, 0.08, 0.96]} />
-            <meshStandardMaterial color="#362418" roughness={0.85} />
-          </mesh>
-          {/* Lid iron straps */}
-          {[-0.62, 0.62].map((bx, i) => (
-            <mesh key={i} position={[bx, 0.14, 0]}>
-              <boxGeometry args={[0.14, 0.36, 0.96]} />
-              <meshStandardMaterial color="#2a2930" metalness={0.55} roughness={0.45} />
-            </mesh>
-          ))}
-        </group>
-      </group>
-      {/* Oversized cartoon padlock on the front when locked */}
       {!chest.opened && (
-        <group position={[0, 0.72, 0.5]}>
-          <mesh>
-            <boxGeometry args={[0.28, 0.3, 0.12]} />
-            <meshStandardMaterial color={c} emissive={c} emissiveIntensity={0.4} metalness={0.65} roughness={0.28} />
-          </mesh>
-          <mesh position={[0, 0.18, 0]}>
-            <torusGeometry args={[0.095, 0.032, 7, 12, Math.PI]} />
-            <meshStandardMaterial color="#cfd5de" metalness={0.8} roughness={0.22} />
-          </mesh>
-        </group>
+        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.85, 1.05, 16]} />
+          <meshBasicMaterial color={c} transparent opacity={0.5} side={THREE.DoubleSide} />
+        </mesh>
       )}
     </group>
   );

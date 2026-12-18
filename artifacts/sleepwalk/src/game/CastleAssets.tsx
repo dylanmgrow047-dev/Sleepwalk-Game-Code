@@ -2,6 +2,7 @@ import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getRoomInteriorProps, type RoomInteriorProp } from './castleGenerator';
+import { ImportedModel } from './ImportedModels';
 import type { DreamRoom } from './types';
 
 export interface CastleMaterials {
@@ -460,14 +461,9 @@ function IronWallTorch({
 }) {
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
-      <mesh position={[0, -0.05, 0.05]} material={mats.wroughtIron}>
-        <boxGeometry args={[0.16, 0.48, 0.08]} />
-      </mesh>
-      <mesh position={[0, 0.02, 0.22]} rotation={[0.38, 0, 0]} material={mats.wroughtIron}>
-        <cylinderGeometry args={[0.1, 0.04, 0.5, 5]} />
-      </mesh>
-      <mesh position={[0, 0.34, 0.32]} material={mats.flameGlow}>
-        <dodecahedronGeometry args={[0.15, 0]} />
+      <ImportedModel name="torch" position={[0, -0.25, 0.14]} scale={1.05} />
+      <mesh position={[0, 0.36, 0.34]} material={mats.flameGlow}>
+        <dodecahedronGeometry args={[0.13, 0]} />
       </mesh>
     </group>
   );
@@ -972,9 +968,7 @@ export function CastleChunkMesh({
         ) : (
           <>
             {showTapestry && (
-              <mesh position={[0, 3.9, wallThickness / 2 + 0.12]} material={mats.crimsonTapestry}>
-                <planeGeometry args={[1.35, 3.0]} />
-              </mesh>
+              <ImportedModel name="banner" position={[0, 2.3, wallThickness / 2 + 0.16]} scale={1.2} />
             )}
             {ci % 2 === 1 && <IronWallTorch position={[0, 2.8, wallThickness / 2 + 0.04]} mats={mats} />}
           </>
@@ -1279,51 +1273,57 @@ export function CastleChunkMesh({
         </mesh>
       )}
 
-      {/* 6. COLLISION-SYNCED, PORTAL-CLEAR, NON-OVERLAPPING 3D INTERIOR PROPS */}
+      {/* 6. COLLISION-SYNCED, PORTAL-CLEAR, NON-OVERLAPPING IMPORTED .GLB 3D INTERIOR PROPS */}
       {interiorProps.map((prop: RoomInteriorProp, idx: number) => {
         if (prop.kind === 'bookshelf') {
           return (
-            <GothicBookshelf
+            <ImportedModel
               key={`ip_${idx}`}
+              name="bookshelf"
               position={[prop.x, prop.y, prop.z]}
-              rotationY={prop.rotY}
-              width={prop.w}
-              height={prop.h}
-              mats={mats}
+              rotation={[0, prop.rotY, 0]}
+              scale={1.35}
             />
           );
         }
         if (prop.kind === 'pew') {
           return (
-            <CathedralPew
-              key={`ip_${idx}`}
-              position={[prop.x, prop.y, prop.z]}
-              rotationY={prop.rotY}
-              length={prop.w}
-              mats={mats}
-            />
+            <group key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]} rotation={[0, prop.rotY, 0]}>
+              <ImportedModel name="chair" position={[-1.1, 0, 0]} scale={1.2} />
+              <ImportedModel name="chair" position={[0, 0, 0]} scale={1.2} />
+              <ImportedModel name="chair" position={[1.1, 0, 0]} scale={1.2} />
+            </group>
           );
         }
         if (prop.kind === 'desk') {
           return (
-            <StudyDesk
+            <ImportedModel
               key={`ip_${idx}`}
+              name="desk"
               position={[prop.x, prop.y, prop.z]}
-              rotationY={prop.rotY}
-              mats={mats}
+              rotation={[0, prop.rotY, 0]}
+              scale={1.15}
             />
           );
         }
         if (prop.kind === 'candelabra') {
-          return <FloorCandelabra key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]} mats={mats} />;
+          return (
+            <group key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]}>
+              <mesh position={[0, 0.72, 0]} material={mats.wroughtIron}>
+                <cylinderGeometry args={[0.06, 0.24, 1.44, 6]} />
+              </mesh>
+              <ImportedModel name="candelabra" position={[0, 1.42, 0]} scale={1.45} />
+              <mesh position={[0, 2.15, 0]} material={mats.flameGlow}>
+                <sphereGeometry args={[0.1, 5, 5]} />
+              </mesh>
+            </group>
+          );
         }
         if (prop.kind === 'pulpit') {
           return (
             <group key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]} rotation={[0, prop.rotY, 0]}>
-              <mesh position={[0, 0.72, 0]} material={mats.oakWood}>
-                <boxGeometry args={[0.9, 1.44, 0.75]} />
-              </mesh>
-              <mesh position={[0, 1.5, 0]} rotation={[0.25, 0, 0]} material={mats.parchment}>
+              <ImportedModel name="pillar" position={[0, 0, 0]} scale={[0.42, 0.36, 0.42]} />
+              <mesh position={[0, 1.48, 0]} rotation={[0.25, 0, 0]} material={mats.parchment}>
                 <boxGeometry args={[0.65, 0.08, 0.48]} />
               </mesh>
             </group>
@@ -1344,12 +1344,7 @@ export function CastleChunkMesh({
         if (prop.kind === 'astrolabe') {
           return (
             <group key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]}>
-              <mesh position={[0, 0.14, 0]} material={mats.carvedTrim}>
-                <cylinderGeometry args={[0.82, 0.92, 0.28, 8]} />
-              </mesh>
-              <mesh position={[0, 0.72, 0]} material={mats.carvedTrim}>
-                <cylinderGeometry args={[0.48, 0.62, 1.05, 8]} />
-              </mesh>
+              <ImportedModel name="pillar" position={[0, 0, 0]} scale={[0.48, 0.32, 0.48]} />
               <mesh position={[0, 1.68, 0]} rotation={[0.45, 0.3, 0]} material={mats.gildedBronze}>
                 <torusGeometry args={[0.64, 0.055, 6, 16]} />
               </mesh>
@@ -1365,9 +1360,7 @@ export function CastleChunkMesh({
         if (prop.kind === 'brazier') {
           return (
             <group key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]}>
-              <mesh position={[0, 0.56, 0]} material={mats.carvedTrim}>
-                <cylinderGeometry args={[0.38, 0.54, 1.12, 8]} />
-              </mesh>
+              <ImportedModel name="pillar" position={[0, 0, 0]} scale={[0.38, 0.28, 0.38]} />
               <mesh position={[0, 1.24, 0]} material={mats.wroughtIron}>
                 <cylinderGeometry args={[0.6, 0.34, 0.34, 8]} />
               </mesh>
@@ -1379,77 +1372,32 @@ export function CastleChunkMesh({
         }
         if (prop.kind === 'barrel') {
           return (
-            <group key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]}>
-              <mesh position={[0, 0.56, 0]} material={mats.oakWood}>
-                <cylinderGeometry args={[0.44, 0.48, 1.12, 10]} />
-              </mesh>
-              <mesh position={[0, 0.25, 0]} material={mats.wroughtIron}>
-                <cylinderGeometry args={[0.48, 0.49, 0.08, 10]} />
-              </mesh>
-              <mesh position={[0, 0.86, 0]} material={mats.wroughtIron}>
-                <cylinderGeometry args={[0.46, 0.47, 0.08, 10]} />
-              </mesh>
-            </group>
+            <ImportedModel
+              key={`ip_${idx}`}
+              name="barrel"
+              position={[prop.x, prop.y, prop.z]}
+              scale={0.95}
+            />
           );
         }
         if (prop.kind === 'crate') {
           return (
-            <group key={`ip_${idx}`} position={[prop.x, prop.y + 0.48, prop.z]}>
-              <mesh material={mats.oakWood}>
-                <boxGeometry args={[0.9, 0.9, 0.9]} />
-              </mesh>
-              {/* Crafted timber frame slats & diagonal cross-brace */}
-              <mesh position={[0, 0.44, 0]} material={mats.carvedTrim}>
-                <boxGeometry args={[0.98, 0.09, 0.98]} />
-              </mesh>
-              <mesh position={[0, -0.44, 0]} material={mats.carvedTrim}>
-                <boxGeometry args={[0.98, 0.09, 0.98]} />
-              </mesh>
-              <mesh position={[0, 0, 0.46]} rotation={[0, 0, 0.78]} material={mats.wroughtIron}>
-                <boxGeometry args={[1.05, 0.08, 0.04]} />
-              </mesh>
-            </group>
+            <ImportedModel
+              key={`ip_${idx}`}
+              name="crate"
+              position={[prop.x, prop.y, prop.z]}
+              scale={0.85}
+            />
           );
         }
         if (prop.kind === 'table') {
           return (
             <group key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]}>
-              <mesh position={[0, 0.88, 0]} material={mats.oakWood}>
-                <boxGeometry args={[6.4, 0.16, 2.2]} />
-              </mesh>
-              {/* Crimson linen banquet runner cloth */}
-              <mesh position={[0, 0.97, 0]} material={mats.crimsonTapestry}>
-                <boxGeometry args={[5.9, 0.02, 0.72]} />
-              </mesh>
-              {/* Pewter dinner plates & gilded chalices */}
-              {[-2.1, -0.9, 0.9, 2.1].map((px, pi) => (
-                <group key={pi} position={[px, 0.98, pi % 2 === 0 ? -0.68 : 0.68]}>
-                  <mesh material={mats.carvedTrim}>
-                    <cylinderGeometry args={[0.2, 0.16, 0.03, 8]} />
-                  </mesh>
-                  <mesh position={[0.28, 0.11, 0]} material={mats.gildedBronze}>
-                    <cylinderGeometry args={[0.06, 0.045, 0.2, 6]} />
-                  </mesh>
-                </group>
-              ))}
-              <mesh position={[-2.4, 0.44, 0]} material={mats.oakWood}>
-                <boxGeometry args={[0.26, 0.88, 1.8]} />
-              </mesh>
-              <mesh position={[2.4, 0.44, 0]} material={mats.oakWood}>
-                <boxGeometry args={[0.26, 0.88, 1.8]} />
-              </mesh>
-              <mesh position={[0, 0.45, -1.6]} material={mats.oakWood}>
-                <boxGeometry args={[5.8, 0.12, 0.5]} />
-              </mesh>
-              <mesh position={[0, 0.45, 1.6]} material={mats.oakWood}>
-                <boxGeometry args={[5.8, 0.12, 0.5]} />
-              </mesh>
-              <mesh position={[0, 1.12, 0]} material={mats.gildedBronze}>
-                <cylinderGeometry args={[0.07, 0.12, 0.34, 6]} />
-              </mesh>
-              <mesh position={[0, 1.35, 0]} material={mats.flameGlow}>
-                <sphereGeometry args={[0.09, 6, 6]} />
-              </mesh>
+              <ImportedModel name="table_long" position={[0, 0, 0]} scale={1.38} />
+              <ImportedModel name="chair" position={[-1.4, 0, -1.5]} rotation={[0, 0, 0]} scale={1.15} />
+              <ImportedModel name="chair" position={[1.4, 0, -1.5]} rotation={[0, 0, 0]} scale={1.15} />
+              <ImportedModel name="chair" position={[-1.4, 0, 1.5]} rotation={[0, Math.PI, 0]} scale={1.15} />
+              <ImportedModel name="chair" position={[1.4, 0, 1.5]} rotation={[0, Math.PI, 0]} scale={1.15} />
             </group>
           );
         }
