@@ -82,20 +82,37 @@ export function createFurnitureWoodTexture(base = '#593b27', dark = '#3d2618'): 
   );
 }
 
-/** Subtle matte painted plaster wall texture (scales cleanly without disproportionate stripes) */
-export function createWallpaperTexture(repeatX = 3, repeatY = 1): THREE.CanvasTexture {
+/** Clean vintage vertical-striped apartment wallpaper (tiles seamlessly in world space) */
+export function createWallpaperTexture(repeatX = 1, repeatY = 1): THREE.CanvasTexture {
   return makeTiledCanvas(
     256,
     (ctx, s) => {
-      ctx.fillStyle = '#cfc5b4';
+      // Warm cream-oatmeal base
+      ctx.fillStyle = '#d6cebe';
       ctx.fillRect(0, 0, s, s);
 
-      // Very subtle painterly plaster brush variation
-      for (let i = 0; i < 160; i++) {
-        const px = (i * 73) % s;
-        const py = (i * 131) % s;
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,250,240,0.07)' : 'rgba(65,52,38,0.05)';
-        ctx.fillRect(px, py, 16 + (i % 18), 10 + (i % 12));
+      // Two clean, evenly spaced vertical stripe bands per tile
+      const stripeW = s / 4; // 64px broad stripe, 64px cream gap -> 2 full cycles per 256px
+      for (let i = 0; i < 2; i++) {
+        const x = i * (stripeW * 2);
+        // Muted sage-taupe broad vertical stripe
+        ctx.fillStyle = '#bab4a0';
+        ctx.fillRect(x, 0, stripeW, s);
+
+        // Crisp fine pinstripe accents flanking the broad stripe
+        ctx.fillStyle = '#a39d88';
+        ctx.fillRect(x, 0, 3, s);
+        ctx.fillRect(x + stripeW - 3, 0, 3, s);
+
+        // Subtle pale highlight center thread inside the cream band
+        ctx.fillStyle = '#e3dccd';
+        ctx.fillRect(x + stripeW + stripeW * 0.5 - 2, 0, 4, s);
+      }
+
+      // Very subtle matte woven paper grain
+      ctx.fillStyle = 'rgba(70, 58, 44, 0.035)';
+      for (let y = 0; y < s; y += 6) {
+        ctx.fillRect(0, y, s, 1);
       }
     },
     repeatX,

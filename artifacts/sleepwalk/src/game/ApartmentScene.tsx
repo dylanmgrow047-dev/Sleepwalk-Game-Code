@@ -262,6 +262,42 @@ function createApartmentPaintingTexture(
   return tex;
 }
 
+/**
+ * Uniform apartment wall with world-space scaled striped wallpaper so stripes stay
+ * identically proportioned across every outer and interior wall regardless of length.
+ */
+function UniformWall({
+  position,
+  size,
+  baseWallpaper,
+}: {
+  position: [number, number, number];
+  size: [number, number, number];
+  baseWallpaper: THREE.CanvasTexture;
+}) {
+  const [w, h, d] = size;
+  const tex = useMemo(() => {
+    const clone = baseWallpaper.clone();
+    clone.wrapS = THREE.RepeatWrapping;
+    clone.wrapT = THREE.RepeatWrapping;
+    const span = Math.max(w, d);
+    clone.repeat.set(span / 0.72, h / 3.8);
+    clone.needsUpdate = true;
+    return clone;
+  }, [baseWallpaper, w, h, d]);
+
+  useEffect(() => {
+    return () => tex.dispose();
+  }, [tex]);
+
+  return (
+    <mesh position={position}>
+      <boxGeometry args={size} />
+      <meshStandardMaterial map={tex} roughness={0.88} />
+    </mesh>
+  );
+}
+
 type ApartmentAnomaly =
   | 'none'
   | 'chair_turned'
@@ -497,41 +533,20 @@ export function ApartmentScene() {
         <meshStandardMaterial color="#d4cec3" roughness={0.95} />
       </mesh>
 
-      {/* Outer Walls (North, South, East) with subtle matte plaster + real 3D wooden baseboards */}
-      <mesh position={[0, 1.9, -8]}>
-        <boxGeometry args={[18, 3.8, 0.4]} />
-        <meshStandardMaterial map={surfaceTextures.wallpaper} roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 1.9, 8]}>
-        <boxGeometry args={[18, 3.8, 0.4]} />
-        <meshStandardMaterial map={surfaceTextures.wallpaper} roughness={0.9} />
-      </mesh>
-      <mesh position={[9, 1.9, 0]}>
-        <boxGeometry args={[0.4, 3.8, 16]} />
-        <meshStandardMaterial map={surfaceTextures.wallpaper} roughness={0.9} />
-      </mesh>
+      {/* Uniform Striped Wallpaper Outer Walls (North, South, East, West) */}
+      <UniformWall position={[0, 1.9, -8]} size={[18, 3.8, 0.4]} baseWallpaper={surfaceTextures.wallpaper} />
+      <UniformWall position={[0, 1.9, 8]} size={[18, 3.8, 0.4]} baseWallpaper={surfaceTextures.wallpaper} />
+      <UniformWall position={[9, 1.9, 0]} size={[0.4, 3.8, 16]} baseWallpaper={surfaceTextures.wallpaper} />
 
-      {/* West Wall with large NYC Window — plain painted plaster (no wallpaper by the window) */}
-      <mesh position={[-9, 1.9, -5.5]}>
-        <boxGeometry args={[0.4, 3.8, 5]} />
-        <meshStandardMaterial color="#cfc5b4" roughness={0.9} />
-      </mesh>
-      <mesh position={[-9, 1.9, 5.5]}>
-        <boxGeometry args={[0.4, 3.8, 5]} />
-        <meshStandardMaterial color="#cfc5b4" roughness={0.9} />
-      </mesh>
-      <mesh position={[-9, 0.45, 0]}>
-        <boxGeometry args={[0.4, 0.9, 6]} />
-        <meshStandardMaterial color="#cfc5b4" roughness={0.9} />
-      </mesh>
-      <mesh position={[-9, 3.45, 0]}>
-        <boxGeometry args={[0.4, 0.7, 6]} />
-        <meshStandardMaterial color="#cfc5b4" roughness={0.9} />
-      </mesh>
+      {/* West Wall with large NYC Window — same uniform striped wallpaper */}
+      <UniformWall position={[-9, 1.9, -5.5]} size={[0.4, 3.8, 5]} baseWallpaper={surfaceTextures.wallpaper} />
+      <UniformWall position={[-9, 1.9, 5.5]} size={[0.4, 3.8, 5]} baseWallpaper={surfaceTextures.wallpaper} />
+      <UniformWall position={[-9, 0.45, 0]} size={[0.4, 0.9, 6]} baseWallpaper={surfaceTextures.wallpaper} />
+      <UniformWall position={[-9, 3.45, 0]} size={[0.4, 0.7, 6]} baseWallpaper={surfaceTextures.wallpaper} />
 
-      {/* Real 3D Wooden Baseboards along apartment walls */}
+      {/* Real 3D Wooden Baseboards covering the ENTIRE apartment perimeter & every interior wall */}
       <group>
-        {/* North, South, West, East outer baseboards */}
+        {/* Outer perimeter: North, South, West, East (split cleanly at Front Door) */}
         <mesh position={[0, 0.1, -7.76]}>
           <boxGeometry args={[17.6, 0.2, 0.08]} />
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
@@ -552,21 +567,58 @@ export function ApartmentScene() {
           <boxGeometry args={[0.08, 0.2, 7.0]} />
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
         </mesh>
-        {/* Bedroom/Hall divider baseboards (clear of doorway z in [-1.6, 1.6]) */}
-        <mesh position={[-0.18, 0.1, -4.8]}>
-          <boxGeometry args={[0.06, 0.2, 6.3]} />
+
+        {/* Bedroom / Hallway divider baseboards (both faces, clear of doorway z in [-1.6, 1.6]) */}
+        <mesh position={[-0.17, 0.1, -4.7]}>
+          <boxGeometry args={[0.06, 0.2, 6.2]} />
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
         </mesh>
-        <mesh position={[0.18, 0.1, -4.8]}>
-          <boxGeometry args={[0.06, 0.2, 6.3]} />
+        <mesh position={[0.17, 0.1, -4.7]}>
+          <boxGeometry args={[0.06, 0.2, 6.2]} />
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
         </mesh>
-        <mesh position={[-0.18, 0.1, 4.8]}>
-          <boxGeometry args={[0.06, 0.2, 6.3]} />
+        <mesh position={[-0.17, 0.1, 4.7]}>
+          <boxGeometry args={[0.06, 0.2, 6.2]} />
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
         </mesh>
-        <mesh position={[0.18, 0.1, 4.8]}>
-          <boxGeometry args={[0.06, 0.2, 6.3]} />
+        <mesh position={[0.17, 0.1, 4.7]}>
+          <boxGeometry args={[0.06, 0.2, 6.2]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+
+        {/* Bathroom partition baseboards (both faces, clear of doorway x in [4.15, 6.4]) */}
+        <mesh position={[3.83, 0.1, -5.15]}>
+          <boxGeometry args={[0.06, 0.2, 5.3]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        <mesh position={[4.17, 0.1, -5.15]}>
+          <boxGeometry args={[0.06, 0.2, 5.3]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        <mesh position={[7.6, 0.1, -2.67]}>
+          <boxGeometry args={[2.4, 0.2, 0.06]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        <mesh position={[7.6, 0.1, -2.33]}>
+          <boxGeometry args={[2.4, 0.2, 0.06]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+
+        {/* Empty Room partition baseboards (both faces, clear of doorway x in [3.65, 6.0]) */}
+        <mesh position={[3.33, 0.1, 5.15]}>
+          <boxGeometry args={[0.06, 0.2, 5.3]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        <mesh position={[3.67, 0.1, 5.15]}>
+          <boxGeometry args={[0.06, 0.2, 5.3]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        <mesh position={[7.4, 0.1, 2.33]}>
+          <boxGeometry args={[2.8, 0.2, 0.06]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        <mesh position={[7.4, 0.1, 2.67]}>
+          <boxGeometry args={[2.8, 0.2, 0.06]} />
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
         </mesh>
       </group>
@@ -619,40 +671,19 @@ export function ApartmentScene() {
         )}
       </group>
 
-      {/* Interior Walls */}
+      {/* Interior Walls — all matching the exact same uniform striped wallpaper */}
       {/* Bedroom / Hall divider — completely clear doorway z in [-1.6, 1.6]! */}
-      <mesh position={[0, 1.9, -4.8]}>
-        <boxGeometry args={[0.3, 3.8, 6.4]} />
-        <meshStandardMaterial map={surfaceTextures.wallpaper} roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 1.9, 4.8]}>
-        <boxGeometry args={[0.3, 3.8, 6.4]} />
-        <meshStandardMaterial map={surfaceTextures.wallpaper} roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 3.3, 0]}>
-        <boxGeometry args={[0.3, 1.0, 3.2]} />
-        <meshStandardMaterial color="#cfc5b4" roughness={0.9} />
-      </mesh>
+      <UniformWall position={[0, 1.9, -4.8]} size={[0.3, 3.8, 6.4]} baseWallpaper={surfaceTextures.wallpaper} />
+      <UniformWall position={[0, 1.9, 4.8]} size={[0.3, 3.8, 6.4]} baseWallpaper={surfaceTextures.wallpaper} />
+      <UniformWall position={[0, 3.3, 0]} size={[0.3, 1.0, 3.2]} baseWallpaper={surfaceTextures.wallpaper} />
 
       {/* Bathroom walls (NE) */}
-      <mesh position={[4, 1.9, -5.25]}>
-        <boxGeometry args={[0.3, 3.8, 5.5]} />
-        <meshStandardMaterial color="#c7c3bc" roughness={0.85} />
-      </mesh>
-      <mesh position={[7.7, 1.9, -2.5]}>
-        <boxGeometry args={[2.6, 3.8, 0.3]} />
-        <meshStandardMaterial color="#c7c3bc" roughness={0.85} />
-      </mesh>
+      <UniformWall position={[4, 1.9, -5.25]} size={[0.3, 3.8, 5.5]} baseWallpaper={surfaceTextures.wallpaper} />
+      <UniformWall position={[7.7, 1.9, -2.5]} size={[2.6, 3.8, 0.3]} baseWallpaper={surfaceTextures.wallpaper} />
 
       {/* Empty Room walls (SE) */}
-      <mesh position={[3.5, 1.9, 5.25]}>
-        <boxGeometry args={[0.3, 3.8, 5.5]} />
-        <meshStandardMaterial color="#bfb8ac" roughness={0.92} />
-      </mesh>
-      <mesh position={[7.5, 1.9, 2.5]}>
-        <boxGeometry args={[3.0, 3.8, 0.3]} />
-        <meshStandardMaterial color="#bfb8ac" roughness={0.92} />
-      </mesh>
+      <UniformWall position={[3.5, 1.9, 5.25]} size={[0.3, 3.8, 5.5]} baseWallpaper={surfaceTextures.wallpaper} />
+      <UniformWall position={[7.5, 1.9, 2.5]} size={[3.0, 3.8, 0.3]} baseWallpaper={surfaceTextures.wallpaper} />
 
       {/* === BEDROOM (Hello Neighbor-inspired chunky, slightly quirky stylized furniture) === */}
       {/* Chunky Bed next to window with flared headboard posts, puffy duvet & tilted pillows */}
