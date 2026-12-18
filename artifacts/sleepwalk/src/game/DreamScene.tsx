@@ -842,11 +842,106 @@ function createDreamPaintingTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function CastlePropSupport({
+  kind,
+  hasItem,
+}: {
+  kind: 'barrel' | 'crate' | 'pedestal' | 'table';
+  hasItem: boolean;
+}) {
+  return (
+    <group position={[0, -1.12, 0]}>
+      {kind === 'barrel' && (
+        <group>
+          <mesh position={[0, 0.54, 0]}>
+            <cylinderGeometry args={[0.42, 0.46, 1.08, 10]} />
+            <meshStandardMaterial color="#593c26" roughness={0.86} />
+          </mesh>
+          <mesh position={[0, 0.24, 0]}>
+            <cylinderGeometry args={[0.46, 0.47, 0.08, 10]} />
+            <meshStandardMaterial color="#2a282e" roughness={0.5} metalness={0.75} />
+          </mesh>
+          <mesh position={[0, 0.84, 0]}>
+            <cylinderGeometry args={[0.44, 0.45, 0.08, 10]} />
+            <meshStandardMaterial color="#2a282e" roughness={0.5} metalness={0.75} />
+          </mesh>
+        </group>
+      )}
+      {kind === 'crate' && (
+        <group>
+          <mesh position={[0, 0.5, 0]}>
+            <boxGeometry args={[0.96, 1.0, 0.96]} />
+            <meshStandardMaterial color="#63452d" roughness={0.88} />
+          </mesh>
+          <mesh position={[0, 0.5, 0.49]}>
+            <boxGeometry args={[0.82, 0.12, 0.04]} />
+            <meshStandardMaterial color="#3d2a1b" roughness={0.9} />
+          </mesh>
+        </group>
+      )}
+      {kind === 'pedestal' && (
+        <group>
+          <mesh position={[0, 0.14, 0]}>
+            <boxGeometry args={[0.86, 0.28, 0.86]} />
+            <meshStandardMaterial color="#8f8578" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 0.56, 0]}>
+            <cylinderGeometry args={[0.28, 0.34, 0.72, 8]} />
+            <meshStandardMaterial color="#9e9486" roughness={0.84} />
+          </mesh>
+          <mesh position={[0, 0.96, 0]}>
+            <boxGeometry args={[0.84, 0.16, 0.84]} />
+            <meshStandardMaterial color="#8f8578" roughness={0.84} />
+          </mesh>
+        </group>
+      )}
+      {kind === 'table' && (
+        <group>
+          <mesh position={[0, 0.98, 0]}>
+            <boxGeometry args={[1.18, 0.12, 0.78]} />
+            <meshStandardMaterial color="#543823" roughness={0.85} />
+          </mesh>
+          {[
+            [-0.48, -0.28],
+            [0.48, -0.28],
+            [-0.48, 0.28],
+            [0.48, 0.28],
+          ].map(([lx, lz], i) => (
+            <mesh key={i} position={[lx, 0.48, lz]}>
+              <boxGeometry args={[0.1, 0.96, 0.1]} />
+              <meshStandardMaterial color="#3e2919" roughness={0.88} />
+            </mesh>
+          ))}
+        </group>
+      )}
+
+      {/* Small warm wax candle + subtle golden highlight ring so items on props are unmistakable! */}
+      {hasItem && (
+        <group position={[0, 1.08, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.26, 0.38, 16]} />
+            <meshBasicMaterial color="#f5d47a" transparent opacity={0.7} />
+          </mesh>
+          <mesh position={[0.28, 0.1, 0.18]}>
+            <cylinderGeometry args={[0.038, 0.042, 0.2, 6]} />
+            <meshStandardMaterial color="#f0e6d0" roughness={0.85} />
+          </mesh>
+          <mesh position={[0.28, 0.24, 0.18]}>
+            <sphereGeometry args={[0.065, 6, 6]} />
+            <meshBasicMaterial color="#ffd87a" />
+          </mesh>
+        </group>
+      )}
+    </group>
+  );
+}
+
 function PickupMesh({ pickup }: { pickup: DreamPickup }) {
   const itemRef = useRef<THREE.Group>(null);
   const def = ITEM_CATALOG[pickup.itemId];
-  const isHover = pickup.itemId === 'egg' || pickup.placement === 'hover';
+  const isHover = pickup.itemId === 'egg' || pickup.placement === 'hover' || pickup.placement === 'prop';
   const isShelf = pickup.placement === 'shelf';
+  const propSupport = pickup.propSupport;
 
   const dreamPaintingTex = useMemo(
     () => (pickup.itemId === 'painting' ? createDreamPaintingTexture() : null),
@@ -862,12 +957,18 @@ function PickupMesh({ pickup }: { pickup: DreamPickup }) {
   useFrame(({ clock }) => {
     if (!itemRef.current || !isHover) return;
     const t = clock.getElapsedTime();
-    itemRef.current.position.y = Math.sin(t * 2.3 + pickup.position.x) * 0.12;
+    itemRef.current.position.y = (pickup.placement === 'prop' ? 0.14 : 0) + Math.sin(t * 2.3 + pickup.position.x) * 0.08;
     itemRef.current.rotation.y = t * 1.05;
   });
 
   if (pickup.collected) {
-    // Keep the stylized wooden wall shelf with corbel brackets even after taking the item
+    if (propSupport) {
+      return (
+        <group position={[pickup.position.x, pickup.position.y, pickup.position.z]} rotation={[0, pickup.rotationY ?? 0, 0]}>
+          <CastlePropSupport kind={propSupport} hasItem={false} />
+        </group>
+      );
+    }
     if (!isShelf) return null;
     return (
       <group
@@ -893,6 +994,7 @@ function PickupMesh({ pickup }: { pickup: DreamPickup }) {
 
   return (
     <group position={[pickup.position.x, pickup.position.y, pickup.position.z]} rotation={[0, pickup.rotationY ?? 0, 0]}>
+      {propSupport && <CastlePropSupport kind={propSupport} hasItem={true} />}
       {/* Stylized chunky wall shelf with angled corbel brackets */}
       {isShelf && (
         <group position={[0, -0.16, 0]}>
@@ -1766,6 +1868,7 @@ export function DreamScene() {
 
   const castleMats = useMemo(() => createCastleMaterials(), []);
   const crouchEdgesSet = useMemo(() => new Set(dream?.crouchEdges ?? []), [dream?.crouchEdges]);
+  const openEdgesSet = useMemo(() => new Set(dream?.openEdges ?? []), [dream?.openEdges]);
 
   useEffect(() => {
     return () => {
@@ -1775,6 +1878,7 @@ export function DreamScene() {
       castleMats.ashlarWall.dispose();
       castleMats.carvedTrim.dispose();
       castleMats.flagstoneFloor.dispose();
+      castleMats.floorAccent.dispose();
       castleMats.vaultStone.dispose();
       castleMats.darkBasalt.dispose();
       castleMats.wroughtIron.dispose();
@@ -1803,18 +1907,30 @@ export function DreamScene() {
       />
       <CloudSeaAndSpireHorizon mats={mats} loomingRef={loomingRef} />
 
-      {dream.rooms.map((room) => (
-        <CastleChunkMesh
-          key={room.id}
-          room={room}
-          mats={castleMats}
-          cellSize={CELL_SIZE}
-          wallHeight={WALL_HEIGHT}
-          doorwayWidth={DOORWAY_WIDTH}
-          wallThickness={WALL_THICKNESS}
-          crouchEdges={crouchEdgesSet}
-        />
-      ))}
+      {dream.rooms.map((room) => {
+        const gy = room.gridY ?? 0;
+        const hasRoomAbove = dream.rooms.some(
+          (other) => other.gridX === room.gridX && other.gridZ === room.gridZ && (other.gridY ?? 0) > gy,
+        );
+        const hasRoomBelow = dream.rooms.some(
+          (other) => other.gridX === room.gridX && other.gridZ === room.gridZ && (other.gridY ?? 0) < gy,
+        );
+        return (
+          <CastleChunkMesh
+            key={room.id}
+            room={room}
+            mats={castleMats}
+            cellSize={CELL_SIZE}
+            wallHeight={WALL_HEIGHT}
+            doorwayWidth={DOORWAY_WIDTH}
+            wallThickness={WALL_THICKNESS}
+            crouchEdges={crouchEdgesSet}
+            openEdges={openEdgesSet}
+            hasRoomAbove={hasRoomAbove}
+            hasRoomBelow={hasRoomBelow}
+          />
+        );
+      })}
 
       {/* Unified Terror Wall Horrors group — toggled & faded imperatively in useFrame */}
       <group ref={horrorGroupRef} visible={false}>

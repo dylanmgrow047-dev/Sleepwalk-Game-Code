@@ -122,8 +122,12 @@ export interface AABB {
 export interface DreamRoom {
   id: string;
   type: RoomType;
+  /** One of 21+ distinct Bloodborne/Dark Souls castle chunk archetypes */
+  variant?: string;
+  /** Outward direction for open-air cliffside_lookout panoramic balconies */
+  lookoutDir?: 'north' | 'south' | 'east' | 'west';
   gridX: number;
-  gridY?: number; // 0 = lower cloister/catacomb, 1 = main monastery, 2 = upper belfry
+  gridY?: number; // 0 = main castle floor (y=0), 1 = upper castle battlements & belfries (y=7.4)
   gridZ: number;
   elevation: number;
   center: Vec3;
@@ -156,7 +160,9 @@ export interface DreamPickup {
   itemId: ItemId;
   position: Vec3;
   rotationY?: number;
-  placement?: 'floor' | 'shelf' | 'hover';
+  placement?: 'floor' | 'shelf' | 'hover' | 'prop';
+  /** Castle prop beneath this item so it fits the setting and is easy to spot */
+  propSupport?: 'barrel' | 'crate' | 'pedestal' | 'table';
   collected: boolean;
   roomId: string;
 }
@@ -219,6 +225,8 @@ export interface GeneratedDream {
   selectedEntityTypes: EntityType[];
   /** Edge keys (`"roomA|roomB"` sorted) with a low iron portcullis you crouch (C) under */
   crouchEdges?: string[];
+  /** Edge keys (`"roomA|roomB"` sorted) with NO dividing wall — merges two adjacent cells into a huge 32m cathedral hall! */
+  openEdges?: string[];
   spawnPoint: Vec3;
   exitDoorId: string;
 }
