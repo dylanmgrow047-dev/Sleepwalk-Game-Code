@@ -40,8 +40,15 @@ function resolveHorizontal(
   let x = nextX;
   let z = nextZ;
 
+  // Fast broadphase range check (only test walls/props within immediate horizontal reach!)
+  const minCheckX = Math.min(pos.x, nextX) - PLAYER_RADIUS - 0.5;
+  const maxCheckX = Math.max(pos.x, nextX) + PLAYER_RADIUS + 0.5;
+  const minCheckZ = Math.min(pos.z, nextZ) - PLAYER_RADIUS - 0.5;
+  const maxCheckZ = Math.max(pos.z, nextZ) + PLAYER_RADIUS + 0.5;
+
   // Resolve X axis
   for (const w of walls) {
+    if (w.maxX < minCheckX || w.minX > maxCheckX || w.maxZ < minCheckZ || w.minZ > maxCheckZ) continue;
     if (pos.y + 0.2 > w.maxY || pos.y + playerHeight < w.minY) continue;
     if (
       x + PLAYER_RADIUS > w.minX &&
@@ -56,6 +63,7 @@ function resolveHorizontal(
 
   // Resolve Z axis
   for (const w of walls) {
+    if (w.maxX < minCheckX || w.minX > maxCheckX || w.maxZ < minCheckZ || w.minZ > maxCheckZ) continue;
     if (pos.y + 0.2 > w.maxY || pos.y + playerHeight < w.minY) continue;
     if (
       x + PLAYER_RADIUS > w.minX &&

@@ -162,41 +162,78 @@ function TerrorAtmosphereAndMaterials({
 function CloudSeaAndSpireHorizon({
   mats,
   loomingRef,
+  rooms,
 }: {
   mats: SharedDreamMaterials;
   loomingRef: React.RefObject<THREE.Group | null>;
+  rooms: DreamRoom[];
 }) {
-  const { clouds, spires } = useMemo(() => {
+  const { clouds, spires, loomingPos } = useMemo(() => {
+    // Compute exact world bounding box of the ENTIRE multi-cell castle so NO tower or cloud ever overlaps inside!
+    let minX = -20;
+    let maxX = 20;
+    let minZ = -20;
+    let maxZ = 20;
+    for (const r of rooms) {
+      const halfW = (r.size?.x ?? 16) / 2;
+      const halfD = (r.size?.z ?? 16) / 2;
+      minX = Math.min(minX, r.center.x - halfW);
+      maxX = Math.max(maxX, r.center.x + halfW);
+      minZ = Math.min(minZ, r.center.z - halfD);
+      maxZ = Math.max(maxZ, r.center.z + halfD);
+    }
+    const midX = (minX + maxX) / 2;
+    const midZ = (minZ + maxZ) / 2;
+    const outerR = Math.hypot((maxX - minX) / 2, (maxZ - minZ) / 2);
+
     const cloudArr: { x: number; y: number; z: number; sx: number; sy: number; sz: number }[] = [];
-    for (let i = 0; i < 36; i++) {
-      const ang = (i / 36) * Math.PI * 2 + (i % 5) * 0.25;
-      const dist = 16 + ((i * 21.7) % 62);
+    // 1. Deep cloud sea strictly BELOW the castle foundation skirt (y <= -13m -> zero clipping!)
+    for (let i = 0; i < 22; i++) {
+      const ang = (i / 22) * Math.PI * 2 + (i % 5) * 0.25;
+      const dist = 12 + ((i * 23.7) % Math.max(40, outerR + 30));
       cloudArr.push({
-        x: Math.cos(ang) * dist,
-        y: -5.2 - (i % 4) * 1.6,
-        z: Math.sin(ang) * dist,
-        sx: 8 + (i % 5) * 2.8,
-        sy: 1.9 + (i % 3) * 0.8,
-        sz: 7 + (i % 4) * 2.4,
+        x: midX + Math.cos(ang) * dist,
+        y: -13.5 - (i % 4) * 2.2,
+        z: midZ + Math.sin(ang) * dist,
+        sx: 11 + (i % 5) * 3.2,
+        sy: 2.2 + (i % 3) * 0.8,
+        sz: 9 + (i % 4) * 2.8,
+      });
+    }
+    // 2. High horizon clouds strictly OUTSIDE the castle perimeter (outerR + 38m+)
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2 + 0.14;
+      const dist = outerR + 40 + (i % 3) * 18;
+      cloudArr.push({
+        x: midX + Math.cos(ang) * dist,
+        y: 6 + (i % 4) * 5.5,
+        z: midZ + Math.sin(ang) * dist,
+        sx: 14 + (i % 4) * 3.5,
+        sy: 3.0 + (i % 3) * 1.0,
+        sz: 12 + (i % 3) * 3.0,
       });
     }
 
-    // Distant floating monastery towers, bellfries & broken viaducts around the perimeter
+    // Distant floating gothic spires strictly OUTSIDE the castle perimeter (outerR + 50m+ clearance -> NEVER inside!)
     const spireArr: { x: number; y: number; z: number; h: number; w: number; rot: number }[] = [];
     for (let i = 0; i < 12; i++) {
       const ang = (i / 12) * Math.PI * 2 + 0.18;
-      const dist = 58 + (i % 3) * 14;
+      const dist = outerR + 52 + (i % 3) * 20;
       spireArr.push({
-        x: Math.cos(ang) * dist,
-        y: 4 + (i % 4) * 5,
-        z: Math.sin(ang) * dist,
-        h: 18 + (i % 4) * 8,
-        w: 4.5 + (i % 3) * 1.8,
+        x: midX + Math.cos(ang) * dist,
+        y: 8 + (i % 4) * 6,
+        z: midZ + Math.sin(ang) * dist,
+        h: 22 + (i % 4) * 9,
+        w: 5.0 + (i % 3) * 2.0,
         rot: ang,
       });
     }
-    return { clouds: cloudArr, spires: spireArr };
-  }, []);
+    return {
+      clouds: cloudArr,
+      spires: spireArr,
+      loomingPos: [midX, 24, midZ - outerR - 55] as [number, number, number],
+    };
+  }, [rooms]);
 
   return (
     <group>
@@ -230,7 +267,7 @@ function CloudSeaAndSpireHorizon({
       ))}
 
       {/* Colossal surreal crooked cartoon-horror silhouette in the sky above 55% Terror */}
-      <group ref={loomingRef} position={[0, 16, -54]} visible={false}>
+      <group ref={loomingRef} position={loomingPos} visible={false}>
         {/* Hunched tattered robe torso */}
         <mesh rotation={[0.08, 0, -0.05]}>
           <cylinderGeometry args={[3.4, 6.2, 30, 10]} />
@@ -1908,7 +1945,7 @@ export function DreamScene() {
         loomingRef={loomingRef}
         horrorGroupRef={horrorGroupRef}
       />
-      <CloudSeaAndSpireHorizon mats={mats} loomingRef={loomingRef} />
+      <CloudSeaAndSpireHorizon mats={mats} loomingRef={loomingRef} rooms={dream.rooms} />
 
       {dream.rooms.map((room) => {
         const gy = room.gridY ?? 0;

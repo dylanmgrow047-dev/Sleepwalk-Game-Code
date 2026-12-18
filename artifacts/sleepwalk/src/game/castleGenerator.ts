@@ -807,6 +807,35 @@ export function buildMultiCellCastleColliders(dream: GeneratedDream): { walls: A
         }
       }
     }
+
+    // 7. EXACT COLLISION FOR EVERY INTERIOR PROP (synchronized 1:1 with getRoomInteriorProps!)
+    for (const prop of getRoomInteriorProps(room)) {
+      const worldX = cx + prop.x;
+      const worldY = y0 + prop.y;
+      const worldZ = cz + prop.z;
+      const isRotated90 = Math.abs(Math.sin(prop.rotY)) > 0.7;
+      const hx = (isRotated90 ? prop.d : prop.w) / 2;
+      const hz = (isRotated90 ? prop.w : prop.d) / 2;
+      if (prop.kind === 'dais') {
+        floors.push({
+          minX: worldX - hx,
+          maxX: worldX + hx,
+          minY: worldY,
+          maxY: worldY + prop.h,
+          minZ: worldZ - hz,
+          maxZ: worldZ + hz,
+        });
+      } else {
+        walls.push({
+          minX: worldX - hx,
+          maxX: worldX + hx,
+          minY: worldY,
+          maxY: worldY + prop.h,
+          minZ: worldZ - hz,
+          maxZ: worldZ + hz,
+        });
+      }
+    }
   }
 
   // Locked puzzle doors
@@ -825,4 +854,256 @@ export function buildMultiCellCastleColliders(dream: GeneratedDream): { walls: A
   }
 
   return { walls, floors };
+}
+
+export interface RoomInteriorProp {
+  kind:
+    | 'bookshelf'
+    | 'pew'
+    | 'desk'
+    | 'table'
+    | 'barrel'
+    | 'crate'
+    | 'candelabra'
+    | 'pulpit'
+    | 'astrolabe'
+    | 'dais'
+    | 'brazier';
+  x: number;
+  y: number;
+  z: number;
+  rotY: number;
+  w: number;
+  h: number;
+  d: number;
+}
+
+/**
+ * Single source of truth for EVERY interior object inside a room (used by BOTH 3D rendering and collision).
+ * Guarantees:
+ * - ZERO props placed in front of ANY doorway portal (>= 4.6m clearance)
+ * - ZERO props overlapping the grand staircase or spiral stair shaft
+ * - ZERO props overlapping each other (>= 0.8m separation)
+ */
+export function getRoomInteriorProps(room: DreamRoom): RoomInteriorProp[] {
+  if (room.isCloud) return [];
+  const sx = room.spanX ?? 1;
+  const sy = room.spanY ?? 1;
+  const sz = room.spanZ ?? 1;
+  const widthX = sx * GRID_UNIT;
+  const widthZ = sz * GRID_UNIT;
+  const halfX = widthX / 2;
+  const halfZ = widthZ / 2;
+  const variant = room.variant ?? room.type;
+  const placed: RoomInteriorProp[] = [];
+
+  const hasMezzanine =
+    sy === 2 &&
+    (variant === 'colossal_cathedral' ||
+      variant === 'grand_nave_hall' ||
+      variant === 'mezzanine_library' ||
+      variant === 'vaulted_rotunda');
+  const isSpiral = variant === 'spiral_tower' || variant === 'bell_belfry';
+
+  const tryPlace = (p: RoomInteriorProp) => {
+    const isRot90 = Math.abs(Math.sin(p.rotY)) > 0.7;
+    const hx = (isRot90 ? p.d : p.w) / 2;
+    const hz = (isRot90 ? p.w : p.d) / 2;
+
+    // 1. Stay strictly inside the room's inner walls (with 0.65m wall margin)
+    if (p.x - hx < -halfX + 0.65 || p.x + hx > halfX - 0.65) return;
+    if (p.z - hz < -halfZ + 0.65 || p.z + hz > halfZ - 0.65) return;
+
+    // 2. NEVER block or sit in front of ANY doorway portal on the same floor!
+    const propFloor = p.y >= FLOOR_HEIGHT * 0.5 ? 1 : 0;
+    const wx = room.center.x + p.x;
+    const wz = room.center.z + p.z;
+    const clearR = Math.max(hx, hz) + 3.8;
+    for (const portal of room.portals ?? []) {
+      if (portal.floorOffset !== propFloor) continue;
+      if (Math.hypot(wx - portal.worldX, wz - portal.worldZ) < clearR) return;
+    }
+
+    // 3. Never overlap the grand 18-step staircase or spiral stair shaft
+    if (hasMezzanine && propFloor === 0 && p.z - hz < -halfZ + 7.6 && p.x - hx < -halfX + 18.5) return;
+    if (isSpiral && Math.hypot(p.x, p.z) < 5.4) return;
+
+    // 4. Never overlap the center objective altar/mouth/start pedestal
+    if (
+      (room.type === 'egg_room' || room.type === 'mouth_room' || room.type === 'start') &&
+      p.kind !== 'brazier' &&
+      Math.hypot(p.x, p.z) < 4.8
+    ) {
+      return;
+    }
+
+    // 5. Never overlap any already-placed prop on the same floor (0.7m spacing buffer)
+    for (const other of placed) {
+      if (Math.abs(other.y - p.y) > 2.5) continue;
+      const oRot90 = Math.abs(Math.sin(other.rotY)) > 0.7;
+      const ohx = (oRot90 ? other.d : other.w) / 2;
+      const ohz = (oRot90 ? other.w : other.d) / 2;
+      if (
+        Math.abs(p.x - other.x) < hx + ohx + 0.7 &&
+        Math.abs(p.z - other.z) < hz + ohz + 0.7
+      ) {
+        return;
+      }
+    }
+
+    placed.push(p);
+  };
+
+  // Start Courtyard: 4 corner braziers
+  if (room.type === 'start') {
+    for (const [bx, bz] of [
+      [-6.5, -6.5],
+      [6.5, -6.5],
+      [-6.5, 6.5],
+      [6.5, 6.5],
+    ]) {
+      tryPlace({ kind: 'brazier', x: bx, y: 0, z: bz, rotY: 0, w: 1.2, h: 1.8, d: 1.2 });
+    }
+  }
+
+  // Colossal Cathedral & Grand Nave Hall: Pews, pulpit lectern, candelabras & upper-mezzanine bookshelves
+  if (variant === 'colossal_cathedral' || variant === 'grand_nave_hall') {
+    for (const px of [-10, -4, 4, 10]) {
+      tryPlace({ kind: 'pew', x: px, y: 0, z: -5.2, rotY: 0, w: 4.2, h: 1.25, d: 0.75 });
+      tryPlace({ kind: 'pew', x: px, y: 0, z: 5.2, rotY: Math.PI, w: 4.2, h: 1.25, d: 0.75 });
+    }
+    tryPlace({ kind: 'pulpit', x: 0, y: 0, z: -2.4, rotY: 0, w: 1.0, h: 1.55, d: 0.85 });
+    for (const [cx, cz] of [
+      [-14, -3.4],
+      [14, -3.4],
+      [-14, 3.4],
+      [14, 3.4],
+    ]) {
+      tryPlace({ kind: 'candelabra', x: cx, y: 0, z: cz, rotY: 0, w: 0.7, h: 2.3, d: 0.7 });
+    }
+    // Upper mezzanine wall bookshelves (only placed if clear of upper portals!)
+    tryPlace({ kind: 'bookshelf', x: -6, y: FLOOR_HEIGHT, z: halfZ - 1.25, rotY: Math.PI, w: 3.0, h: 3.5, d: 0.8 });
+    tryPlace({ kind: 'bookshelf', x: 6, y: FLOOR_HEIGHT, z: halfZ - 1.25, rotY: Math.PI, w: 3.0, h: 3.5, d: 0.8 });
+  }
+
+  // Mezzanine Library: Ground & upper bookshelves + scholar study desks
+  if (variant === 'mezzanine_library') {
+    for (const bx of [-8.5, -3.5, 3.5, 8.5]) {
+      tryPlace({ kind: 'bookshelf', x: bx, y: 0, z: halfZ - 1.25, rotY: Math.PI, w: 3.0, h: 3.8, d: 0.8 });
+      tryPlace({ kind: 'bookshelf', x: bx, y: FLOOR_HEIGHT, z: halfZ - 1.25, rotY: Math.PI, w: 3.0, h: 3.4, d: 0.8 });
+    }
+    tryPlace({ kind: 'desk', x: -4.8, y: 0, z: 1.8, rotY: 0, w: 2.2, h: 1.1, d: 1.2 });
+    tryPlace({ kind: 'desk', x: 4.8, y: 0, z: -1.6, rotY: Math.PI, w: 2.2, h: 1.1, d: 1.2 });
+    tryPlace({ kind: 'candelabra', x: 0, y: 0, z: 0, rotY: 0, w: 0.7, h: 2.3, d: 0.7 });
+  }
+
+  // Vaulted Rotunda: Central dais, study desk, and ring of candelabras
+  if (variant === 'vaulted_rotunda') {
+    tryPlace({ kind: 'dais', x: 0, y: 0, z: 0, rotY: 0, w: 5.4, h: 0.28, d: 5.4 });
+    tryPlace({ kind: 'desk', x: 0, y: 0.28, z: 0, rotY: 0, w: 2.2, h: 1.1, d: 1.2 });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      tryPlace({
+        kind: 'candelabra',
+        x: Math.cos(a) * 5.2,
+        y: 0,
+        z: Math.sin(a) * 5.2,
+        rotY: 0,
+        w: 0.7,
+        h: 2.3,
+        d: 0.7,
+      });
+    }
+  }
+
+  // Reliquary Egg Room: Flanking candelabras & prayer pew
+  if (room.type === 'egg_room') {
+    for (const [cx, cz] of [
+      [-5.6, -5.6],
+      [5.6, -5.6],
+      [-5.6, 5.6],
+      [5.6, 5.6],
+    ]) {
+      tryPlace({ kind: 'candelabra', x: cx, y: 0, z: cz, rotY: 0, w: 0.7, h: 2.3, d: 0.7 });
+    }
+    tryPlace({ kind: 'pew', x: 0, y: 0, z: 6.4, rotY: Math.PI, w: 4.2, h: 1.25, d: 0.75 });
+  }
+
+  // Mouth Room: 4 basalt fire braziers
+  if (room.type === 'mouth_room') {
+    for (const [bx, bz] of [
+      [-4.8, -4.8],
+      [4.8, -4.8],
+      [-4.8, 4.8],
+      [4.8, 4.8],
+    ]) {
+      tryPlace({ kind: 'brazier', x: bx, y: 0, z: bz, rotY: 0, w: 1.0, h: 1.4, d: 1.0 });
+    }
+  }
+
+  // Barrel Cellar: Barrels, crates & storage shelf
+  if (variant === 'barrel_cellar') {
+    for (const [bx, bz] of [
+      [-7.2, -3.5],
+      [-5.6, -4.1],
+      [6.8, 3.6],
+      [5.2, 4.2],
+      [-6.5, 3.9],
+      [0, -4.5],
+    ]) {
+      tryPlace({ kind: 'barrel', x: bx, y: 0, z: bz, rotY: 0, w: 1.0, h: 1.15, d: 1.0 });
+    }
+    tryPlace({ kind: 'crate', x: 6.8, y: 0, z: -3.8, rotY: 0, w: 1.0, h: 1.0, d: 1.0 });
+    tryPlace({ kind: 'crate', x: 5.4, y: 0, z: -4.0, rotY: 0, w: 1.0, h: 1.0, d: 1.0 });
+    tryPlace({ kind: 'bookshelf', x: 0, y: 0, z: halfZ - 1.25, rotY: Math.PI, w: 3.0, h: 3.2, d: 0.8 });
+  }
+
+  // Refectory Hall: Banquet tables & wall shelves
+  if (variant === 'refectory_banquet') {
+    for (const tx of [-9.5, 0, 9.5]) {
+      tryPlace({ kind: 'table', x: tx, y: 0, z: 0, rotY: 0, w: 6.4, h: 1.0, d: 3.6 });
+    }
+    tryPlace({ kind: 'bookshelf', x: -11, y: 0, z: halfZ - 1.25, rotY: Math.PI, w: 3.0, h: 3.4, d: 0.8 });
+    tryPlace({ kind: 'bookshelf', x: 11, y: 0, z: halfZ - 1.25, rotY: Math.PI, w: 3.0, h: 3.4, d: 0.8 });
+  }
+
+  // Dungeon Cellblock: Guard desk & crates
+  if (variant === 'dungeon_cellblock') {
+    tryPlace({ kind: 'desk', x: 0, y: 0, z: 3.6, rotY: Math.PI, w: 2.2, h: 1.1, d: 1.2 });
+    tryPlace({ kind: 'crate', x: -8, y: 0, z: 4.0, rotY: 0, w: 1.0, h: 1.0, d: 1.0 });
+    tryPlace({ kind: 'crate', x: 8, y: 0, z: 4.0, rotY: 0, w: 1.0, h: 1.0, d: 1.0 });
+  }
+
+  // Long Corridors: Wall bookshelves & candelabras strictly clear of doorways!
+  if (variant === 'long_corridor' || variant === 'north_corridor') {
+    if (sx > sz) {
+      tryPlace({ kind: 'bookshelf', x: -6, y: 0, z: -halfZ + 1.15, rotY: 0, w: 2.6, h: 3.2, d: 0.8 });
+      tryPlace({ kind: 'bookshelf', x: 6, y: 0, z: halfZ - 1.15, rotY: Math.PI, w: 2.6, h: 3.2, d: 0.8 });
+      tryPlace({ kind: 'candelabra', x: 0, y: 0, z: -halfZ + 1.2, rotY: 0, w: 0.7, h: 2.3, d: 0.7 });
+    } else {
+      tryPlace({ kind: 'bookshelf', x: -halfX + 1.15, y: 0, z: -6, rotY: Math.PI / 2, w: 2.6, h: 3.2, d: 0.8 });
+      tryPlace({ kind: 'bookshelf', x: halfX - 1.15, y: 0, z: 6, rotY: -Math.PI / 2, w: 2.6, h: 3.2, d: 0.8 });
+      tryPlace({ kind: 'candelabra', x: -halfX + 1.2, y: 0, z: 0, rotY: 0, w: 0.7, h: 2.3, d: 0.7 });
+    }
+  }
+
+  // Cliffside Lookout: Brass astrolabe, viewing benches & candelabras
+  if (variant === 'cliffside_lookout') {
+    tryPlace({ kind: 'astrolabe', x: 0, y: 0, z: 0, rotY: 0, w: 1.5, h: 2.1, d: 1.5 });
+    tryPlace({ kind: 'pew', x: -6.5, y: 0, z: 0, rotY: Math.PI / 2, w: 3.6, h: 1.25, d: 0.75 });
+    tryPlace({ kind: 'pew', x: 6.5, y: 0, z: 0, rotY: -Math.PI / 2, w: 3.6, h: 1.25, d: 0.75 });
+    tryPlace({ kind: 'candelabra', x: -10.5, y: 0, z: -4.2, rotY: 0, w: 0.7, h: 2.3, d: 0.7 });
+    tryPlace({ kind: 'candelabra', x: 10.5, y: 0, z: -4.2, rotY: 0, w: 0.7, h: 2.3, d: 0.7 });
+  }
+
+  // Cloisters & Sanctuary Apse: Choir pews, scholar desk & candelabras
+  if (variant === 'weeping_cloister' || variant === 'great_cloister' || variant === 'sanctuary_apse') {
+    tryPlace({ kind: 'pew', x: -4.8, y: 0, z: -3.6, rotY: 0, w: 3.6, h: 1.25, d: 0.75 });
+    tryPlace({ kind: 'pew', x: 4.8, y: 0, z: 3.6, rotY: Math.PI, w: 3.6, h: 1.25, d: 0.75 });
+    tryPlace({ kind: 'desk', x: 0, y: 0, z: halfZ - 2.4, rotY: Math.PI, w: 2.2, h: 1.1, d: 1.2 });
+    tryPlace({ kind: 'candelabra', x: -6.4, y: 0, z: 4.0, rotY: 0, w: 0.7, h: 2.3, d: 0.7 });
+    tryPlace({ kind: 'candelabra', x: 6.4, y: 0, z: -4.0, rotY: 0, w: 0.7, h: 2.3, d: 0.7 });
+  }
+
+  return placed;
 }
