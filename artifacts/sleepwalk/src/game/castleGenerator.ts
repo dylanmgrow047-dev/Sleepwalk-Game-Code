@@ -314,26 +314,19 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
   // 2. Curated Multi-Cell Castle Sequence — guarantees colossal cathedrals, spiral towers, long corridors,
   //    cliffside lookouts, ruined cloud viaducts, dungeon cells, barrel cellars, 3 Egg Shrines, 3 Floor Mouths, and Exit!
   const requiredSequence: { variant: string; floor?: 0 | 1 }[] = [
-    // Massive centerpiece cathedral & soaring nave early so players immediately feel the epic Dark Souls scale!
+    // Curated 19-room multi-cell castle (keeps ALL iconic huge rooms & 2-level verticality at silky 60 FPS!)
     { variant: 'colossal_cathedral', floor: 0 }, // 6×6×2 (48×48×13.6m!)
     { variant: 'long_corridor', floor: 0 },      // 4×1×1 narrow gothic passage
     { variant: 'spiral_tower', floor: 0 },       // 2×2×2 walkable spiral stairs to Floor 1!
     { variant: 'grand_nave_hall', floor: 0 },    // 9×3×2 (72×24×13.6m!)
-    { variant: 'cliffside_lookout', floor: 1 },  // 4×2×1 upper-level panoramic cloud balcony!
+    { variant: 'cliffside_lookout', floor: 1 },  // 4×2×1 upper panoramic cloud balcony!
     { variant: 'mezzanine_library', floor: 0 },  // 4×3×2 two-level library!
-    { variant: 'ruined_viaduct', floor: 1 },     // 3×2×1 jumpable cloud bridge high up!
+    { variant: 'ruined_viaduct', floor: 1 },     // 3×2×1 jumpable cloud bridge!
     { variant: 'dungeon_cellblock', floor: 0 },  // 4×2×1 hiding cells
     { variant: 'barrel_cellar', floor: 0 },      // 3×2×1 barrels & crates
     { variant: 'vaulted_rotunda', floor: 0 },    // 3×3×2 double-height rotunda
-    { variant: 'curved_gallery', floor: 1 },     // 2×2×1 upper gallery
-    { variant: 'north_corridor', floor: 0 },     // 1×4×1 narrow N-S passage
     { variant: 'refectory_banquet', floor: 0 },  // 5×2×1 dining hall
     { variant: 'weeping_cloister', floor: 1 },   // 4×2×1 statue gallery
-    { variant: 'bell_belfry', floor: 0 },        // 2×2×2 bell tower
-    { variant: 'cistern_vault', floor: 0 },      // 3×3×1 reflective water vault
-    { variant: 'collapsed_nave', floor: 0 },     // 4×3×1 ruined columns
-    { variant: 'great_cloister', floor: 1 },     // 5×3×1 upper cloister
-    { variant: 'cliffside_lookout', floor: 0 },  // 4×2×1 lower cloud lookout
     // Objective rooms (3 Reliquary Egg Shrines, 3 Sacrificial Floor Mouth Halls, 1 Sanctuary Exit Apse!)
     { variant: 'reliquary_sanctuary' },
     { variant: 'reliquary_sanctuary' },

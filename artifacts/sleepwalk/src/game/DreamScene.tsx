@@ -1886,6 +1886,7 @@ export function DreamScene() {
       castleMats.crimsonTapestry.dispose();
       castleMats.lancetGlass.dispose();
       castleMats.gildedBronze.dispose();
+      castleMats.flameGlow.dispose();
       castleMats.cloud.dispose();
       castleMats.distantTower.dispose();
       castleMats.horrorEyeWhite.dispose();
