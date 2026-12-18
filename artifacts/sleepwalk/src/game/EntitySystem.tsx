@@ -5,9 +5,13 @@ import { useGameStore } from './store';
 import { audioEngine } from './audio';
 import type { EntitySpawn, EntityType } from './types';
 
+// Staggered spawn schedule (seconds into Dream 1) so the player explores peacefully first!
+const SPAWN_DELAYS_SEC = [35, 75, 120];
+
 interface EntityRuntime {
   pos: THREE.Vector3;
   spawnPos: THREE.Vector3;
+  hasSpawned: boolean;
   activated: boolean;
   lingerTimer: number;
   attackCooldown: number;
@@ -15,21 +19,22 @@ interface EntityRuntime {
   isChasing: boolean;
 }
 
-function EntityInstance({ spawn }: { spawn: EntitySpawn }) {
+function EntityInstance({ spawn, index }: { spawn: EntitySpawn; index: number }) {
   const groupRef = useRef<THREE.Group>(null);
   const armsRef = useRef<THREE.Group>(null);
+  const spawnDelaySec = SPAWN_DELAYS_SEC[index] ?? 120;
 
   const runtime = useRef<EntityRuntime>({
     pos: new THREE.Vector3(spawn.position.x, spawn.position.y, spawn.position.z),
     spawnPos: new THREE.Vector3(spawn.position.x, spawn.position.y, spawn.position.z),
+    hasSpawned: false,
     activated: spawn.type !== 'stone_statue',
     lingerTimer: 0,
     attackCooldown: 0,
-    patrolAngle: Math.random() * Math.PI * 2,
+    patrolAngle: (index * 2.1) % (Math.PI * 2),
     isChasing: false,
   });
 
-  // Pre-compute 8 spider leg angles (never Math.random in JSX)
   const legAngles = useMemo(() => Array.from({ length: 8 }, (_, i) => (i / 8) * Math.PI * 2), []);
 
   useFrame(({ camera, clock }, rawDelta) => {
@@ -39,6 +44,37 @@ function EntityInstance({ spawn }: { spawn: EntitySpawn }) {
 
     const rt = runtime.current;
     const now = performance.now();
+    const elapsedSec = (now - state.runStartTime) / 1000;
+
+    // Grace period: let the player explore before entities arrive one by one
+    if (elapsedSec < spawnDelaySec) {
+      groupRef.current.visible = false;
+      return;
+    }
+
+    // First-time arrival: ensure entity spawns far away from the player (never right on top of them)
+    if (!rt.hasSpawned) {
+      rt.hasSpawned = true;
+      const dToPlayer = Math.hypot(
+        camera.position.x - rt.pos.x,
+        camera.position.z - rt.pos.z,
+      );
+      if (dToPlayer < 18 && state.dream) {
+        let bestRoom = state.dream.rooms[0];
+        let maxD = -1;
+        for (const r of state.dream.rooms) {
+          const d = Math.hypot(camera.position.x - r.center.x, camera.position.z - r.center.z);
+          if (d > maxD) {
+            maxD = d;
+            bestRoom = r;
+          }
+        }
+        rt.pos.set(bestRoom.center.x, rt.pos.y, bestRoom.center.z);
+        rt.spawnPos.copy(rt.pos);
+      }
+      audioEngine.playEntityCue(spawn.id, spawn.type, 16, now);
+    }
+
     const banished = now < state.entitiesBanishedUntil;
     const playerInvisible = now < state.invisibleUntil;
 
@@ -52,7 +88,6 @@ function EntityInstance({ spawn }: { spawn: EntitySpawn }) {
     const dz = playerPos.z - rt.pos.z;
     const dist = Math.hypot(dx, dz);
 
-    // Check if player is currently on a Cloud Bridge room
     const playerOnCloud = state.dream?.rooms.some(
       (r) =>
         r.isCloud &&
@@ -66,17 +101,15 @@ function EntityInstance({ spawn }: { spawn: EntitySpawn }) {
 
     if (!playerInvisible) {
       if (spawn.type === 'eye_spider') {
-        // Active chaser — climbs & reaches, but struggles slightly over open clouds
-        if (dist < 22) {
+        if (dist < 18) {
           shouldChase = true;
-          speed = playerOnCloud ? 2.1 : 4.2 + (state.terror / 100) * 1.4;
+          speed = playerOnCloud ? 1.6 : 3.2 + (state.terror / 100) * 1.1;
         }
       } else if (spawn.type === 'stone_statue') {
-        // Stays still like a normal statue until player lingers nearby for ~2.6s!
         if (!rt.activated) {
-          if (dist < 6.8) {
+          if (dist < 6.0) {
             rt.lingerTimer += dt;
-            if (rt.lingerTimer > 2.6) {
+            if (rt.lingerTimer > 3.2) {
               rt.activated = true;
               audioEngine.playEntityCue(spawn.id, 'stone_statue', dist, now);
               state.pushToast('A stone statue cracked behind you...', 'danger');
@@ -84,29 +117,26 @@ function EntityInstance({ spawn }: { spawn: EntitySpawn }) {
           } else {
             rt.lingerTimer = Math.max(0, rt.lingerTimer - dt * 0.6);
           }
-        } else if (dist < 24 && !playerOnCloud) {
+        } else if (dist < 20 && !playerOnCloud) {
           shouldChase = true;
-          speed = 5.1;
+          speed = 3.9;
         }
       } else if (spawn.type === 'black_slug') {
-        // Slow, relentless floater that CAN cross clouds and applies proximity Terror
-        if (dist < 30) {
+        if (dist < 26) {
           shouldChase = true;
-          speed = 1.95;
+          speed = 1.65;
         }
       } else if (spawn.type === 'cloud_man') {
-        // Drifts slowly; faster in open cloud areas, weaker inside solid monastery
-        if (dist < 24) {
+        if (dist < 20) {
           shouldChase = true;
-          speed = playerOnCloud ? 3.8 : 1.7;
+          speed = playerOnCloud ? 3.2 : 1.4;
         }
       } else if (spawn.type === 'hollow_monk') {
-        // Reacts strongly to sound (running, jumping, loud movement) — crouch to avoid!
         const hearsPlayer =
-          (state.noiseLevel > 0.35 && dist < 20) || (state.noiseLevel > 0.15 && dist < 8) || dist < 3.2;
+          (state.noiseLevel > 0.4 && dist < 17) || (state.noiseLevel > 0.18 && dist < 7) || dist < 2.8;
         if (hearsPlayer && !playerOnCloud) {
           shouldChase = true;
-          speed = 4.6;
+          speed = 3.6;
         }
       }
     }
@@ -121,13 +151,11 @@ function EntityInstance({ spawn }: { spawn: EntitySpawn }) {
       groupRef.current.rotation.y = Math.atan2(dirX, dirZ);
       audioEngine.playEntityCue(spawn.id, spawn.type, dist, now);
     } else if (spawn.type !== 'stone_statue' && spawn.type !== 'hollow_monk') {
-      // Gentle eerie drift near spawn
-      rt.patrolAngle += dt * 0.45;
+      rt.patrolAngle += dt * 0.4;
       rt.pos.x = THREE.MathUtils.lerp(rt.pos.x, rt.spawnPos.x + Math.cos(rt.patrolAngle) * 3.5, dt * 0.8);
       rt.pos.z = THREE.MathUtils.lerp(rt.pos.z, rt.spawnPos.z + Math.sin(rt.patrolAngle) * 3.5, dt * 0.8);
     }
 
-    // Floating bob for Eye Spider & Black Slug
     const yBase =
       spawn.type === 'eye_spider'
         ? 2.2 + Math.sin(t * 3.2) * 0.35
@@ -139,67 +167,61 @@ function EntityInstance({ spawn }: { spawn: EntitySpawn }) {
 
     groupRef.current.position.set(rt.pos.x, yBase, rt.pos.z);
 
-    // Animate Eye Spider's thin reaching arms
     if (armsRef.current && spawn.type === 'eye_spider') {
-      armsRef.current.rotation.y = t * (shouldChase ? 2.4 : 0.8);
-      armsRef.current.rotation.z = Math.sin(t * 3) * 0.18;
+      armsRef.current.rotation.y = t * (shouldChase ? 2.2 : 0.7);
+      armsRef.current.rotation.z = Math.sin(t * 3) * 0.16;
     }
 
-    // Proximity Terror aura
-    if (!playerInvisible && dist < 11) {
-      const proximityFactor = (1 - dist / 11) * (spawn.type === 'black_slug' ? 5.2 : 3.4);
+    // Gentle proximity Terror aura
+    if (!playerInvisible && dist < 9.5) {
+      const proximityFactor = (1 - dist / 9.5) * (spawn.type === 'black_slug' ? 3.2 : 2.1);
       state.addTerror(proximityFactor * dt, spawn.type);
     }
 
-    // Jumpscare / Contact attack (with fair knockback & cooldown so player is never softlocked)
-    if (!playerInvisible && dist < 1.95 && rt.attackCooldown <= 0 && (rt.activated || spawn.type !== 'stone_statue')) {
-      rt.attackCooldown = 6.5;
-      const terrorHit = spawn.type === 'eye_spider' ? 16 : spawn.type === 'stone_statue' ? 18 : 14;
+    // Contact jumpscare with fair cooldown & knockback
+    if (!playerInvisible && dist < 1.85 && rt.attackCooldown <= 0 && (rt.activated || spawn.type !== 'stone_statue')) {
+      rt.attackCooldown = 9.0;
+      const terrorHit = spawn.type === 'eye_spider' ? 12 : spawn.type === 'stone_statue' ? 13 : 10;
       audioEngine.playJumpscare();
       state.triggerJumpscare(terrorHit, spawn.type);
-      // Recoil entity back slightly so player can escape
       if (dist > 0.1) {
-        rt.pos.x -= (dx / dist) * 6.5;
-        rt.pos.z -= (dz / dist) * 6.5;
+        rt.pos.x -= (dx / dist) * 8.0;
+        rt.pos.z -= (dz / dist) * 8.0;
       }
     }
   });
 
   return (
-    <group ref={groupRef} position={[spawn.position.x, spawn.position.y, spawn.position.z]}>
+    <group ref={groupRef} position={[spawn.position.x, spawn.position.y, spawn.position.z]} visible={false}>
       {spawn.type === 'eye_spider' && (
         <group>
-          {/* Giant Floating Orb + Enormous Eye */}
           <mesh>
-            <sphereGeometry args={[0.92, 16, 16]} />
+            <sphereGeometry args={[0.92, 14, 14]} />
             <meshStandardMaterial color="#f0e8de" roughness={0.35} />
           </mesh>
           <mesh position={[0, 0, 0.82]}>
-            <sphereGeometry args={[0.42, 12, 12]} />
-            <meshStandardMaterial color="#a61c24" emissive="#6e0910" emissiveIntensity={0.8} />
+            <sphereGeometry args={[0.42, 10, 10]} />
+            <meshStandardMaterial color="#b81d26" emissive="#9e1018" emissiveIntensity={1.1} />
           </mesh>
           <mesh position={[0, 0, 1.08]}>
-            <sphereGeometry args={[0.2, 10, 10]} />
+            <sphereGeometry args={[0.2, 8, 8]} />
             <meshBasicMaterial color="#050408" />
           </mesh>
-          {/* 8 Thin Spider Arms */}
           <group ref={armsRef}>
             {legAngles.map((ang, i) => (
               <group key={i} rotation={[0, ang, 0]}>
                 <mesh position={[1.45, -0.35, 0]} rotation={[0, 0, -0.85]}>
-                  <cylinderGeometry args={[0.045, 0.03, 2.7, 6]} />
+                  <cylinderGeometry args={[0.045, 0.03, 2.7, 5]} />
                   <meshStandardMaterial color="#241c21" roughness={0.8} />
                 </mesh>
               </group>
             ))}
           </group>
-          <pointLight intensity={2.4} distance={8} color="#ff4d4d" />
         </group>
       )}
 
       {spawn.type === 'stone_statue' && (
         <group>
-          {/* Looks almost identical to decorative monastery statues */}
           <mesh position={[0, 0.35, 0]}>
             <boxGeometry args={[0.95, 0.7, 0.95]} />
             <meshStandardMaterial color="#b3ada4" roughness={0.92} />
@@ -212,7 +234,6 @@ function EntityInstance({ spawn }: { spawn: EntitySpawn }) {
             <sphereGeometry args={[0.28, 10, 10]} />
             <meshStandardMaterial color="#c4beb3" roughness={0.9} />
           </mesh>
-          {/* Subtle glowing eyes */}
           <mesh position={[-0.09, 2.38, 0.25]}>
             <sphereGeometry args={[0.04, 6, 6]} />
             <meshBasicMaterial color="#e8d8c3" />
@@ -227,30 +248,29 @@ function EntityInstance({ spawn }: { spawn: EntitySpawn }) {
       {spawn.type === 'black_slug' && (
         <group>
           <mesh scale={[0.75, 0.55, 1.25]}>
-            <sphereGeometry args={[0.9, 14, 14]} />
-            <meshStandardMaterial color="#0b090e" roughness={0.2} metalness={0.3} />
+            <sphereGeometry args={[0.9, 12, 12]} />
+            <meshStandardMaterial color="#0b090e" emissive="#2b0d24" emissiveIntensity={0.5} roughness={0.2} />
           </mesh>
           <mesh position={[0, -0.05, -1.1]} scale={[0.55, 0.42, 0.9]}>
-            <sphereGeometry args={[0.8, 12, 12]} />
+            <sphereGeometry args={[0.8, 10, 10]} />
             <meshStandardMaterial color="#120e17" roughness={0.25} />
           </mesh>
           <mesh position={[0, -0.1, -2.0]} scale={[0.38, 0.3, 0.7]}>
-            <sphereGeometry args={[0.7, 10, 10]} />
+            <sphereGeometry args={[0.7, 8, 8]} />
             <meshStandardMaterial color="#1a1421" roughness={0.3} />
           </mesh>
-          <pointLight intensity={1.8} distance={7} color="#522645" />
         </group>
       )}
 
       {spawn.type === 'cloud_man' && (
         <group>
           <mesh position={[0, 1.7, 0]}>
-            <cylinderGeometry args={[0.45, 0.65, 3.0, 10]} />
-            <meshStandardMaterial color="#d9e3f0" transparent opacity={0.62} roughness={1} />
+            <cylinderGeometry args={[0.45, 0.65, 3.0, 8]} />
+            <meshStandardMaterial color="#d9e3f0" transparent opacity={0.65} roughness={1} />
           </mesh>
           <mesh position={[0, 3.55, 0]}>
-            <sphereGeometry args={[0.52, 12, 12]} />
-            <meshStandardMaterial color="#e8f0fa" transparent opacity={0.72} roughness={1} />
+            <sphereGeometry args={[0.52, 10, 10]} />
+            <meshStandardMaterial color="#e8f0fa" transparent opacity={0.75} roughness={1} />
           </mesh>
         </group>
       )}
@@ -262,11 +282,11 @@ function EntityInstance({ spawn }: { spawn: EntitySpawn }) {
             <meshStandardMaterial color="#1e191c" roughness={0.95} />
           </mesh>
           <mesh position={[0, 2.55, 0]}>
-            <sphereGeometry args={[0.34, 10, 10]} />
+            <sphereGeometry args={[0.34, 8, 8]} />
             <meshStandardMaterial color="#120e11" roughness={0.95} />
           </mesh>
           <mesh position={[0, 2.55, 0.24]}>
-            <sphereGeometry args={[0.2, 8, 8]} />
+            <sphereGeometry args={[0.2, 6, 6]} />
             <meshBasicMaterial color="#030204" />
           </mesh>
         </group>
@@ -283,8 +303,8 @@ export function EntitySystem() {
 
   return (
     <group>
-      {dream.entitySpawns.map((spawn) => (
-        <EntityInstance key={spawn.id} spawn={spawn} />
+      {dream.entitySpawns.map((spawn, idx) => (
+        <EntityInstance key={spawn.id} spawn={spawn} index={idx} />
       ))}
     </group>
   );

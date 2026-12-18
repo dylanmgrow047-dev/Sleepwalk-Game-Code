@@ -27,9 +27,9 @@ export function GameCanvas() {
     <div className="fixed inset-0 w-screen h-screen bg-[#090c14] select-none overflow-hidden">
       <KeyboardControls map={keyMap}>
         <Canvas
-          camera={{ fov: 72, near: 0.1, far: 140, position: [-3.2, 1.7, 1.8] }}
-          dpr={[1, 1.75]}
-          gl={{ antialias: true, powerPreference: 'high-performance' }}
+          camera={{ fov: 72, near: 0.1, far: 160, position: [-3.2, 1.7, 1.8] }}
+          dpr={[1, 1.25]}
+          gl={{ antialias: false, powerPreference: 'high-performance' }}
         >
           {scene === 'apartment' ? <ApartmentScene /> : <DreamScene />}
           <EntitySystem />

@@ -1,254 +1,308 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameStore, ITEM_CATALOG } from './store';
 import { CELL_SIZE, DOORWAY_WIDTH, WALL_HEIGHT, WALL_THICKNESS } from './proceduralGenerator';
 import type { DreamChest, DreamDoor, DreamMouth, DreamPickup, DreamRoom, SymbolClue } from './types';
 
-function lerpColor(a: string, b: string, t: number): THREE.Color {
-  return new THREE.Color(a).lerp(new THREE.Color(b), Math.max(0, Math.min(1, t)));
+function lerpColorTo(target: THREE.Color, a: string, b: string, t: number) {
+  target.set(a).lerp(new THREE.Color(b), Math.max(0, Math.min(1, t)));
+}
+
+interface SharedDreamMaterials {
+  stone: THREE.MeshStandardMaterial;
+  stoneTrim: THREE.MeshStandardMaterial;
+  floor: THREE.MeshStandardMaterial;
+  floorAccent: THREE.MeshStandardMaterial;
+  gold: THREE.MeshStandardMaterial;
+  cloud: THREE.MeshStandardMaterial;
+  stainedGlass: THREE.MeshStandardMaterial;
+  mouthFlesh: THREE.MeshStandardMaterial;
+  mouthFed: THREE.MeshStandardMaterial;
+  horrorEyeWhite: THREE.MeshStandardMaterial;
+  horrorArm: THREE.MeshStandardMaterial;
+  distantTower: THREE.MeshStandardMaterial;
 }
 
 /**
- * Dynamic Sky, Fog, and Lighting driven by Terror (0 -> 100%).
- * BEAUTIFUL -> STRANGE -> UNSETTLING -> NIGHTMARE
+ * Single imperative controller for ALL Terror-driven visuals (Sky, Fog, Lighting, Shared Materials,
+ * Looming Sky Silhouette, and Wall Horrors). Zero React re-renders per frame -> silky 60 FPS!
  */
-function TerrorAtmosphere() {
+function TerrorAtmosphereAndMaterials({
+  mats,
+  loomingRef,
+  horrorGroupRef,
+}: {
+  mats: SharedDreamMaterials;
+  loomingRef: React.RefObject<THREE.Group | null>;
+  horrorGroupRef: React.RefObject<THREE.Group | null>;
+}) {
   const bgRef = useRef<THREE.Color>(null);
   const fogRef = useRef<THREE.Fog>(null);
   const dirLightRef = useRef<THREE.DirectionalLight>(null);
   const ambLightRef = useRef<THREE.AmbientLight>(null);
 
-  useFrame(() => {
+  const tmpSky = useMemo(() => new THREE.Color(), []);
+  const tmpLight = useMemo(() => new THREE.Color(), []);
+
+  useFrame(({ clock }) => {
     const terror = useGameStore.getState().terror;
     const t = terror / 100;
+    const elapsed = clock.getElapsedTime();
 
-    let skyColor: THREE.Color;
-    let lightColor: THREE.Color;
-    let fogNear = 22;
-    let fogFar = 72;
+    let fogNear = 28;
+    let fogFar = 95;
 
     if (t < 0.25) {
       const k = t / 0.25;
-      skyColor = lerpColor('#b9d4ea', '#9aa6c9', k);
-      lightColor = lerpColor('#fff4d6', '#e2d8f0', k);
-      fogNear = 24 - k * 4;
-      fogFar = 76 - k * 14;
+      lerpColorTo(tmpSky, '#bdd8ee', '#98a6cc', k);
+      lerpColorTo(tmpLight, '#fff4d6', '#e6dcf5', k);
+      fogNear = 30 - k * 4;
+      fogFar = 98 - k * 14;
     } else if (t < 0.5) {
       const k = (t - 0.25) / 0.25;
-      skyColor = lerpColor('#9aa6c9', '#4a3552', k);
-      lightColor = lerpColor('#e2d8f0', '#d49a8e', k);
-      fogNear = 20 - k * 6;
-      fogFar = 62 - k * 18;
+      lerpColorTo(tmpSky, '#98a6cc', '#4b3354', k);
+      lerpColorTo(tmpLight, '#e6dcf5', '#d9988c', k);
+      fogNear = 26 - k * 8;
+      fogFar = 84 - k * 24;
     } else if (t < 0.75) {
       const k = (t - 0.5) / 0.25;
-      skyColor = lerpColor('#4a3552', '#3d1219', k);
-      lightColor = lerpColor('#d49a8e', '#e0584c', k);
-      fogNear = 14 - k * 5;
-      fogFar = 44 - k * 16;
+      lerpColorTo(tmpSky, '#4b3354', '#3b1018', k);
+      lerpColorTo(tmpLight, '#d9988c', '#e05348', k);
+      fogNear = 18 - k * 7;
+      fogFar = 60 - k * 22;
     } else {
       const k = (t - 0.75) / 0.25;
-      skyColor = lerpColor('#3d1219', '#6e050b', k);
-      lightColor = lerpColor('#e0584c', '#ff2424', k);
-      fogNear = 9 - k * 4;
-      fogFar = 28 - k * 10;
+      lerpColorTo(tmpSky, '#3b1018', '#6e050b', k);
+      lerpColorTo(tmpLight, '#e05348', '#ff2424', k);
+      fogNear = 11 - k * 4;
+      fogFar = 38 - k * 14;
     }
 
-    if (bgRef.current) bgRef.current.copy(skyColor);
+    if (bgRef.current) bgRef.current.copy(tmpSky);
     if (fogRef.current) {
-      fogRef.current.color.copy(skyColor);
+      fogRef.current.color.copy(tmpSky);
       fogRef.current.near = fogNear;
       fogRef.current.far = fogFar;
     }
     if (dirLightRef.current) {
-      dirLightRef.current.color.copy(lightColor);
-      dirLightRef.current.intensity = 1.15 - t * 0.35;
+      dirLightRef.current.color.copy(tmpLight);
+      dirLightRef.current.intensity = 1.25 - t * 0.35;
     }
     if (ambLightRef.current) {
-      ambLightRef.current.color.copy(lightColor);
-      ambLightRef.current.intensity = 0.65 - t * 0.15;
+      ambLightRef.current.color.copy(tmpLight);
+      ambLightRef.current.intensity = 0.7 - t * 0.15;
+    }
+
+    // Imperatively shift shared architecture materials (zero React re-renders!)
+    lerpColorTo(mats.stone.color, '#e6dfd2', '#6b4348', Math.max(0, (t - 0.2) * 1.25));
+    lerpColorTo(mats.stoneTrim.color, '#c8beae', '#4a2b30', Math.max(0, (t - 0.2) * 1.25));
+    lerpColorTo(mats.floor.color, '#d8d0c2', '#57363b', Math.max(0, (t - 0.2) * 1.25));
+    lerpColorTo(mats.cloud.color, '#f2f6fb', '#61252d', Math.max(0, (t - 0.25) * 1.35));
+    lerpColorTo(mats.stainedGlass.emissive, '#a8c9eb', '#c9242d', Math.max(0, (t - 0.2) * 1.3));
+    mats.stainedGlass.emissiveIntensity = 0.45 + t * 0.55;
+
+    // Mouth shifts from pale stone -> crimson living flesh
+    const fleshT = Math.max(0, Math.min(1, (terror - 15) / 60));
+    lerpColorTo(mats.mouthFlesh.color, '#bfb8ae', '#9e2632', fleshT);
+
+    // Wall horrors fade in smoothly past 25% Terror
+    if (horrorGroupRef.current) {
+      const visible = terror >= 24;
+      horrorGroupRef.current.visible = visible;
+      if (visible) {
+        const s = Math.min(1, (terror - 24) / 40);
+        mats.horrorEyeWhite.opacity = s;
+        mats.horrorArm.opacity = Math.max(0, Math.min(1, (terror - 35) / 35));
+        horrorGroupRef.current.position.y = Math.sin(elapsed * (1.2 + t * 3)) * (0.04 + t * 0.08);
+      }
+    }
+
+    // Giant looming figure in the sky above 55% Terror
+    if (loomingRef.current) {
+      const showLoom = terror > 55;
+      loomingRef.current.visible = showLoom;
+      if (showLoom) {
+        const s = 1 + (terror - 55) / 55;
+        loomingRef.current.scale.setScalar(s);
+      }
     }
   });
 
   return (
     <>
-      <color ref={bgRef} attach="background" args={['#b9d4ea']} />
-      <fog ref={fogRef} attach="fog" args={['#b9d4ea', 24, 76]} />
-      <ambientLight ref={ambLightRef} intensity={0.65} color="#fff4d6" />
-      <directionalLight
-        ref={dirLightRef}
-        position={[24, 42, 18]}
-        intensity={1.15}
-        color="#fff4d6"
-      />
-      <hemisphereLight args={['#dce8f5', '#786c61', 0.4]} />
+      <color ref={bgRef} attach="background" args={['#bdd8ee']} />
+      <fog ref={fogRef} attach="fog" args={['#bdd8ee', 30, 98]} />
+      <ambientLight ref={ambLightRef} intensity={0.7} color="#fff4d6" />
+      <directionalLight ref={dirLightRef} position={[28, 48, 20]} intensity={1.25} color="#fff4d6" />
+      <hemisphereLight args={['#e4effa', '#7a6c5e', 0.48]} />
     </>
   );
 }
 
 /**
- * Floating surreal clouds beneath the monastery + distant colossal horror silhouette at high Terror.
+ * Soaring Cloud Sea + Distant Floating Monastery Spires & Ruined Arches
+ * Gives the Cloud Monastery epic scale and surreal vertical world-building!
  */
-function CloudSea() {
-  const terror = useGameStore((s) => s.terror);
-  const clouds = useMemo(() => {
-    const arr: { x: number; y: number; z: number; sx: number; sy: number; sz: number }[] = [];
-    for (let i = 0; i < 42; i++) {
-      const ang = (i / 42) * Math.PI * 2 + (i % 5) * 0.3;
-      const dist = 12 + ((i * 19.3) % 52);
-      arr.push({
+function CloudSeaAndSpireHorizon({
+  mats,
+  loomingRef,
+}: {
+  mats: SharedDreamMaterials;
+  loomingRef: React.RefObject<THREE.Group | null>;
+}) {
+  const { clouds, spires } = useMemo(() => {
+    const cloudArr: { x: number; y: number; z: number; sx: number; sy: number; sz: number }[] = [];
+    for (let i = 0; i < 36; i++) {
+      const ang = (i / 36) * Math.PI * 2 + (i % 5) * 0.25;
+      const dist = 16 + ((i * 21.7) % 62);
+      cloudArr.push({
         x: Math.cos(ang) * dist,
-        y: -4.5 - (i % 4) * 1.4,
+        y: -5.2 - (i % 4) * 1.6,
         z: Math.sin(ang) * dist,
-        sx: 7 + (i % 5) * 2.5,
-        sy: 1.8 + (i % 3) * 0.8,
-        sz: 6 + (i % 4) * 2.2,
+        sx: 8 + (i % 5) * 2.8,
+        sy: 1.9 + (i % 3) * 0.8,
+        sz: 7 + (i % 4) * 2.4,
       });
     }
-    return arr;
-  }, []);
 
-  const cloudColor = terror > 65 ? '#5c262c' : terror > 35 ? '#9c92a8' : '#eef3f8';
+    // Distant floating monastery towers, bellfries & broken viaducts around the perimeter
+    const spireArr: { x: number; y: number; z: number; h: number; w: number; rot: number }[] = [];
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2 + 0.18;
+      const dist = 58 + (i % 3) * 14;
+      spireArr.push({
+        x: Math.cos(ang) * dist,
+        y: 4 + (i % 4) * 5,
+        z: Math.sin(ang) * dist,
+        h: 18 + (i % 4) * 8,
+        w: 4.5 + (i % 3) * 1.8,
+        rot: ang,
+      });
+    }
+    return { clouds: cloudArr, spires: spireArr };
+  }, []);
 
   return (
     <group>
+      {/* Billowing cloud sea below */}
       {clouds.map((c, i) => (
-        <mesh key={i} position={[c.x, c.y, c.z]} scale={[c.sx, c.sy, c.sz]}>
-          <dodecahedronGeometry args={[1, 1]} />
-          <meshStandardMaterial color={cloudColor} roughness={1} transparent opacity={0.85} />
+        <mesh key={i} position={[c.x, c.y, c.z]} scale={[c.sx, c.sy, c.sz]} material={mats.cloud}>
+          <dodecahedronGeometry args={[1, 0]} />
         </mesh>
       ))}
 
-      {/* Giant surreal silhouette looming in the sky when Terror > 55% */}
-      {terror > 55 && (
-        <group position={[0, 14, -46]} scale={1 + (terror - 55) / 60}>
-          <mesh>
-            <cylinderGeometry args={[2.5, 4.5, 28, 10]} />
-            <meshBasicMaterial color="#1a0407" transparent opacity={Math.min(0.85, (terror - 55) / 40)} />
+      {/* Distant floating monastery towers & bell spires */}
+      {spires.map((s, i) => (
+        <group key={i} position={[s.x, s.y, s.z]} rotation={[0, s.rot, 0]}>
+          {/* Main tower shaft */}
+          <mesh material={mats.distantTower}>
+            <boxGeometry args={[s.w, s.h, s.w]} />
           </mesh>
-          <mesh position={[0, 16, 0]}>
-            <sphereGeometry args={[4.2, 12, 12]} />
-            <meshBasicMaterial color="#1a0407" transparent opacity={Math.min(0.85, (terror - 55) / 40)} />
+          {/* Pointed monastery spire roof */}
+          <mesh position={[0, s.h / 2 + 4.5, 0]} material={mats.stoneTrim}>
+            <coneGeometry args={[s.w * 0.72, 9, 4]} />
           </mesh>
-          <mesh position={[0, 16, 3.8]}>
-            <sphereGeometry args={[1.3, 10, 10]} />
-            <meshBasicMaterial color="#ff2a2a" />
+          {/* Floating broken base beneath tower */}
+          <mesh position={[0, -s.h / 2 - 2.2, 0]} material={mats.cloud}>
+            <dodecahedronGeometry args={[s.w * 0.9, 0]} />
+          </mesh>
+          {/* Glowing high belfry window */}
+          <mesh position={[0, s.h * 0.25, s.w / 2 + 0.08]} material={mats.stainedGlass}>
+            <planeGeometry args={[s.w * 0.35, s.h * 0.28]} />
           </mesh>
         </group>
-      )}
+      ))}
+
+      {/* Colossal surreal silhouette in the sky above 55% Terror */}
+      <group ref={loomingRef} position={[0, 16, -54]} visible={false}>
+        <mesh>
+          <cylinderGeometry args={[2.6, 4.8, 30, 8]} />
+          <meshBasicMaterial color="#1a0407" transparent opacity={0.82} />
+        </mesh>
+        <mesh position={[0, 17, 0]}>
+          <sphereGeometry args={[4.4, 10, 10]} />
+          <meshBasicMaterial color="#1a0407" transparent opacity={0.82} />
+        </mesh>
+        <mesh position={[0, 17, 3.9]}>
+          <sphereGeometry args={[1.35, 8, 8]} />
+          <meshBasicMaterial color="#ff2a2a" />
+        </mesh>
+      </group>
     </group>
   );
 }
 
 /**
- * Terror-reactive surreal wall eyes and reaching arms that fade into existence as Terror rises.
+ * Rich, architecturally detailed Monastery Room (colonnades, vaulted arches, stained-glass sky windows,
+ * inlaid floor trim, hanging braziers, Egg Room altars, Grand Hall pews, and Cloud Bridges).
  */
-function TerrorWallHorrors({ room }: { room: DreamRoom }) {
-  const terror = useGameStore((s) => s.terror);
-  const groupRef = useRef<THREE.Group>(null);
-
-  useFrame(({ clock }) => {
-    if (!groupRef.current) return;
-    const t = clock.getElapsedTime();
-    groupRef.current.position.y = Math.sin(t * (1 + terror * 0.03)) * (terror > 50 ? 0.08 : 0.02);
-  });
-
-  if (terror < 22 || room.isCloud) return null;
-
-  const intensity = Math.min(1, (terror - 22) / 45);
-  const half = CELL_SIZE / 2 - 0.36;
-
-  return (
-    <group ref={groupRef} position={[room.center.x, room.center.y, room.center.z]}>
-      {/* Wall Eyes */}
-      {!room.connections.north && (
-        <group position={[0, 3.2, -half]}>
-          <mesh scale={[1.1 * intensity, 0.55 * intensity, 0.15]}>
-            <sphereGeometry args={[0.7, 12, 12]} />
-            <meshStandardMaterial color="#f2e6dc" emissive="#5e1218" emissiveIntensity={intensity * 0.6} />
-          </mesh>
-          <mesh position={[0, 0, 0.12]} scale={[0.35 * intensity, 0.35 * intensity, 0.1]}>
-            <sphereGeometry args={[0.6, 10, 10]} />
-            <meshBasicMaterial color={terror > 65 ? '#a80c14' : '#0b080d'} />
-          </mesh>
-        </group>
-      )}
-
-      {/* Pale Reaching Arms emerging from side wall at > 35% Terror */}
-      {terror > 35 && !room.connections.east && (
-        <group position={[half, 2.2, 0]} rotation={[0, 0, 0.3]}>
-          {[-1.4, 0, 1.4].map((oz, idx) => (
-            <mesh key={idx} position={[-0.35 * intensity, (idx - 1) * 0.4, oz]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.09, 0.14, 1.3 * intensity, 8]} />
-              <meshStandardMaterial color="#c9b4ad" roughness={0.8} />
-            </mesh>
-          ))}
-        </group>
-      )}
-    </group>
-  );
-}
-
-function MonasteryRoomMesh({ room }: { room: DreamRoom }) {
-  const terror = useGameStore((s) => s.terror);
+function MonasteryRoomMesh({
+  room,
+  mats,
+}: {
+  room: DreamRoom;
+  mats: SharedDreamMaterials;
+}) {
   const half = CELL_SIZE / 2;
   const segW = (CELL_SIZE - DOORWAY_WIDTH) / 2;
   const sideOffset = (DOORWAY_WIDTH + segW) / 2;
 
-  const stoneColor = terror > 70 ? '#6e4c4f' : terror > 40 ? '#a89f9c' : '#dfd8cb';
-  const floorColor =
-    room.type === 'egg_room'
-      ? '#d4c9b2'
-      : room.type === 'mouth_room'
-        ? '#b8aba1'
-        : terror > 70
-          ? '#5e3c40'
-          : '#cfc6b8';
-
   if (room.isCloud) {
-    // Open Cloud Bridge Room — floating cloud island + bridges to exits!
+    // Open Cloud Bridge: floating cloud sanctuary with broken stone archways & golden chains
     return (
       <group position={[room.center.x, room.center.y, room.center.z]}>
         {/* Central Cloud Island */}
-        <mesh position={[0, -0.45, 0]}>
+        <mesh position={[0, -0.45, 0]} material={mats.cloud}>
           <boxGeometry args={[7.2, 0.9, 7.2]} />
-          <meshStandardMaterial color={terror > 65 ? '#754147' : '#edf2f7'} roughness={0.95} />
         </mesh>
-        {/* Decorative puffy cloud rim */}
+        {/* Inlaid stone stepping medallion on cloud */}
+        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.stoneTrim}>
+          <ringGeometry args={[1.6, 2.3, 12]} />
+        </mesh>
+        {/* Billowing cloud puffs around edges */}
         {[
-          [-3.2, -0.4, -3.2],
-          [3.2, -0.4, -3.2],
-          [-3.2, -0.4, 3.2],
-          [3.2, -0.4, 3.2],
+          [-3.4, -0.45, -3.4],
+          [3.4, -0.45, -3.4],
+          [-3.4, -0.45, 3.4],
+          [3.4, -0.45, 3.4],
         ].map(([cx, cy, cz], i) => (
-          <mesh key={i} position={[cx, cy, cz]}>
-            <dodecahedronGeometry args={[1.6, 1]} />
-            <meshStandardMaterial color={terror > 65 ? '#66343a' : '#f5f8fc'} roughness={1} />
+          <mesh key={i} position={[cx, cy, cz]} material={mats.cloud}>
+            <dodecahedronGeometry args={[1.65, 0]} />
           </mesh>
         ))}
 
+        {/* Ruined stone pillars framing the floating island */}
+        {[
+          [-3.1, -3.1, 3.4],
+          [3.1, -3.1, 4.6],
+          [-3.1, 3.1, 2.8],
+          [3.1, 3.1, 4.1],
+        ].map(([px, pz, ph], i) => (
+          <mesh key={i} position={[px, ph / 2, pz]} material={mats.stone}>
+            <cylinderGeometry args={[0.32, 0.38, ph, 7]} />
+          </mesh>
+        ))}
+
+        {/* Bridges to connected rooms */}
         {room.connections.north && (
-          <mesh position={[0, -0.35, -(3.0 + (half - 3.0) / 2)]}>
+          <mesh position={[0, -0.35, -(3.0 + (half - 3.0) / 2)]} material={mats.cloud}>
             <boxGeometry args={[4.0, 0.7, half - 3.0]} />
-            <meshStandardMaterial color="#e3eaf2" roughness={0.9} />
           </mesh>
         )}
         {room.connections.south && (
-          <mesh position={[0, -0.35, 3.0 + (half - 3.0) / 2]}>
+          <mesh position={[0, -0.35, 3.0 + (half - 3.0) / 2]} material={mats.cloud}>
             <boxGeometry args={[4.0, 0.7, half - 3.0]} />
-            <meshStandardMaterial color="#e3eaf2" roughness={0.9} />
           </mesh>
         )}
         {room.connections.east && (
-          <mesh position={[3.0 + (half - 3.0) / 2, -0.35, 0]}>
+          <mesh position={[3.0 + (half - 3.0) / 2, -0.35, 0]} material={mats.cloud}>
             <boxGeometry args={[half - 3.0, 0.7, 4.0]} />
-            <meshStandardMaterial color="#e3eaf2" roughness={0.9} />
           </mesh>
         )}
         {room.connections.west && (
-          <mesh position={[-(3.0 + (half - 3.0) / 2), -0.35, 0]}>
+          <mesh position={[-(3.0 + (half - 3.0) / 2), -0.35, 0]} material={mats.cloud}>
             <boxGeometry args={[half - 3.0, 0.7, 4.0]} />
-            <meshStandardMaterial color="#e3eaf2" roughness={0.9} />
           </mesh>
         )}
       </group>
@@ -257,92 +311,181 @@ function MonasteryRoomMesh({ room }: { room: DreamRoom }) {
 
   const renderWall = (dir: 'north' | 'south' | 'east' | 'west', hasConn: boolean) => {
     const isNS = dir === 'north' || dir === 'south';
-    const pos = isNS
+    const pos: [number, number, number] = isNS
       ? [0, WALL_HEIGHT / 2, dir === 'north' ? -half : half]
       : [dir === 'west' ? -half : half, WALL_HEIGHT / 2, 0];
 
     if (!hasConn) {
+      // Solid monastery wall with recessed arched stained-glass / sky window & stone pilasters!
+      const innerSign = dir === 'north' || dir === 'west' ? 1 : -1;
+      const winPos: [number, number, number] = isNS
+        ? [0, 3.5, pos[2] + innerSign * (WALL_THICKNESS / 2 + 0.04)]
+        : [pos[0] + innerSign * (WALL_THICKNESS / 2 + 0.04), 3.5, 0];
+      const winRot: [number, number, number] = isNS
+        ? [0, dir === 'north' ? 0 : Math.PI, 0]
+        : [0, dir === 'west' ? Math.PI / 2 : -Math.PI / 2, 0];
+
       return (
-        <mesh key={dir} position={pos as [number, number, number]}>
-          <boxGeometry args={isNS ? [CELL_SIZE, WALL_HEIGHT, WALL_THICKNESS] : [WALL_THICKNESS, WALL_HEIGHT, CELL_SIZE]} />
-          <meshStandardMaterial color={stoneColor} roughness={0.88} />
-        </mesh>
+        <group key={dir}>
+          <mesh position={pos} material={mats.stone}>
+            <boxGeometry args={isNS ? [CELL_SIZE, WALL_HEIGHT, WALL_THICKNESS] : [WALL_THICKNESS, WALL_HEIGHT, CELL_SIZE]} />
+          </mesh>
+          {/* Baseboard stone plinth */}
+          <mesh
+            position={isNS ? [0, 0.3, pos[2] + innerSign * 0.34] : [pos[0] + innerSign * 0.34, 0.3, 0]}
+            material={mats.stoneTrim}
+          >
+            <boxGeometry args={isNS ? [CELL_SIZE - 0.8, 0.6, 0.16] : [0.16, 0.6, CELL_SIZE - 0.8]} />
+          </mesh>
+          {/* Tall Monastery Stained-Glass Window */}
+          <group position={winPos} rotation={winRot}>
+            <mesh material={mats.stainedGlass}>
+              <planeGeometry args={[2.0, 3.4]} />
+            </mesh>
+            {/* Window stone frame */}
+            <mesh position={[-1.08, 0, 0.05]} material={mats.stoneTrim}>
+              <boxGeometry args={[0.18, 3.6, 0.14]} />
+            </mesh>
+            <mesh position={[1.08, 0, 0.05]} material={mats.stoneTrim}>
+              <boxGeometry args={[0.18, 3.6, 0.14]} />
+            </mesh>
+            <mesh position={[0, 1.78, 0.05]} material={mats.stoneTrim}>
+              <boxGeometry args={[2.35, 0.24, 0.16]} />
+            </mesh>
+          </group>
+        </group>
       );
     }
 
-    // Wall with doorway arch
+    // Wall with sculpted monastery doorway arch
     return (
       <group key={dir}>
         <mesh
-          position={
-            isNS
-              ? [-sideOffset, WALL_HEIGHT / 2, pos[2]]
-              : [pos[0], WALL_HEIGHT / 2, -sideOffset]
-          }
+          position={isNS ? [-sideOffset, WALL_HEIGHT / 2, pos[2]] : [pos[0], WALL_HEIGHT / 2, -sideOffset]}
+          material={mats.stone}
         >
           <boxGeometry args={isNS ? [segW, WALL_HEIGHT, WALL_THICKNESS] : [WALL_THICKNESS, WALL_HEIGHT, segW]} />
-          <meshStandardMaterial color={stoneColor} roughness={0.88} />
         </mesh>
         <mesh
-          position={
-            isNS
-              ? [sideOffset, WALL_HEIGHT / 2, pos[2]]
-              : [pos[0], WALL_HEIGHT / 2, sideOffset]
-          }
+          position={isNS ? [sideOffset, WALL_HEIGHT / 2, pos[2]] : [pos[0], WALL_HEIGHT / 2, sideOffset]}
+          material={mats.stone}
         >
           <boxGeometry args={isNS ? [segW, WALL_HEIGHT, WALL_THICKNESS] : [WALL_THICKNESS, WALL_HEIGHT, segW]} />
-          <meshStandardMaterial color={stoneColor} roughness={0.88} />
         </mesh>
-        {/* Arch lintel above doorway */}
+        {/* Arch lintel & stone cornice above doorway */}
         <mesh
-          position={
-            isNS ? [0, WALL_HEIGHT - 0.9, pos[2]] : [pos[0], WALL_HEIGHT - 0.9, 0]
-          }
+          position={isNS ? [0, WALL_HEIGHT - 0.9, pos[2]] : [pos[0], WALL_HEIGHT - 0.9, 0]}
+          material={mats.stoneTrim}
         >
-          <boxGeometry args={isNS ? [DOORWAY_WIDTH, 1.8, WALL_THICKNESS + 0.1] : [WALL_THICKNESS + 0.1, 1.8, DOORWAY_WIDTH]} />
-          <meshStandardMaterial color={stoneColor} roughness={0.88} />
+          <boxGeometry args={isNS ? [DOORWAY_WIDTH + 0.4, 1.8, WALL_THICKNESS + 0.18] : [WALL_THICKNESS + 0.18, 1.8, DOORWAY_WIDTH + 0.4]} />
         </mesh>
+        {/* Doorway jamb pillars */}
+        {[-DOORWAY_WIDTH / 2 - 0.15, DOORWAY_WIDTH / 2 + 0.15].map((off, idx) => (
+          <mesh
+            key={idx}
+            position={isNS ? [off, 2.35, pos[2]] : [pos[0], 2.35, off]}
+            material={mats.stoneTrim}
+          >
+            <boxGeometry args={[0.35, 4.7, 0.82]} />
+          </mesh>
+        ))}
       </group>
     );
   };
 
   return (
     <group position={[room.center.x, room.center.y, room.center.z]}>
-      {/* Floor */}
-      <mesh position={[0, -0.25, 0]}>
+      {/* Main Stone Floor */}
+      <mesh position={[0, -0.25, 0]} material={mats.floor}>
         <boxGeometry args={[CELL_SIZE, 0.5, CELL_SIZE]} />
-        <meshStandardMaterial color={floorColor} roughness={0.85} />
+      </mesh>
+      {/* Inlaid geometric monastery floor border */}
+      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.floorAccent}>
+        <ringGeometry args={[4.4, 4.85, 4]} />
       </mesh>
 
-      {/* Open skylight ceiling ribs (lets ethereal sky light in!) */}
-      <mesh position={[0, WALL_HEIGHT, -half + 1.2]}>
-        <boxGeometry args={[CELL_SIZE, 0.35, 2.4]} />
-        <meshStandardMaterial color={stoneColor} roughness={0.9} />
-      </mesh>
-      <mesh position={[0, WALL_HEIGHT, half - 1.2]}>
-        <boxGeometry args={[CELL_SIZE, 0.35, 2.4]} />
-        <meshStandardMaterial color={stoneColor} roughness={0.9} />
-      </mesh>
-
-      {/* Corner Monastery Pillars */}
-      {[
-        [-half + 1.1, -half + 1.1],
-        [half - 1.1, -half + 1.1],
-        [-half + 1.1, half - 1.1],
-        [half - 1.1, half - 1.1],
-      ].map(([px, pz], idx) => (
-        <mesh key={idx} position={[px, WALL_HEIGHT / 2, pz]}>
-          <cylinderGeometry args={[0.45, 0.52, WALL_HEIGHT, 8]} />
-          <meshStandardMaterial color={stoneColor} roughness={0.85} />
+      {/* Vaulted Ceiling Ribs (open skylight between ribs lets ethereal clouds & sky shine in!) */}
+      {[-half + 1.4, 0, half - 1.4].map((rz, i) => (
+        <mesh key={i} position={[0, WALL_HEIGHT, rz]} material={mats.stoneTrim}>
+          <boxGeometry args={[CELL_SIZE, 0.45, 0.9]} />
+        </mesh>
+      ))}
+      {[-half + 1.4, half - 1.4].map((rx, i) => (
+        <mesh key={i} position={[rx, WALL_HEIGHT, 0]} material={mats.stoneTrim}>
+          <boxGeometry args={[0.9, 0.45, CELL_SIZE]} />
         </mesh>
       ))}
 
-      {/* Room Centerpiece accents */}
-      {room.type === 'start' && (
-        <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[2.2, 2.6, 24]} />
-          <meshStandardMaterial color="#c9a85c" emissive="#5c471b" emissiveIntensity={0.4} />
+      {/* Corner Fluted Monastery Columns with Stone Plinths & Capitals */}
+      {[
+        [-half + 1.25, -half + 1.25],
+        [half - 1.25, -half + 1.25],
+        [-half + 1.25, half - 1.25],
+        [half - 1.25, half - 1.25],
+      ].map(([px, pz], idx) => (
+        <group key={idx} position={[px, 0, pz]}>
+          <mesh position={[0, 0.35, 0]} material={mats.stoneTrim}>
+            <boxGeometry args={[1.25, 0.7, 1.25]} />
+          </mesh>
+          <mesh position={[0, WALL_HEIGHT / 2, 0]} material={mats.stone}>
+            <cylinderGeometry args={[0.42, 0.48, WALL_HEIGHT - 0.8, 8]} />
+          </mesh>
+          <mesh position={[0, WALL_HEIGHT - 0.35, 0]} material={mats.stoneTrim}>
+            <boxGeometry args={[1.3, 0.55, 1.3]} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Hanging Bronze Censer / Brazier from center rib (emissive glow, 0 point lights!) */}
+      <group position={[0, WALL_HEIGHT - 1.6, 0]}>
+        <mesh position={[0, 0.8, 0]} material={mats.gold}>
+          <cylinderGeometry args={[0.04, 0.04, 1.6, 5]} />
         </mesh>
+        <mesh material={mats.gold}>
+          <cylinderGeometry args={[0.48, 0.24, 0.42, 8]} />
+        </mesh>
+        <mesh position={[0, 0.16, 0]}>
+          <sphereGeometry args={[0.28, 8, 8]} />
+          <meshBasicMaterial color="#ffd98a" />
+        </mesh>
+      </group>
+
+      {/* Room-Specific Architectural Setpieces */}
+      {room.type === 'start' && (
+        <group>
+          <mesh position={[0, 0.08, 0]} material={mats.stoneTrim}>
+            <cylinderGeometry args={[3.1, 3.4, 0.16, 16]} />
+          </mesh>
+          <mesh position={[0, 0.18, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.gold}>
+            <ringGeometry args={[2.3, 2.65, 24]} />
+          </mesh>
+        </group>
+      )}
+
+      {room.type === 'egg_room' && (
+        <group>
+          {/* Stepped circular sanctuary altar under the Dream Egg */}
+          <mesh position={[0, 0.12, 0]} material={mats.stoneTrim}>
+            <cylinderGeometry args={[2.2, 2.5, 0.24, 12]} />
+          </mesh>
+          <mesh position={[0, 0.32, 0]} material={mats.stone}>
+            <cylinderGeometry args={[1.1, 1.3, 0.3, 12]} />
+          </mesh>
+          <mesh position={[0, 0.48, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.gold}>
+            <ringGeometry args={[0.7, 0.95, 16]} />
+          </mesh>
+        </group>
+      )}
+
+      {room.type === 'grand_hall' && (
+        <group>
+          {/* Monastery stone benches along the sides */}
+          {[-3.8, 3.8].map((bx, i) => (
+            <mesh key={i} position={[bx, 0.35, 0]} material={mats.stoneTrim}>
+              <boxGeometry args={[1.1, 0.65, 4.6]} />
+            </mesh>
+          ))}
+        </group>
       )}
 
       {renderWall('north', !!room.connections.north)}
@@ -373,93 +516,88 @@ function PickupMesh({ pickup }: { pickup: DreamPickup }) {
       {isEgg ? (
         <>
           <mesh scale={[0.48, 0.68, 0.48]}>
-            <sphereGeometry args={[1, 16, 16]} />
+            <sphereGeometry args={[1, 14, 14]} />
             <meshStandardMaterial
               color="#fff8eb"
               emissive="#f5d593"
-              emissiveIntensity={0.55}
+              emissiveIntensity={0.85}
               roughness={0.2}
             />
           </mesh>
-          <pointLight intensity={3.5} distance={7} color="#ffe2a8" />
+          {/* Ethereal golden halo ring (replaces costly pointLight!) */}
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.78, 0.035, 6, 20]} />
+            <meshBasicMaterial color="#ffe2a8" transparent opacity={0.75} />
+          </mesh>
         </>
       ) : (
         <>
           <mesh>
-            <octahedronGeometry args={[0.35, 0]} />
+            <octahedronGeometry args={[0.36, 0]} />
             <meshStandardMaterial
               color={def.color ?? '#e8c55a'}
               emissive={def.color ?? '#e8c55a'}
-              emissiveIntensity={0.45}
+              emissiveIntensity={0.75}
               roughness={0.3}
               metalness={0.4}
             />
           </mesh>
-          <pointLight intensity={1.8} distance={5} color={def.color ?? '#e8c55a'} />
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.55, 0.025, 6, 16]} />
+            <meshBasicMaterial color={def.color ?? '#e8c55a'} transparent opacity={0.55} />
+          </mesh>
         </>
       )}
     </group>
   );
 }
 
-function MouthMesh({ mouth }: { mouth: DreamMouth }) {
-  const terror = useGameStore((s) => s.terror);
+function MouthMesh({ mouth, mats }: { mouth: DreamMouth; mats: SharedDreamMaterials }) {
   const jawRef = useRef<THREE.Mesh>(null);
 
   useFrame(({ clock }) => {
     if (!jawRef.current) return;
+    const terror = useGameStore.getState().terror;
     const t = clock.getElapsedTime();
     const alive = terror > 25 ? (terror - 25) / 75 : 0;
-    const chomp = mouth.fed ? 0.05 : 0.15 + alive * 0.35;
+    const chomp = mouth.fed ? 0.05 : 0.14 + alive * 0.35;
     jawRef.current.position.y = -0.35 - Math.abs(Math.sin(t * (1.8 + alive * 4))) * chomp;
   });
 
-  // Stone at low Terror -> fleshy crimson as Terror rises
-  const fleshT = Math.max(0, Math.min(1, (terror - 15) / 65));
-  const lipColor = mouth.fed
-    ? '#6e8c6a'
-    : lerpColor('#bfb8ae', '#9c2b35', fleshT).getStyle();
+  const mat = mouth.fed ? mats.mouthFed : mats.mouthFlesh;
 
   return (
     <group position={[mouth.position.x, mouth.position.y, mouth.position.z]} rotation={[0, mouth.rotationY, 0]}>
-      {/* Pedestal */}
-      <mesh position={[0, -0.85, 0]}>
-        <cylinderGeometry args={[1.1, 1.35, 1.0, 12]} />
-        <meshStandardMaterial color="#b5aca0" roughness={0.9} />
+      {/* Sculpted Shrine Pedestal */}
+      <mesh position={[0, -0.85, 0]} material={mats.stoneTrim}>
+        <cylinderGeometry args={[1.15, 1.45, 1.0, 10]} />
       </mesh>
-      {/* Upper Mouth / Lips */}
-      <mesh position={[0, 0.25, 0]} scale={[1.1, 0.65, 0.9]}>
-        <sphereGeometry args={[0.9, 14, 14]} />
-        <meshStandardMaterial color={lipColor} roughness={0.65} />
+      <mesh position={[0, 0.25, 0]} scale={[1.1, 0.65, 0.9]} material={mat}>
+        <sphereGeometry args={[0.9, 12, 12]} />
       </mesh>
-      {/* Dark Gullet */}
       <mesh position={[0, -0.05, 0.35]}>
-        <sphereGeometry args={[0.55, 10, 10]} />
+        <sphereGeometry args={[0.55, 8, 8]} />
         <meshBasicMaterial color={mouth.fed ? '#3b4d38' : '#140407'} />
       </mesh>
-      {/* Animated Lower Jaw */}
-      <mesh ref={jawRef} position={[0, -0.35, 0.1]} scale={[1.0, 0.45, 0.85]}>
-        <sphereGeometry args={[0.85, 14, 14]} />
-        <meshStandardMaterial color={lipColor} roughness={0.65} />
+      <mesh ref={jawRef} position={[0, -0.35, 0.1]} scale={[1.0, 0.45, 0.85]} material={mat}>
+        <sphereGeometry args={[0.85, 12, 12]} />
       </mesh>
-      {/* Teeth */}
       {[-0.35, -0.12, 0.12, 0.35].map((tx, i) => (
         <mesh key={i} position={[tx, 0.05, 0.72]}>
-          <coneGeometry args={[0.07, 0.22, 6]} />
+          <coneGeometry args={[0.07, 0.22, 5]} />
           <meshStandardMaterial color="#f2ece0" roughness={0.4} />
         </mesh>
       ))}
-      <pointLight intensity={mouth.fed ? 2.5 : 1.5} distance={6} color={mouth.fed ? '#9ce09c' : '#ff6b6b'} />
     </group>
   );
 }
 
 function ChestMesh({ chest }: { chest: DreamChest }) {
   const colorMap: Record<DreamChest['color'], string> = {
-    red: '#a83838',
-    blue: '#386ea8',
-    gold: '#c9a236',
-    emerald: '#359460',
+    red: '#b83b3b',
+    blue: '#3b79b8',
+    gold: '#d6ae3a',
+    emerald: '#38a368',
   };
   const c = colorMap[chest.color];
   return (
@@ -473,9 +611,14 @@ function ChestMesh({ chest }: { chest: DreamChest }) {
         rotation={[chest.opened ? -1.1 : 0, 0, 0]}
       >
         <boxGeometry args={[1.45, 0.25, 0.95]} />
-        <meshStandardMaterial color={c} roughness={0.45} metalness={0.35} />
+        <meshStandardMaterial
+          color={c}
+          emissive={c}
+          emissiveIntensity={chest.opened ? 0.05 : 0.35}
+          roughness={0.45}
+          metalness={0.35}
+        />
       </mesh>
-      {!chest.opened && <pointLight position={[0, 1.3, 0]} intensity={1.6} distance={4.5} color={c} />}
     </group>
   );
 }
@@ -499,38 +642,28 @@ function DoorMesh({ door }: { door: DreamDoor }) {
         <boxGeometry args={[isExit ? 2.2 : DOORWAY_WIDTH, isExit ? 3.6 : 4.8, 0.5]} />
         <meshStandardMaterial
           color={colorByType[door.type]}
-          emissive={isExit && door.unlocked ? '#d49a42' : door.type === 'dark_cloud' ? '#36416b' : '#000000'}
-          emissiveIntensity={isExit && door.unlocked ? 0.65 : 0.35}
+          emissive={isExit && door.unlocked ? '#e3a646' : door.type === 'dark_cloud' ? '#36416b' : '#000000'}
+          emissiveIntensity={isExit && door.unlocked ? 0.85 : 0.35}
           roughness={0.8}
         />
       </mesh>
-
-      {/* Visual motif per door type */}
       {door.type === 'beetle_door' && (
         <mesh position={[0, 2.2, 0.38]} scale={[1.1, 1.5, 0.5]}>
-          <dodecahedronGeometry args={[0.9, 1]} />
+          <dodecahedronGeometry args={[0.9, 0]} />
           <meshStandardMaterial color="#b5942d" metalness={0.75} roughness={0.25} />
         </mesh>
       )}
       {door.type === 'symbol_door' && (
         <mesh position={[0, 2.3, 0.3]}>
           <boxGeometry args={[1.6, 1.6, 0.12]} />
-          <meshStandardMaterial color="#73638a" emissive="#a88ae0" emissiveIntensity={0.35} />
+          <meshStandardMaterial color="#73638a" emissive="#a88ae0" emissiveIntensity={0.5} />
         </mesh>
       )}
       {isExit && (
-        <>
-          <mesh position={[0.75, 1.7, 0.32]}>
-            <sphereGeometry args={[0.1, 10, 10]} />
-            <meshStandardMaterial color="#e8c55a" metalness={0.8} roughness={0.2} />
-          </mesh>
-          <pointLight
-            position={[0, 2.4, 1.2]}
-            intensity={door.unlocked ? 6 : 1.5}
-            distance={10}
-            color={door.unlocked ? '#ffd27a' : '#8a6b48'}
-          />
-        </>
+        <mesh position={[0.75, 1.7, 0.32]}>
+          <sphereGeometry args={[0.1, 8, 8]} />
+          <meshStandardMaterial color="#e8c55a" emissive="#e8c55a" emissiveIntensity={0.6} />
+        </mesh>
       )}
     </group>
   );
@@ -544,10 +677,9 @@ function SymbolClueMesh({ clue }: { clue: SymbolClue }) {
         <meshStandardMaterial
           color={clue.discovered ? '#8c7742' : '#4a3d5e'}
           emissive={clue.discovered ? '#f0c44d' : '#a88ae0'}
-          emissiveIntensity={0.7}
+          emissiveIntensity={0.85}
         />
       </mesh>
-      <pointLight intensity={1.5} distance={4} color="#c4a6ff" />
     </group>
   );
 }
@@ -559,17 +691,12 @@ function LeggedFishTrail() {
 
   useFrame(({ camera, clock }) => {
     if (!orbRef.current || !target) return;
-    const now = performance.now();
-    if (now > until) {
+    if (performance.now() > until) {
       orbRef.current.visible = false;
       return;
     }
     orbRef.current.visible = true;
-    const dir = new THREE.Vector3(
-      target.x - camera.position.x,
-      0,
-      target.z - camera.position.z,
-    );
+    const dir = new THREE.Vector3(target.x - camera.position.x, 0, target.z - camera.position.z);
     const dist = dir.length();
     if (dist > 0.5) {
       dir.normalize();
@@ -585,43 +712,122 @@ function LeggedFishTrail() {
   if (!target) return null;
   return (
     <mesh ref={orbRef}>
-      <sphereGeometry args={[0.28, 12, 12]} />
-      <meshStandardMaterial color="#7ae3f5" emissive="#42d4f5" emissiveIntensity={1.4} />
-      <pointLight intensity={4} distance={8} color="#7ae3f5" />
+      <sphereGeometry args={[0.3, 10, 10]} />
+      <meshBasicMaterial color="#7ae3f5" />
     </mesh>
   );
 }
 
 export function DreamScene() {
   const dream = useGameStore((s) => s.dream);
+  const loomingRef = useRef<THREE.Group>(null);
+  const horrorGroupRef = useRef<THREE.Group>(null);
+
+  // Shared materials updated imperatively in useFrame (0 React re-renders per frame!)
+  const mats = useMemo<SharedDreamMaterials>(
+    () => ({
+      stone: new THREE.MeshStandardMaterial({ color: '#e6dfd2', roughness: 0.88 }),
+      stoneTrim: new THREE.MeshStandardMaterial({ color: '#c8beae', roughness: 0.82 }),
+      floor: new THREE.MeshStandardMaterial({ color: '#d8d0c2', roughness: 0.85 }),
+      floorAccent: new THREE.MeshStandardMaterial({ color: '#b5a894', roughness: 0.78 }),
+      gold: new THREE.MeshStandardMaterial({ color: '#cfb063', metalness: 0.6, roughness: 0.35 }),
+      cloud: new THREE.MeshStandardMaterial({ color: '#f2f6fb', roughness: 1 }),
+      stainedGlass: new THREE.MeshStandardMaterial({
+        color: '#c9e0f5',
+        emissive: '#a8c9eb',
+        emissiveIntensity: 0.45,
+        roughness: 0.3,
+      }),
+      mouthFlesh: new THREE.MeshStandardMaterial({ color: '#bfb8ae', roughness: 0.65 }),
+      mouthFed: new THREE.MeshStandardMaterial({ color: '#6e8c6a', roughness: 0.65 }),
+      horrorEyeWhite: new THREE.MeshStandardMaterial({
+        color: '#f2e6dc',
+        emissive: '#6e1118',
+        emissiveIntensity: 0.5,
+        transparent: true,
+        opacity: 0,
+      }),
+      horrorArm: new THREE.MeshStandardMaterial({
+        color: '#c9b4ad',
+        roughness: 0.8,
+        transparent: true,
+        opacity: 0,
+      }),
+      distantTower: new THREE.MeshStandardMaterial({ color: '#d9d3c9', roughness: 0.92 }),
+    }),
+    [],
+  );
+
+  useEffect(() => {
+    return () => {
+      Object.values(mats).forEach((m) => m.dispose());
+    };
+  }, [mats]);
+
   if (!dream) return null;
+
+  const half = CELL_SIZE / 2 - 0.38;
 
   return (
     <group>
-      <TerrorAtmosphere />
-      <CloudSea />
+      <TerrorAtmosphereAndMaterials
+        mats={mats}
+        loomingRef={loomingRef}
+        horrorGroupRef={horrorGroupRef}
+      />
+      <CloudSeaAndSpireHorizon mats={mats} loomingRef={loomingRef} />
 
       {dream.rooms.map((room) => (
-        <group key={room.id}>
-          <MonasteryRoomMesh room={room} />
-          <TerrorWallHorrors room={room} />
-        </group>
+        <MonasteryRoomMesh key={room.id} room={room} mats={mats} />
       ))}
+
+      {/* Unified Terror Wall Horrors group — toggled & faded imperatively in useFrame */}
+      <group ref={horrorGroupRef} visible={false}>
+        {dream.rooms.map((room) => {
+          if (room.isCloud) return null;
+          return (
+            <group key={`h_${room.id}`} position={[room.center.x, room.center.y, room.center.z]}>
+              {!room.connections.north && (
+                <group position={[0, 3.2, -half]}>
+                  <mesh scale={[1.1, 0.55, 0.15]} material={mats.horrorEyeWhite}>
+                    <sphereGeometry args={[0.7, 10, 10]} />
+                  </mesh>
+                  <mesh position={[0, 0, 0.12]} scale={[0.35, 0.35, 0.1]}>
+                    <sphereGeometry args={[0.6, 8, 8]} />
+                    <meshBasicMaterial color="#1a0509" />
+                  </mesh>
+                </group>
+              )}
+              {!room.connections.east && (
+                <group position={[half, 2.2, 0]} rotation={[0, 0, 0.3]}>
+                  {[-1.4, 0, 1.4].map((oz, idx) => (
+                    <mesh
+                      key={idx}
+                      position={[-0.35, (idx - 1) * 0.4, oz]}
+                      rotation={[0, 0, Math.PI / 2]}
+                      material={mats.horrorArm}
+                    >
+                      <cylinderGeometry args={[0.09, 0.14, 1.3, 6]} />
+                    </mesh>
+                  ))}
+                </group>
+              )}
+            </group>
+          );
+        })}
+      </group>
 
       {/* Decorative Stone Statues */}
       {dream.statues.map((st) => (
         <group key={st.id} position={[st.position.x, st.position.y, st.position.z]} rotation={[0, st.rotationY, 0]}>
-          <mesh position={[0, 0.35, 0]}>
+          <mesh position={[0, 0.35, 0]} material={mats.stoneTrim}>
             <boxGeometry args={[1.0, 0.7, 1.0]} />
-            <meshStandardMaterial color="#b5afa6" roughness={0.9} />
           </mesh>
-          <mesh position={[0, 1.4, 0]}>
+          <mesh position={[0, 1.4, 0]} material={mats.stone}>
             <cylinderGeometry args={[0.32, 0.42, 1.5, 8]} />
-            <meshStandardMaterial color="#c9c3b8" roughness={0.88} />
           </mesh>
-          <mesh position={[0, 2.35, 0]}>
-            <sphereGeometry args={[0.28, 10, 10]} />
-            <meshStandardMaterial color="#c9c3b8" roughness={0.88} />
+          <mesh position={[0, 2.35, 0]} material={mats.stone}>
+            <sphereGeometry args={[0.28, 8, 8]} />
           </mesh>
         </group>
       ))}
@@ -631,7 +837,7 @@ export function DreamScene() {
       ))}
 
       {dream.mouths.map((m) => (
-        <MouthMesh key={m.id} mouth={m} />
+        <MouthMesh key={m.id} mouth={m} mats={mats} />
       ))}
 
       {dream.chests.map((c) => (

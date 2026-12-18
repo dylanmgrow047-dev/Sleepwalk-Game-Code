@@ -193,6 +193,7 @@ export interface GameState {
 
   // Persistent progression
   save: PersistentSave;
+  apartmentAnomalySeed: number;
 
   // Actions
   setPhase: (phase: GamePhase) => void;
@@ -270,6 +271,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   toasts: [],
 
   save: loadSave(),
+  apartmentAnomalySeed: Math.floor(Math.random() * 10000),
 
   setPhase: (phase) => set({ phase }),
   setPointerLocked: (pointerLocked) => set({ pointerLocked }),
@@ -325,7 +327,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
     // Natural slow terror recovery when in Dream 1 and playing
     if (state.scene === 'dream1' && state.phase === 'playing' && state.terror > 0 && state.terror < 100) {
-      const recoveryRate = 0.55 + state.getItemCount('painting') * 0.25;
+      const recoveryRate = 1.05 + state.getItemCount('painting') * 0.3;
       updates.terror = Math.max(0, state.terror - recoveryRate * dt);
     }
     if (Object.keys(updates).length > 0) {
@@ -549,6 +551,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     set({
       save: nextSave,
+      apartmentAnomalySeed: Math.floor(Math.random() * 10000),
       scene: 'apartment',
       phase: reason === 'escape' ? 'dream_complete' : 'playing',
       dream: null,

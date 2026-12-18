@@ -377,12 +377,12 @@ export function PlayerController() {
         },
       );
 
-      // TV -> Change channel
+      // TV -> Change channel (located on north wall of bedroom)
       checkTarget(
-        -0.65,
+        -4.6,
         1.5,
-        -0.5,
-        3.2,
+        -7.25,
+        3.5,
         {
           label: 'Change TV Channel',
           sublabel: 'Cycle late-night broadcasts',

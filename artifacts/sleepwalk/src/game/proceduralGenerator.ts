@@ -244,7 +244,8 @@ function buildAttempt(seed: number): GeneratedDream {
     'symbol_door',
     'trap_door',
   ];
-  const puzzleDoorTypes: DoorType[] = rng.shuffle(allPuzzleDoorTypes).slice(0, 3);
+  // Dream 1 is the introductory Dream — keep 2 puzzle doors for fair pacing
+  const puzzleDoorTypes: DoorType[] = rng.shuffle(allPuzzleDoorTypes).slice(0, 2);
 
   const gatedCandidates = rng.shuffle(
     eggRooms.filter((r) => parentMap.has(r.id) && r.depth >= 2),
@@ -689,6 +690,8 @@ export function buildApartmentColliders(): { walls: AABB[]; floors: AABB[] } {
 
     // Bed collider (bedroom next to window)
     { minX: -8.4, maxX: -5.4, minY: 0, maxY: 1.1, minZ: -2.4, maxZ: 1.4 },
+    // TV Mantle collider (north wall of bedroom, clear of doorway)
+    { minX: -6.1, maxX: -3.1, minY: 0, maxY: 1.2, minZ: -7.8, maxZ: -6.7 },
     // Kitchen counter
     { minX: 0.4, maxX: 3.4, minY: 0, maxY: 1.1, minZ: -7.7, maxZ: -6.3 },
   ];

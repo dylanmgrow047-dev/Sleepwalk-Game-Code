@@ -27,7 +27,7 @@ function useTvTexture(channel: number, stage: number) {
 
   useFrame((_, delta) => {
     timerRef.current += delta;
-    if (timerRef.current < 0.08) return;
+    if (timerRef.current < 0.1) return;
     timerRef.current = 0;
 
     const t = performance.now() * 0.001;
@@ -59,7 +59,7 @@ function useTvTexture(channel: number, stage: number) {
       ctx.font = 'bold 10px monospace';
       ctx.fillText('NY 14 - 12', 16, 24);
     } else if (!strange && channel === 1) {
-      // Late night show / talk show
+      // Late night show
       ctx.fillStyle = '#1d2238';
       ctx.fillRect(0, 0, 256, 160);
       ctx.fillStyle = '#3b2e4a';
@@ -84,13 +84,12 @@ function useTvTexture(channel: number, stage: number) {
       ctx.font = '10px monospace';
       ctx.fillText('NEW YORK  41F  FOG', 16, 144);
     } else {
-      // Strange dream-bleed broadcast / static / giant eye / monastery glimpse
-      for (let i = 0; i < 180; i++) {
+      // Strange dream-bleed broadcast / static / staring eye
+      for (let i = 0; i < 140; i++) {
         const v = Math.floor(Math.random() * 90);
         ctx.fillStyle = stage >= 2 ? `rgb(${v + 40},${v},${v})` : `rgb(${v},${v},${v})`;
         ctx.fillRect(Math.random() * 256, Math.random() * 160, 14, 3);
       }
-      // Faint staring eye or monastery silhouette
       ctx.save();
       ctx.globalAlpha = 0.45 + Math.sin(t * 2.5) * 0.25;
       ctx.fillStyle = stage >= 2 ? '#d94c4c' : '#e8dfd0';
@@ -104,7 +103,6 @@ function useTvTexture(channel: number, stage: number) {
       ctx.restore();
     }
 
-    // Subtle CRT scanlines
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
     for (let y = 0; y < 160; y += 4) {
       ctx.fillRect(0, y, 256, 1);
@@ -119,24 +117,54 @@ function useTvTexture(channel: number, stage: number) {
 export function ApartmentScene() {
   const apartmentStage = useGameStore((s) => s.save.apartmentStage);
   const tvChannel = useGameStore((s) => s.save.tvChannel);
+  const anomalySeed = useGameStore((s) => s.apartmentAnomalySeed);
   const tvTexture = useTvTexture(tvChannel, apartmentStage);
+  const flickerLightRef = useRef<THREE.PointLight>(null);
 
-  // Pre-calculated neighboring skyscraper windows (never Math.random in JSX)
+  // Subtle randomized apartment anomalies that shift unpredictably between returns
+  const anomalies = useMemo(() => {
+    const s = anomalySeed;
+    return {
+      chairFacingBed: s % 3 === 0,
+      crookedPainting: (s >> 1) % 2 === 1,
+      strayMugOnRug: (s >> 2) % 3 === 1,
+      flickeringHallLight: (s >> 3) % 3 === 0,
+      neighborWindowRow: ((s >> 4) % 5) - 2,
+      neighborWindowCol: ((s >> 5) % 5) - 2,
+      hasNeighborWatcher: apartmentStage >= 1 || s % 4 === 0,
+      monasteryPebble: apartmentStage >= 1 && (s >> 6) % 2 === 0,
+    };
+  }, [anomalySeed, apartmentStage]);
+
+  useFrame(({ clock }) => {
+    if (!flickerLightRef.current) return;
+    if (!anomalies.flickeringHallLight) {
+      flickerLightRef.current.intensity = 12;
+      return;
+    }
+    const t = clock.getElapsedTime();
+    const dip = Math.sin(t * 17) * Math.sin(t * 4.3) > 0.85 ? 5.5 : 12;
+    flickerLightRef.current.intensity = dip;
+  });
+
+  // Pre-calculated neighboring skyscraper windows
   const neighborWindows = useMemo(() => {
-    const arr: { x: number; y: number; lit: boolean; warm: boolean }[] = [];
+    const arr: { x: number; y: number; row: number; col: number; lit: boolean; warm: boolean }[] = [];
     for (let row = -6; row <= 8; row++) {
       for (let col = -5; col <= 5; col++) {
-        const hash = Math.abs(Math.sin(row * 17.3 + col * 31.7) * 10000) % 1;
+        const hash = Math.abs(Math.sin(row * 17.3 + col * 31.7 + (anomalySeed % 17)) * 10000) % 1;
         arr.push({
           x: col * 2.4,
           y: row * 2.6,
-          lit: hash < 0.22,
-          warm: hash < 0.14,
+          row,
+          col,
+          lit: hash < 0.24,
+          warm: hash < 0.15,
         });
       }
     }
     return arr;
-  }, []);
+  }, [anomalySeed]);
 
   return (
     <group>
@@ -145,13 +173,19 @@ export function ApartmentScene() {
       <fog attach="fog" args={['#090c14', 18, 52]} />
 
       {/* Warm apartment interior lighting */}
-      <ambientLight intensity={0.42} color="#b9c3d8" />
+      <ambientLight intensity={0.44} color="#b9c3d8" />
       <pointLight position={[-4.5, 3.1, -0.5]} intensity={16} distance={15} color="#ffd7a3" decay={2} />
-      <pointLight position={[2.2, 3.1, -3.5]} intensity={12} distance={13} color="#e8f0ff" decay={2} />
-      <pointLight position={[6.2, 2.9, 5.2]} intensity={apartmentStage >= 2 ? 7 : 4} distance={10} color={apartmentStage >= 2 ? '#c46a6a' : '#8fa0bd'} decay={2} />
+      <pointLight ref={flickerLightRef} position={[2.2, 3.1, -3.5]} intensity={12} distance={13} color="#e8f0ff" decay={2} />
+      <pointLight
+        position={[6.2, 2.9, 5.2]}
+        intensity={apartmentStage >= 2 ? 7 : 4}
+        distance={10}
+        color={apartmentStage >= 2 ? '#c46a6a' : '#8fa0bd'}
+        decay={2}
+      />
 
       {/* Apartment Floor & Ceiling */}
-      <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[18, 16]} />
         <meshStandardMaterial color="#3b2d23" roughness={0.82} />
       </mesh>
@@ -161,15 +195,15 @@ export function ApartmentScene() {
       </mesh>
 
       {/* Outer Walls (North, South, East) */}
-      <mesh position={[0, 1.9, -8]} receiveShadow>
+      <mesh position={[0, 1.9, -8]}>
         <boxGeometry args={[18, 3.8, 0.4]} />
         <meshStandardMaterial color="#cbc3b6" roughness={0.9} />
       </mesh>
-      <mesh position={[0, 1.9, 8]} receiveShadow>
+      <mesh position={[0, 1.9, 8]}>
         <boxGeometry args={[18, 3.8, 0.4]} />
         <meshStandardMaterial color="#cbc3b6" roughness={0.9} />
       </mesh>
-      <mesh position={[9, 1.9, 0]} receiveShadow>
+      <mesh position={[9, 1.9, 0]}>
         <boxGeometry args={[0.4, 3.8, 16]} />
         <meshStandardMaterial color="#c4bcb0" roughness={0.9} />
       </mesh>
@@ -191,7 +225,6 @@ export function ApartmentScene() {
         <boxGeometry args={[0.4, 0.7, 6]} />
         <meshStandardMaterial color="#cbc3b6" roughness={0.9} />
       </mesh>
-      {/* Window Mullions */}
       <mesh position={[-8.95, 2.0, 0]}>
         <boxGeometry args={[0.12, 2.2, 0.1]} />
         <meshStandardMaterial color="#2a2d33" metalness={0.4} roughness={0.5} />
@@ -215,17 +248,23 @@ export function ApartmentScene() {
             />
           </mesh>
         ))}
-        {/* Subtle dark figure in one opposite window if stage >= 2 */}
-        {apartmentStage >= 2 && (
-          <mesh position={[5.09, 2.6, 0]}>
-            <boxGeometry args={[0.05, 1.3, 0.45]} />
+        {/* Subtle dark silhouette in a randomized opposite window */}
+        {anomalies.hasNeighborWatcher && (
+          <mesh
+            position={[
+              5.09,
+              anomalies.neighborWindowRow * 2.6 + 2.6,
+              anomalies.neighborWindowCol * 2.4,
+            ]}
+          >
+            <boxGeometry args={[0.05, 1.35, 0.45]} />
             <meshBasicMaterial color="#050508" />
           </mesh>
         )}
       </group>
 
       {/* Interior Walls */}
-      {/* Bedroom / Hall divider */}
+      {/* Bedroom / Hall divider — completely clear doorway z in [-1.6, 1.6]! */}
       <mesh position={[0, 1.9, -4.8]}>
         <boxGeometry args={[0.3, 3.8, 6.4]} />
         <meshStandardMaterial color="#c9c1b4" roughness={0.9} />
@@ -260,14 +299,12 @@ export function ApartmentScene() {
       </mesh>
 
       {/* === BEDROOM === */}
-      {/* Bed next to window (Interactable to enter Dream 1!) */}
+      {/* Bed next to window */}
       <group position={[-6.9, 0, -0.5]}>
-        {/* Frame */}
         <mesh position={[0, 0.3, 0]}>
           <boxGeometry args={[3.0, 0.45, 3.6]} />
           <meshStandardMaterial color="#3c281c" roughness={0.75} />
         </mesh>
-        {/* Mattress & Blanket */}
         <mesh position={[0, 0.65, 0]}>
           <boxGeometry args={[2.8, 0.35, 3.4]} />
           <meshStandardMaterial color="#e8e2d5" roughness={0.9} />
@@ -276,7 +313,6 @@ export function ApartmentScene() {
           <boxGeometry args={[2.85, 0.25, 2.3]} />
           <meshStandardMaterial color={apartmentStage >= 2 ? '#4d3038' : '#334052'} roughness={0.9} />
         </mesh>
-        {/* Pillows */}
         <mesh position={[-0.9, 0.92, -0.7]}>
           <boxGeometry args={[0.7, 0.22, 1.1]} />
           <meshStandardMaterial color="#f2ece0" roughness={0.85} />
@@ -285,31 +321,71 @@ export function ApartmentScene() {
           <boxGeometry args={[0.7, 0.22, 1.1]} />
           <meshStandardMaterial color="#f2ece0" roughness={0.85} />
         </mesh>
-        {/* Subtle bedside lamp */}
         <mesh position={[-1.0, 0.9, -2.3]}>
           <cylinderGeometry args={[0.18, 0.24, 0.45, 12]} />
           <meshStandardMaterial color="#f7d59c" emissive="#e8b86b" emissiveIntensity={0.6} />
         </mesh>
       </group>
 
-      {/* Mantle & TV near foot of bed */}
-      <group position={[-0.65, 0, -0.5]}>
-        {/* Mantle / Console */}
+      {/* Mantle & TV on the NORTH wall of the bedroom (completely clear of doorway!) */}
+      <group position={[-4.6, 0, -7.25]}>
         <mesh position={[0, 0.55, 0]}>
-          <boxGeometry args={[0.9, 1.1, 2.6]} />
+          <boxGeometry args={[2.8, 1.1, 0.9]} />
           <meshStandardMaterial color="#38251a" roughness={0.7} />
         </mesh>
-        {/* CRT / Retro-modern TV */}
-        <mesh position={[0, 1.5, 0]}>
-          <boxGeometry args={[0.75, 0.95, 1.45]} />
+        {/* Mantle top trim */}
+        <mesh position={[0, 1.13, 0]}>
+          <boxGeometry args={[3.0, 0.08, 1.0]} />
+          <meshStandardMaterial color="#2b1b12" roughness={0.6} />
+        </mesh>
+        {/* Retro-modern TV facing South toward the bedroom */}
+        <mesh position={[0, 1.62, 0]}>
+          <boxGeometry args={[1.55, 0.96, 0.72]} />
           <meshStandardMaterial color="#1d1e22" roughness={0.6} />
         </mesh>
         {/* Animated TV Screen */}
-        <mesh position={[-0.39, 1.5, 0]} rotation={[0, -Math.PI / 2, 0]}>
-          <planeGeometry args={[1.25, 0.78]} />
+        <mesh position={[0, 1.62, 0.37]}>
+          <planeGeometry args={[1.34, 0.78]} />
           <meshBasicMaterial map={tvTexture} />
         </mesh>
-        <pointLight position={[-0.8, 1.5, 0]} intensity={2.2} distance={5} color="#9ec3ff" />
+      </group>
+
+      {/* Small bedroom wooden chair — subtly turns toward the bed on some runs! */}
+      <group
+        position={[-2.2, 0, 5.2]}
+        rotation={[0, anomalies.chairFacingBed ? -Math.PI * 0.68 : -Math.PI * 0.15, 0]}
+      >
+        <mesh position={[0, 0.48, 0]}>
+          <boxGeometry args={[0.72, 0.08, 0.72]} />
+          <meshStandardMaterial color="#4a3325" roughness={0.8} />
+        </mesh>
+        <mesh position={[0, 0.95, -0.32]}>
+          <boxGeometry args={[0.72, 0.88, 0.08]} />
+          <meshStandardMaterial color="#4a3325" roughness={0.8} />
+        </mesh>
+        {[
+          [-0.3, -0.3],
+          [0.3, -0.3],
+          [-0.3, 0.3],
+          [0.3, 0.3],
+        ].map(([lx, lz], i) => (
+          <mesh key={i} position={[lx, 0.24, lz]}>
+            <boxGeometry args={[0.07, 0.48, 0.07]} />
+            <meshStandardMaterial color="#3b281d" roughness={0.8} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Subtle framed print on south bedroom wall — sometimes subtly crooked */}
+      <group position={[-4.5, 2.05, 7.75]} rotation={[0, Math.PI, anomalies.crookedPainting ? 0.11 : 0]}>
+        <mesh>
+          <boxGeometry args={[1.4, 1.0, 0.06]} />
+          <meshStandardMaterial color="#2a211b" roughness={0.7} />
+        </mesh>
+        <mesh position={[0, 0, 0.04]}>
+          <planeGeometry args={[1.22, 0.82]} />
+          <meshStandardMaterial color="#6e7c8c" roughness={0.9} />
+        </mesh>
       </group>
 
       {/* Rug in bedroom */}
@@ -317,6 +393,20 @@ export function ApartmentScene() {
         <planeGeometry args={[4.2, 4.8]} />
         <meshStandardMaterial color="#59463e" roughness={0.95} />
       </mesh>
+
+      {/* Subtle randomized oddity: stray ceramic mug or monastery stone fragment on the rug */}
+      {anomalies.strayMugOnRug && (
+        <mesh position={[-2.9, 0.12, 0.9]}>
+          <cylinderGeometry args={[0.09, 0.08, 0.2, 10]} />
+          <meshStandardMaterial color="#d9d2c5" roughness={0.35} />
+        </mesh>
+      )}
+      {anomalies.monasteryPebble && (
+        <mesh position={[-4.6, 0.08, -1.6]} rotation={[0.4, 0.9, 0.2]}>
+          <dodecahedronGeometry args={[0.11, 0]} />
+          <meshStandardMaterial color="#dfd8cb" emissive="#5c4a28" emissiveIntensity={0.3} />
+        </mesh>
+      )}
 
       {/* === KITCHEN (North-Center) === */}
       <group position={[1.9, 0, -7.0]}>
@@ -328,7 +418,6 @@ export function ApartmentScene() {
           <boxGeometry args={[3.25, 0.08, 1.25]} />
           <meshStandardMaterial color="#d4cfc7" roughness={0.4} />
         </mesh>
-        {/* Fridge */}
         <mesh position={[-1.4, 1.25, 1.4]}>
           <boxGeometry args={[0.9, 2.5, 1.0]} />
           <meshStandardMaterial color="#cfd5db" roughness={0.4} metalness={0.2} />
@@ -358,7 +447,6 @@ export function ApartmentScene() {
       </mesh>
 
       {/* === EMPTY ROOM (South-East, beside entrance) === */}
-      {/* Two dreamlike paintings leaned in the corner */}
       <group position={[7.8, 0.75, 6.8]} rotation={[0, -Math.PI * 0.75, -0.12]}>
         <mesh>
           <boxGeometry args={[1.3, 1.5, 0.08]} />
@@ -388,13 +476,11 @@ export function ApartmentScene() {
         </mesh>
       </group>
 
-      {/* Second closet in Empty Room */}
       <mesh position={[4.8, 1.35, 7.65]}>
         <boxGeometry args={[1.5, 2.7, 0.25]} />
         <meshStandardMaterial color="#423025" roughness={0.85} />
       </mesh>
 
-      {/* Subtle dream-bleed anomaly in Empty Room after completing Dream 1 */}
       {apartmentStage >= 2 && (
         <group position={[8.65, 1.5, 5.0]}>
           <mesh>
