@@ -22,6 +22,8 @@ export enum Controls {
   crouch = 'crouch',
 }
 
+export const playerLivePos = { x: 0, y: 0, z: 0 };
+
 const PLAYER_RADIUS = 0.42;
 const STAND_EYE = 1.7;
 const CROUCH_EYE = 1.05;
@@ -357,6 +359,9 @@ export function PlayerController() {
 
     const euler = new THREE.Euler(pitchRef.current, yawRef.current, 0, 'YXZ');
     camera.quaternion.setFromEuler(euler);
+    playerLivePos.x = posRef.current.x;
+    playerLivePos.y = posRef.current.y;
+    playerLivePos.z = posRef.current.z;
 
     // === PROXIMITY & LOOK INTERACTION DETECTION ===
     let bestPrompt: InteractPrompt | null = null;

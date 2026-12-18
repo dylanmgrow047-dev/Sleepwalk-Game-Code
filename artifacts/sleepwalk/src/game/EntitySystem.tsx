@@ -24,13 +24,16 @@ interface EntityRuntime {
 }
 
 function findRoomAt(rooms: DreamRoom[], x: number, z: number, y?: number): DreamRoom | null {
-  const half = CELL_SIZE / 2;
   let best = rooms[0] ?? null;
   let bestD = Infinity;
   for (const r of rooms) {
-    const insideXZ = Math.abs(x - r.center.x) <= half && Math.abs(z - r.center.z) <= half;
+    const hx = (r.size?.x ?? CELL_SIZE) / 2;
+    const hz = (r.size?.z ?? CELL_SIZE) / 2;
+    const insideXZ = Math.abs(x - r.center.x) <= hx && Math.abs(z - r.center.z) <= hz;
+    const inY = y === undefined || (y >= r.elevation - 1 && y <= r.elevation + (r.size?.y ?? 7) + 1);
+    if (insideXZ && inY) return r;
     const dy = y !== undefined ? Math.abs(y - r.elevation) : 0;
-    const d = Math.hypot(x - r.center.x, z - r.center.z) + dy * 4.5 - (insideXZ ? 4 : 0);
+    const d = Math.hypot(x - r.center.x, z - r.center.z) + dy * 4.5 - (insideXZ ? 8 : 0);
     if (d < bestD) {
       bestD = d;
       best = r;
@@ -76,7 +79,10 @@ function getNextPathTarget(
     }
     const currRoom = dream.rooms.find((r) => r.id === currId);
     if (!currRoom) continue;
-    for (const neighborId of Object.values(currRoom.connections)) {
+    const neighbors = currRoom.portals?.length
+      ? currRoom.portals.map((p) => p.targetRoomId)
+      : (Object.values(currRoom.connections).filter(Boolean) as string[]);
+    for (const neighborId of neighbors) {
       if (!neighborId || parent.has(neighborId)) continue;
       if (isDoorBlocked(currId, neighborId)) continue;
       parent.set(neighborId, currId);
@@ -93,6 +99,14 @@ function getNextPathTarget(
   }
   const nextRoom = dream.rooms.find((r) => r.id === step);
   if (!nextRoom) return null;
+
+  // If multi-cell portal exists, aim directly through its exact world doorway center!
+  const portal = fromRoom.portals?.find((p) => p.targetRoomId === nextRoom.id);
+  if (portal) {
+    const dx = nextRoom.center.x - fromRoom.center.x;
+    const dz = nextRoom.center.z - fromRoom.center.z;
+    return { x: portal.worldX + Math.sign(dx) * 1.4, z: portal.worldZ + Math.sign(dz) * 1.4 };
+  }
 
   // Aim slightly past the doorway center into nextRoom so entity crosses cleanly
   const mx = (fromRoom.center.x + nextRoom.center.x) / 2;

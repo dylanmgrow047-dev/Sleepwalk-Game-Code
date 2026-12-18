@@ -119,16 +119,36 @@ export interface AABB {
   doorId?: string;
 }
 
+export interface RoomPortal {
+  dir: 'north' | 'south' | 'east' | 'west';
+  /** 0-based grid cell offset along the wall (along X for N/S walls, along Z for E/W walls) */
+  cellOffset: number;
+  /** 0-based vertical floor offset within this room (0 = bottom floor, 1 = upper floor of a 2-story room) */
+  floorOffset: number;
+  targetRoomId: string;
+  worldX: number;
+  worldY: number;
+  worldZ: number;
+  isCrouch?: boolean;
+}
+
 export interface DreamRoom {
   id: string;
   type: RoomType;
-  /** One of 21+ distinct Bloodborne/Dark Souls castle chunk archetypes */
+  /** One of 22 distinct multi-cell Bloodborne/Dark Souls castle room templates */
   variant?: string;
   /** Outward direction for open-air cliffside_lookout panoramic balconies */
   lookoutDir?: 'north' | 'south' | 'east' | 'west';
+  /** Minimum grid cell coordinates of this room's 3D bounding box */
   gridX: number;
-  gridY?: number; // 0 = main castle floor (y=0), 1 = upper castle battlements & belfries (y=7.4)
+  gridY?: number;
   gridZ: number;
+  /** True multi-cell 3D dimensions in grid units (e.g. 6x6x2 cathedral, 9x3x2 nave, 4x1x1 corridor) */
+  spanX?: number;
+  spanY?: number;
+  spanZ?: number;
+  /** Exact active doorway portals on perimeter cell edges; all other edges auto-seal into walls/windows/lookouts */
+  portals?: RoomPortal[];
   elevation: number;
   center: Vec3;
   size: Vec3;

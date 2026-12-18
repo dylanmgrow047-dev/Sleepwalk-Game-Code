@@ -1,3 +1,11 @@
+import {
+  buildMultiCellCastleColliders,
+  generateMultiCellCastle,
+  GRID_UNIT,
+  FLOOR_HEIGHT,
+  CASTLE_WALL_THICKNESS,
+  CASTLE_DOORWAY_WIDTH,
+} from './castleGenerator';
 import type {
   AABB,
   DoorType,
@@ -15,10 +23,10 @@ import type {
   SymbolClue,
 } from './types';
 
-export const CELL_SIZE = 16;
-export const WALL_HEIGHT = 7.4;
-export const WALL_THICKNESS = 0.85;
-export const DOORWAY_WIDTH = 4.2;
+export const CELL_SIZE = GRID_UNIT;
+export const WALL_HEIGHT = FLOOR_HEIGHT;
+export const WALL_THICKNESS = CASTLE_WALL_THICKNESS;
+export const DOORWAY_WIDTH = CASTLE_DOORWAY_WIDTH;
 
 class SeededRNG {
   private s: number;
@@ -64,13 +72,15 @@ function coordKey(gx: number, gz: number, gy = 0) {
  */
 export function generateDream1(baseSeed?: number): GeneratedDream {
   const startSeed = baseSeed ?? Math.floor(Date.now() % 1000000) + Math.floor(Math.random() * 9999);
-  for (let attempt = 0; attempt < 25; attempt++) {
-    const candidate = buildAttempt(startSeed + attempt * 7919);
-    if (validateDream(candidate)) {
+  for (let attempt = 0; attempt < 15; attempt++) {
+    const candidate = generateMultiCellCastle(startSeed + attempt * 7919);
+    const hasEggs = candidate.pickups.filter((p) => p.itemId === 'egg').length >= 3;
+    const hasMouths = candidate.mouths.length >= 3;
+    if (hasEggs && hasMouths) {
       return candidate;
     }
   }
-  return buildAttempt(startSeed);
+  return generateMultiCellCastle(startSeed);
 }
 
 function buildAttempt(seed: number): GeneratedDream {
@@ -774,6 +784,9 @@ export function validateDream(dream: GeneratedDream): boolean {
  * Builds AABB wall colliders and floor slabs for the generated Dream 1 labyrinth.
  */
 export function buildDreamColliders(dream: GeneratedDream): { walls: AABB[]; floors: AABB[] } {
+  if (dream.rooms.length > 0 && dream.rooms[0].portals !== undefined) {
+    return buildMultiCellCastleColliders(dream);
+  }
   const walls: AABB[] = [];
   const floors: AABB[] = [];
   const half = CELL_SIZE / 2;

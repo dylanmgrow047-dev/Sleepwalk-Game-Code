@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useGameStore } from '@/game/store';
+import { CastleMinimap } from './CastleMinimap';
 import type { ItemId } from '@/game/types';
 import { EggIcon, MouthIcon } from './shared';
 
@@ -221,8 +222,9 @@ export function GameHUD() {
         </button>
       </div>
 
-      {/* toasts */}
-      <div className="absolute top-5 right-5 md:top-7 md:right-7 flex flex-col items-end gap-2 max-w-xs">
+      {/* top-right: Multi-level Castle Mini-Map + Toasts */}
+      <div className="absolute top-5 right-5 md:top-7 md:right-7 flex flex-col items-end gap-2.5 max-w-xs">
+        {inDream && <CastleMinimap />}
         {s.toasts.map((t) => {
           const c = t.tone === 'danger' ? '#c4142a' : t.tone === 'warning' ? '#c58a4a' : t.tone === 'discovery' ? '#d8b86a' : 'rgba(233,225,207,.35)';
           return (

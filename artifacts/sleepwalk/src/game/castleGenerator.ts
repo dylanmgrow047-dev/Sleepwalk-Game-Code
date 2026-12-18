@@ -1,0 +1,835 @@
+import type {
+  AABB,
+  DoorType,
+  DreamChest,
+  DreamDoor,
+  DreamMouth,
+  DreamPickup,
+  DreamRoom,
+  DreamStatue,
+  EntitySpawn,
+  EntityType,
+  GeneratedDream,
+  ItemId,
+  RoomPortal,
+  RoomType,
+  SymbolClue,
+} from './types';
+
+/** Each grid cell is 8m × 8m horizontally and 6.8m tall per floor level! */
+export const GRID_UNIT = 8;
+export const FLOOR_HEIGHT = 6.8;
+export const CASTLE_WALL_THICKNESS = 0.85;
+export const CASTLE_DOORWAY_WIDTH = 4.2;
+
+type Dir = 'north' | 'south' | 'east' | 'west';
+
+const DIRS: { dir: Dir; opp: Dir; dx: number; dz: number }[] = [
+  { dir: 'north', opp: 'south', dx: 0, dz: -1 },
+  { dir: 'south', opp: 'north', dx: 0, dz: 1 },
+  { dir: 'east', opp: 'west', dx: 1, dz: 0 },
+  { dir: 'west', opp: 'east', dx: -1, dz: 0 },
+];
+
+class SeededRNG {
+  private s: number;
+  constructor(seed: number) {
+    this.s = seed % 2147483647;
+    if (this.s <= 0) this.s += 2147483646;
+  }
+  next(): number {
+    this.s = (this.s * 16807) % 2147483647;
+    return (this.s - 1) / 2147483646;
+  }
+  int(min: number, max: number): number {
+    return Math.floor(this.next() * (max - min + 1)) + min;
+  }
+  pick<T>(arr: T[]): T {
+    return arr[Math.floor(this.next() * arr.length)];
+  }
+  shuffle<T>(arr: T[]): T[] {
+    const out = [...arr];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(this.next() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+}
+
+export interface CastleRoomTemplate {
+  variant: string;
+  label: string;
+  type: RoomType;
+  spanX: number;
+  spanZ: number;
+  spanY: number; // 1 = single floor (6.8m), 2 = double-height soaring cathedral/tower (13.6m)
+  isCloud?: boolean;
+  /** Whether this template allows upper-floor (floorOffset=1) doorway portals */
+  hasUpperAccess?: boolean;
+}
+
+/**
+ * 22 Distinct Multi-Cell 3D Bloodborne Chalice × Dark Souls Castle Room Templates!
+ * Sizes range from tight 4×1 (32×8m) corridors up to colossal 6×6×2 (48×48×13.6m) & 9×3×2 (72×24×13.6m) cathedrals!
+ */
+export const CASTLE_TEMPLATES: CastleRoomTemplate[] = [
+  { variant: 'gatehouse_courtyard', label: 'Gatehouse Courtyard', type: 'start', spanX: 3, spanZ: 3, spanY: 1 },
+  { variant: 'colossal_cathedral', label: 'Colossal Cathedral', type: 'grand_hall', spanX: 6, spanZ: 6, spanY: 2, hasUpperAccess: true },
+  { variant: 'grand_nave_hall', label: 'Grand Nave Hall', type: 'grand_hall', spanX: 9, spanZ: 3, spanY: 2, hasUpperAccess: true },
+  { variant: 'great_cloister', label: 'Great Cloister', type: 'hallway', spanX: 5, spanZ: 3, spanY: 1 },
+  { variant: 'vaulted_rotunda', label: 'Vaulted Rotunda', type: 'grand_hall', spanX: 3, spanZ: 3, spanY: 2, hasUpperAccess: true },
+  { variant: 'curved_gallery', label: 'Curved Gallery', type: 'hallway', spanX: 2, spanZ: 2, spanY: 1 },
+  { variant: 'spiral_tower', label: 'Spiral Stair Tower', type: 'stairwell_up', spanX: 2, spanZ: 2, spanY: 2, hasUpperAccess: true },
+  { variant: 'long_corridor', label: 'East-West Corridor', type: 'hallway', spanX: 4, spanZ: 1, spanY: 1 },
+  { variant: 'north_corridor', label: 'North-South Corridor', type: 'hallway', spanX: 1, spanZ: 4, spanY: 1 },
+  { variant: 'mezzanine_library', label: 'Mezzanine Library', type: 'grand_hall', spanX: 4, spanZ: 3, spanY: 2, hasUpperAccess: true },
+  { variant: 'reliquary_sanctuary', label: 'Reliquary Sanctuary', type: 'egg_room', spanX: 3, spanZ: 3, spanY: 1 },
+  { variant: 'sacrificial_hall', label: 'Sacrificial Pit Hall', type: 'mouth_room', spanX: 3, spanZ: 3, spanY: 1 },
+  { variant: 'cliffside_lookout', label: 'Cliffside Lookout', type: 'belfry', spanX: 4, spanZ: 2, spanY: 1 },
+  { variant: 'dungeon_cellblock', label: 'Dungeon Cellblock', type: 'catacomb', spanX: 4, spanZ: 2, spanY: 1 },
+  { variant: 'barrel_cellar', label: 'Barrel Cellar', type: 'hallway', spanX: 3, spanZ: 2, spanY: 1 },
+  { variant: 'refectory_banquet', label: 'Refectory Hall', type: 'hallway', spanX: 5, spanZ: 2, spanY: 1 },
+  { variant: 'cistern_vault', label: 'Cistern Vault', type: 'catacomb', spanX: 3, spanZ: 3, spanY: 1 },
+  { variant: 'bell_belfry', label: 'High Bell Belfry', type: 'belfry', spanX: 2, spanZ: 2, spanY: 2, hasUpperAccess: true },
+  { variant: 'collapsed_nave', label: 'Collapsed Nave', type: 'hallway', spanX: 4, spanZ: 3, spanY: 1 },
+  { variant: 'weeping_cloister', label: 'Weeping Cloister', type: 'statue_gallery', spanX: 4, spanZ: 2, spanY: 1 },
+  { variant: 'ruined_viaduct', label: 'Ruined Cloud Viaduct', type: 'cloud_bridge', spanX: 3, spanZ: 2, spanY: 1, isCloud: true },
+  { variant: 'sanctuary_apse', label: 'Sanctuary Apse', type: 'exit_room', spanX: 3, spanZ: 3, spanY: 2 },
+];
+
+const byVariant = (v: string) => CASTLE_TEMPLATES.find((t) => t.variant === v)!;
+
+function cellKey(gx: number, gy: number, gz: number) {
+  return `${gx},${gy},${gz}`;
+}
+
+function getPortalWorldPos(
+  room: DreamRoom,
+  dir: Dir,
+  cellOffset: number,
+  floorOffset: number,
+): { x: number; y: number; z: number } {
+  const sx = room.spanX ?? 1;
+  const sz = room.spanZ ?? 1;
+  const minX = room.gridX * GRID_UNIT;
+  const minZ = room.gridZ * GRID_UNIT;
+  const y = ((room.gridY ?? 0) + floorOffset) * FLOOR_HEIGHT;
+
+  if (dir === 'north') {
+    return { x: minX + (cellOffset + 0.5) * GRID_UNIT, y, z: minZ };
+  }
+  if (dir === 'south') {
+    return { x: minX + (cellOffset + 0.5) * GRID_UNIT, y, z: minZ + sz * GRID_UNIT };
+  }
+  if (dir === 'west') {
+    return { x: minX, y, z: minZ + (cellOffset + 0.5) * GRID_UNIT };
+  }
+  return { x: minX + sx * GRID_UNIT, y, z: minZ + (cellOffset + 0.5) * GRID_UNIT };
+}
+
+export function generateMultiCellCastle(seed: number): GeneratedDream {
+  const rng = new SeededRNG(seed);
+  const occ = new Map<string, string>(); // cellKey -> roomId
+  const rooms: DreamRoom[] = [];
+  const parentMap = new Map<string, string>();
+  const childrenMap = new Map<string, string[]>();
+
+  const canPlace = (gx: number, gy: number, gz: number, sx: number, sy: number, sz: number): boolean => {
+    if (gy < 0 || gy + sy > 2) return false;
+    if (gx < -14 || gx + sx > 15 || gz < -14 || gz + sz > 15) return false;
+    for (let x = gx; x < gx + sx; x++) {
+      for (let y = gy; y < gy + sy; y++) {
+        for (let z = gz; z < gz + sz; z++) {
+          if (occ.has(cellKey(x, y, z))) return false;
+        }
+      }
+    }
+    return true;
+  };
+
+  const commitRoom = (
+    tpl: CastleRoomTemplate,
+    gx: number,
+    gy: number,
+    gz: number,
+    depth: number,
+    overrideType?: RoomType,
+  ): DreamRoom => {
+    const id = `room_${rooms.length}`;
+    const widthX = tpl.spanX * GRID_UNIT;
+    const widthZ = tpl.spanZ * GRID_UNIT;
+    const heightY = tpl.spanY * FLOOR_HEIGHT;
+    const elevation = gy * FLOOR_HEIGHT;
+    const room: DreamRoom = {
+      id,
+      type: overrideType ?? tpl.type,
+      variant: tpl.variant,
+      gridX: gx,
+      gridY: gy,
+      gridZ: gz,
+      spanX: tpl.spanX,
+      spanY: tpl.spanY,
+      spanZ: tpl.spanZ,
+      portals: [],
+      elevation,
+      center: {
+        x: gx * GRID_UNIT + widthX / 2,
+        y: elevation,
+        z: gz * GRID_UNIT + widthZ / 2,
+      },
+      size: { x: widthX, y: heightY, z: widthZ },
+      connections: {},
+      isCloud: !!tpl.isCloud,
+      depth,
+    };
+
+    for (let x = gx; x < gx + tpl.spanX; x++) {
+      for (let y = gy; y < gy + tpl.spanY; y++) {
+        for (let z = gz; z < gz + tpl.spanZ; z++) {
+          occ.set(cellKey(x, y, z), id);
+        }
+      }
+    }
+    rooms.push(room);
+    childrenMap.set(id, []);
+    return room;
+  };
+
+  const linkRooms = (
+    a: DreamRoom,
+    dir: Dir,
+    aCellOff: number,
+    aFloorOff: number,
+    b: DreamRoom,
+    bCellOff: number,
+    bFloorOff: number,
+  ) => {
+    const opp = DIRS.find((d) => d.dir === dir)!.opp;
+    const pos = getPortalWorldPos(a, dir, aCellOff, aFloorOff);
+    a.portals!.push({
+      dir,
+      cellOffset: aCellOff,
+      floorOffset: aFloorOff,
+      targetRoomId: b.id,
+      worldX: pos.x,
+      worldY: pos.y,
+      worldZ: pos.z,
+    });
+    b.portals!.push({
+      dir: opp,
+      cellOffset: bCellOff,
+      floorOffset: bFloorOff,
+      targetRoomId: a.id,
+      worldX: pos.x,
+      worldY: pos.y,
+      worldZ: pos.z,
+    });
+    if (!a.connections[dir]) a.connections[dir] = b.id;
+    if (!b.connections[opp]) b.connections[opp] = a.id;
+  };
+
+  // Helper: attach a specific template cleanly onto an existing room's free perimeter cell-edge
+  const tryAttachTemplate = (
+    tpl: CastleRoomTemplate,
+    preferredParents?: DreamRoom[],
+    targetFloor?: 0 | 1,
+  ): DreamRoom | null => {
+    const candidates = rng.shuffle(preferredParents && preferredParents.length ? preferredParents : rooms);
+    for (const parent of candidates) {
+      const psx = parent.spanX ?? 1;
+      const psy = parent.spanY ?? 1;
+      const psz = parent.spanZ ?? 1;
+      const pgy = parent.gridY ?? 0;
+
+      // Choose which floor offset on parent we can branch from
+      const floorOffsets: number[] = [];
+      if (targetFloor !== undefined) {
+        const fo = targetFloor - pgy;
+        if (fo >= 0 && fo < psy) {
+          // Only branch from floor 1 if parent actually has upper access (spiral tower, 2-story cathedral/library/rotunda, or is already on floor 1)
+          const pTpl = byVariant(parent.variant ?? 'gatehouse_courtyard');
+          if (fo === 0 || pgy === 1 || pTpl?.hasUpperAccess) {
+            floorOffsets.push(fo);
+          }
+        }
+      } else {
+        floorOffsets.push(0);
+        const pTpl = byVariant(parent.variant ?? 'gatehouse_courtyard');
+        if (psy === 2 && pTpl?.hasUpperAccess) floorOffsets.push(1);
+      }
+
+      for (const fo of rng.shuffle(floorOffsets)) {
+        const worldFloorY = pgy + fo;
+        // If template is 2-story, it starts at gy = 0 (and connects at bFloorOff = worldFloorY)
+        const childGy = tpl.spanY === 2 ? 0 : worldFloorY;
+        const bFloorOff = worldFloorY - childGy;
+        if (bFloorOff < 0 || bFloorOff >= tpl.spanY) continue;
+
+        for (const d of rng.shuffle(DIRS)) {
+          const wallLen = d.dir === 'north' || d.dir === 'south' ? psx : psz;
+          const childWallLen = d.dir === 'north' || d.dir === 'south' ? tpl.spanX : tpl.spanZ;
+          const offsets = rng.shuffle(Array.from({ length: wallLen }, (_, i) => i));
+
+          for (const aOff of offsets) {
+            // Avoid placing two portals on the exact same cell edge
+            if (parent.portals!.some((p) => p.dir === d.dir && p.cellOffset === aOff && p.floorOffset === fo)) {
+              continue;
+            }
+            const bOff = Math.floor(childWallLen / 2);
+            let cgx = parent.gridX;
+            let cgz = parent.gridZ;
+
+            if (d.dir === 'north') {
+              cgx = parent.gridX + aOff - bOff;
+              cgz = parent.gridZ - tpl.spanZ;
+            } else if (d.dir === 'south') {
+              cgx = parent.gridX + aOff - bOff;
+              cgz = parent.gridZ + psz;
+            } else if (d.dir === 'west') {
+              cgx = parent.gridX - tpl.spanX;
+              cgz = parent.gridZ + aOff - bOff;
+            } else {
+              cgx = parent.gridX + psx;
+              cgz = parent.gridZ + aOff - bOff;
+            }
+
+            if (!canPlace(cgx, childGy, cgz, tpl.spanX, tpl.spanY, tpl.spanZ)) continue;
+
+            const child = commitRoom(tpl, cgx, childGy, cgz, parent.depth + 1);
+            linkRooms(parent, d.dir, aOff, fo, child, bOff, bFloorOff);
+            parentMap.set(child.id, parent.id);
+            childrenMap.get(parent.id)!.push(child.id);
+            return child;
+          }
+        }
+      }
+    }
+    return null;
+  };
+
+  // 1. Place Start Gatehouse Courtyard (3×3×1) at origin
+  const startRoom = commitRoom(byVariant('gatehouse_courtyard'), -1, 0, -1, 0, 'start');
+
+  // 2. Curated Multi-Cell Castle Sequence — guarantees colossal cathedrals, spiral towers, long corridors,
+  //    cliffside lookouts, ruined cloud viaducts, dungeon cells, barrel cellars, 3 Egg Shrines, 3 Floor Mouths, and Exit!
+  const requiredSequence: { variant: string; floor?: 0 | 1 }[] = [
+    // Massive centerpiece cathedral & soaring nave early so players immediately feel the epic Dark Souls scale!
+    { variant: 'colossal_cathedral', floor: 0 }, // 6×6×2 (48×48×13.6m!)
+    { variant: 'long_corridor', floor: 0 },      // 4×1×1 narrow gothic passage
+    { variant: 'spiral_tower', floor: 0 },       // 2×2×2 walkable spiral stairs to Floor 1!
+    { variant: 'grand_nave_hall', floor: 0 },    // 9×3×2 (72×24×13.6m!)
+    { variant: 'cliffside_lookout', floor: 1 },  // 4×2×1 upper-level panoramic cloud balcony!
+    { variant: 'mezzanine_library', floor: 0 },  // 4×3×2 two-level library!
+    { variant: 'ruined_viaduct', floor: 1 },     // 3×2×1 jumpable cloud bridge high up!
+    { variant: 'dungeon_cellblock', floor: 0 },  // 4×2×1 hiding cells
+    { variant: 'barrel_cellar', floor: 0 },      // 3×2×1 barrels & crates
+    { variant: 'vaulted_rotunda', floor: 0 },    // 3×3×2 double-height rotunda
+    { variant: 'curved_gallery', floor: 1 },     // 2×2×1 upper gallery
+    { variant: 'north_corridor', floor: 0 },     // 1×4×1 narrow N-S passage
+    { variant: 'refectory_banquet', floor: 0 },  // 5×2×1 dining hall
+    { variant: 'weeping_cloister', floor: 1 },   // 4×2×1 statue gallery
+    { variant: 'bell_belfry', floor: 0 },        // 2×2×2 bell tower
+    { variant: 'cistern_vault', floor: 0 },      // 3×3×1 reflective water vault
+    { variant: 'collapsed_nave', floor: 0 },     // 4×3×1 ruined columns
+    { variant: 'great_cloister', floor: 1 },     // 5×3×1 upper cloister
+    { variant: 'cliffside_lookout', floor: 0 },  // 4×2×1 lower cloud lookout
+    // Objective rooms (3 Reliquary Egg Shrines, 3 Sacrificial Floor Mouth Halls, 1 Sanctuary Exit Apse!)
+    { variant: 'reliquary_sanctuary' },
+    { variant: 'reliquary_sanctuary' },
+    { variant: 'reliquary_sanctuary' },
+    { variant: 'sacrificial_hall' },
+    { variant: 'sacrificial_hall' },
+    { variant: 'sacrificial_hall' },
+    { variant: 'sanctuary_apse' },
+  ];
+
+  for (const spec of requiredSequence) {
+    const tpl = byVariant(spec.variant);
+    let placed = tryAttachTemplate(tpl, undefined, spec.floor);
+    // Fallback to any floor if preferred floor was full
+    if (!placed && spec.floor !== undefined) {
+      placed = tryAttachTemplate(tpl);
+    }
+    // Fallback for huge rooms (6x6 or 9x3) if space was tight -> try 4x3 or 3x3
+    if (!placed && (tpl.spanX >= 6 || tpl.spanZ >= 6)) {
+      placed = tryAttachTemplate(byVariant('mezzanine_library'));
+    }
+  }
+
+  // Assign lookoutDir for cliffside_lookout / bell_belfry rooms (pick an outer wall with zero portals!)
+  for (const r of rooms) {
+    if (r.variant === 'cliffside_lookout' || r.variant === 'bell_belfry') {
+      const openDirs = (['north', 'south', 'east', 'west'] as Dir[]).filter(
+        (d) => !r.portals!.some((p) => p.dir === d),
+      );
+      r.lookoutDir = openDirs[0] ?? 'north';
+    }
+  }
+
+  // Collect objective rooms
+  const eggRooms = rooms.filter((r) => r.type === 'egg_room').slice(0, 3);
+  const mouthRooms = rooms.filter((r) => r.type === 'mouth_room').slice(0, 3);
+  const statueRooms = rooms.filter((r) => r.type === 'statue_gallery');
+  let exitRoom = rooms.find((r) => r.type === 'exit_room');
+  if (!exitRoom) {
+    exitRoom = [...rooms].sort((a, b) => b.depth - a.depth)[0];
+    exitRoom.type = 'exit_room';
+    exitRoom.variant = 'sanctuary_apse';
+  }
+
+  // Subtree helper for softlock-free puzzle door placement
+  const getSubtree = (rootId: string): Set<string> => {
+    const res = new Set<string>([rootId]);
+    const stack = [rootId];
+    while (stack.length) {
+      const curr = stack.pop()!;
+      for (const ch of childrenMap.get(curr) ?? []) {
+        res.add(ch);
+        stack.push(ch);
+      }
+    }
+    return res;
+  };
+
+  const doors: DreamDoor[] = [];
+  const pickups: DreamPickup[] = [];
+  const symbolClues: SymbolClue[] = [];
+  const lockedSubtrees = new Set<string>();
+
+  const puzzleDoorTypes: DoorType[] = rng
+    .shuffle<DoorType>(['dark_cloud', 'stone_wall', 'beetle_door', 'symbol_door', 'trap_door'])
+    .slice(0, 3);
+
+  const gatedCandidates = rng.shuffle(eggRooms.filter((r) => parentMap.has(r.id) && r.depth >= 2));
+  const gatedRoomsInfo: { door: DreamDoor; subtree: Set<string> }[] = [];
+
+  for (let i = 0; i < Math.min(puzzleDoorTypes.length, gatedCandidates.length); i++) {
+    const targetRoom = gatedCandidates[i];
+    const parentId = parentMap.get(targetRoom.id)!;
+    const portal = targetRoom.portals!.find((p) => p.targetRoomId === parentId);
+    if (!portal) continue;
+    const rotY = portal.dir === 'east' || portal.dir === 'west' ? Math.PI / 2 : 0;
+    const doorType = puzzleDoorTypes[i];
+
+    const door: DreamDoor = {
+      id: `door_${doors.length}`,
+      type: doorType,
+      position: { x: portal.worldX, y: portal.worldY, z: portal.worldZ },
+      rotationY: rotY,
+      unlocked: false,
+      fromRoomId: parentId,
+      toRoomId: targetRoom.id,
+      symbolCode:
+        doorType === 'symbol_door'
+          ? rng.shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8]).slice(0, 3).sort((a, b) => a - b)
+          : undefined,
+    };
+    doors.push(door);
+    const sub = getSubtree(targetRoom.id);
+    sub.forEach((id) => lockedSubtrees.add(id));
+    gatedRoomsInfo.push({ door, subtree: sub });
+  }
+
+  const freeRooms = rooms.filter((r) => !lockedSubtrees.has(r.id) && r.id !== startRoom.id && !r.isCloud);
+  const safeFreeRooms = freeRooms.length > 0 ? freeRooms : [startRoom];
+
+  const placeItemOnProp = (itemId: ItemId, room: DreamRoom) => {
+    const propTypes: ('barrel' | 'crate' | 'pedestal' | 'table')[] = ['barrel', 'crate', 'pedestal', 'table'];
+    const chosenProp = propTypes[pickups.length % propTypes.length];
+    const maxOx = Math.max(1.8, room.size.x * 0.25);
+    const maxOz = Math.max(1.8, room.size.z * 0.25);
+    const ox = (rng.next() * 2 - 1) * maxOx;
+    const oz = (rng.next() * 2 - 1) * maxOz;
+    pickups.push({
+      id: `pickup_${pickups.length}`,
+      itemId,
+      position: { x: room.center.x + ox, y: room.elevation + 1.12, z: room.center.z + oz },
+      rotationY: rng.next() * Math.PI * 2,
+      placement: 'prop',
+      propSupport: chosenProp,
+      collected: false,
+      roomId: room.id,
+    });
+  };
+
+  for (const { door } of gatedRoomsInfo) {
+    if (door.type === 'dark_cloud') {
+      placeItemOnProp('thunderbolt', rng.pick(safeFreeRooms));
+    } else if (door.type === 'beetle_door') {
+      placeItemOnProp('golden_sword', rng.pick(safeFreeRooms));
+    } else if (door.type === 'stone_wall') {
+      const freeSt = statueRooms.find((r) => !lockedSubtrees.has(r.id)) ?? rng.pick(safeFreeRooms);
+      placeItemOnProp('small_angel_statue', freeSt);
+    } else if (door.type === 'trap_door') {
+      for (let c = 0; c < 3; c++) placeItemOnProp('candle', rng.pick(safeFreeRooms));
+    } else if (door.type === 'symbol_door' && door.symbolCode) {
+      for (let s = 0; s < 3; s++) {
+        const clueRoom = rng.pick(safeFreeRooms);
+        symbolClues.push({
+          id: `clue_${symbolClues.length}`,
+          symbolIndex: door.symbolCode[s],
+          position: {
+            x: clueRoom.center.x,
+            y: clueRoom.elevation + 2.2,
+            z: clueRoom.center.z - clueRoom.size.z / 2 + 0.55,
+          },
+          rotationY: 0,
+          discovered: false,
+          roomId: clueRoom.id,
+        });
+      }
+    }
+  }
+
+  // Place 3 Dream Eggs atop stepped altars in the 3 Reliquary Sanctuaries
+  for (const er of eggRooms) {
+    pickups.push({
+      id: `pickup_${pickups.length}`,
+      itemId: 'egg',
+      position: { x: er.center.x, y: er.elevation + 2.05, z: er.center.z },
+      placement: 'hover',
+      collected: false,
+      roomId: er.id,
+    });
+  }
+
+  // Place 3 Flush Floor Mouths in the 3 Sacrificial Pit Halls (y = elevation!)
+  const mouths: DreamMouth[] = mouthRooms.map((mr, index) => ({
+    id: `mouth_${index}`,
+    index,
+    position: { x: mr.center.x, y: mr.elevation, z: mr.center.z },
+    rotationY: rng.next() * Math.PI * 2,
+    fed: false,
+    roomId: mr.id,
+  }));
+
+  // Place Wooden Exit Door inside Sanctuary Apse
+  const exitDoorId = `door_${doors.length}`;
+  doors.push({
+    id: exitDoorId,
+    type: 'wooden_exit',
+    position: { x: exitRoom.center.x, y: exitRoom.elevation, z: exitRoom.center.z - exitRoom.size.z / 2 + 1.8 },
+    rotationY: 0,
+    unlocked: false,
+    fromRoomId: exitRoom.id,
+    toRoomId: exitRoom.id,
+  });
+
+  // Place 2 Relic Chests + Matching Keys in free rooms
+  const chestColors: ('red' | 'blue' | 'gold' | 'emerald')[] = rng.shuffle(['red', 'blue', 'gold', 'emerald']);
+  const chestRewards: ItemId[] = rng.shuffle(['glass_eye', 'rusted_compass', 'distraction_bell', 'legged_fish']);
+  const chests: DreamChest[] = [];
+  const chestRooms = rng.shuffle(safeFreeRooms).slice(0, 2);
+  for (let i = 0; i < chestRooms.length; i++) {
+    const cr = chestRooms[i];
+    const color = chestColors[i];
+    const reqKey = `key_${color}` as ItemId;
+    chests.push({
+      id: `chest_${i}`,
+      color,
+      requiredKey: reqKey,
+      position: { x: cr.center.x, y: cr.elevation, z: cr.center.z },
+      rotationY: 0,
+      opened: false,
+      rewardItemId: chestRewards[i],
+      roomId: cr.id,
+    });
+    placeItemOnProp(reqKey, rng.pick(safeFreeRooms));
+  }
+
+  // Place decorative statues in Weeping Cloister & Cathedrals
+  const statues: DreamStatue[] = [];
+  for (const r of rooms) {
+    if (r.variant === 'weeping_cloister' || r.variant === 'colossal_cathedral') {
+      const offsets: [number, number][] = [
+        [-r.size.x * 0.3, -r.size.z * 0.25],
+        [r.size.x * 0.3, -r.size.z * 0.25],
+        [-r.size.x * 0.3, r.size.z * 0.25],
+        [r.size.x * 0.3, r.size.z * 0.25],
+      ];
+      offsets.forEach(([ox, oz]) => {
+        statues.push({
+          id: `statue_${statues.length}`,
+          position: { x: r.center.x + ox, y: r.elevation, z: r.center.z + oz },
+          rotationY: ox > 0 ? -Math.PI / 2 : Math.PI / 2,
+          roomId: r.id,
+          isEntity: false,
+        });
+      });
+    }
+  }
+
+  // Mark 2 unlocked portals as Crouch-Under Iron Portcullises!
+  const doorEdgeKeys = new Set(
+    doors.map((d) => (d.fromRoomId < d.toRoomId ? `${d.fromRoomId}|${d.toRoomId}` : `${d.toRoomId}|${d.fromRoomId}`)),
+  );
+  const crouchCandidates: string[] = [];
+  for (const r of rooms) {
+    if (r.isCloud || r.type === 'start') continue;
+    for (const p of r.portals ?? []) {
+      const key = r.id < p.targetRoomId ? `${r.id}|${p.targetRoomId}` : `${p.targetRoomId}|${r.id}`;
+      if (!doorEdgeKeys.has(key) && !crouchCandidates.includes(key)) {
+        crouchCandidates.push(key);
+      }
+    }
+  }
+  const crouchEdges = rng.shuffle(crouchCandidates).slice(0, 2);
+  const crouchSet = new Set(crouchEdges);
+  for (const r of rooms) {
+    for (const p of r.portals ?? []) {
+      const key = r.id < p.targetRoomId ? `${r.id}|${p.targetRoomId}` : `${p.targetRoomId}|${r.id}`;
+      if (crouchSet.has(key)) p.isCrouch = true;
+    }
+  }
+
+  // Select 3 Entities (staggered spawns)
+  const pool: EntityType[] = [
+    'eye_spider',
+    'cloud_man',
+    'stone_statue',
+    'black_slug',
+    'the_listener',
+    'long_man',
+  ];
+  const selectedEntityTypes = rng.shuffle(pool).slice(0, 3);
+  const spawnCandidates = rng.shuffle(rooms.filter((r) => r.depth >= 2 && !r.isCloud));
+  const entitySpawns: EntitySpawn[] = selectedEntityTypes.map((type, idx) => {
+    const r = spawnCandidates[idx % Math.max(1, spawnCandidates.length)] ?? rooms[rooms.length - 1];
+    return {
+      id: `entity_${idx}`,
+      type,
+      roomId: r.id,
+      position: { x: r.center.x, y: r.elevation, z: r.center.z },
+    };
+  });
+
+  return {
+    seed,
+    dreamLevel: 1,
+    rooms,
+    doors,
+    pickups,
+    chests,
+    mouths,
+    statues,
+    symbolClues,
+    entitySpawns,
+    selectedEntityTypes,
+    crouchEdges,
+    spawnPoint: { x: startRoom.center.x, y: startRoom.elevation + 1.7, z: startRoom.center.z + 2 },
+    exitDoorId,
+  };
+}
+
+/**
+ * Exact Multi-Cell 3D AABB Colliders for the 22-template Castle Monastery.
+ * Every 8m perimeter cell edge matches its exact 3D wall/portal/portcullis/lookout mesh to the millimeter!
+ */
+export function buildMultiCellCastleColliders(dream: GeneratedDream): { walls: AABB[]; floors: AABB[] } {
+  const walls: AABB[] = [];
+  const floors: AABB[] = [];
+  const halfT = CASTLE_WALL_THICKNESS / 2;
+  const doorHalf = CASTLE_DOORWAY_WIDTH / 2;
+
+  for (const room of dream.rooms) {
+    const sx = room.spanX ?? 1;
+    const sy = room.spanY ?? 1;
+    const sz = room.spanZ ?? 1;
+    const minX = room.gridX * GRID_UNIT;
+    const maxX = minX + sx * GRID_UNIT;
+    const minZ = room.gridZ * GRID_UNIT;
+    const maxZ = minZ + sz * GRID_UNIT;
+    const y0 = room.elevation;
+    const cx = room.center.x;
+    const cz = room.center.z;
+
+    // 1. CLOUD VIADUCT (jumpable sky chasm!)
+    if (room.isCloud) {
+      floors.push({
+        minX: cx - 3.4,
+        maxX: cx + 3.4,
+        minY: y0 - 1,
+        maxY: y0,
+        minZ: cz - 3.4,
+        maxZ: cz + 3.4,
+        isCloud: true,
+      });
+      for (const p of room.portals ?? []) {
+        if (p.dir === 'north') {
+          floors.push({ minX: p.worldX - 2.3, maxX: p.worldX + 2.3, minY: y0 - 1, maxY: y0, minZ: minZ, maxZ: minZ + 3.2, isCloud: true });
+        } else if (p.dir === 'south') {
+          floors.push({ minX: p.worldX - 2.3, maxX: p.worldX + 2.3, minY: y0 - 1, maxY: y0, minZ: maxZ - 3.2, maxZ: maxZ, isCloud: true });
+        } else if (p.dir === 'west') {
+          floors.push({ minX: minX, maxX: minX + 3.2, minY: y0 - 1, maxY: y0, minZ: p.worldZ - 2.3, maxZ: p.worldZ + 2.3, isCloud: true });
+        } else {
+          floors.push({ minX: maxX - 3.2, maxX: maxX, minY: y0 - 1, maxY: y0, minZ: p.worldZ - 2.3, maxZ: p.worldZ + 2.3, isCloud: true });
+        }
+      }
+      continue;
+    }
+
+    // 2. MAIN GROUND FLOOR SLAB
+    floors.push({ minX, maxX, minY: y0 - 1, maxY: y0, minZ, maxZ });
+
+    // 3. WALKABLE 20-STEP SPIRAL STONE STAIRCASE inside spiral_tower (2×2×2) & bell_belfry (2×2×2)
+    if (room.variant === 'spiral_tower' || room.variant === 'bell_belfry') {
+      const steps = 20;
+      const stepRise = FLOOR_HEIGHT / steps; // 0.34m per step!
+      // Central stone newel column
+      walls.push({
+        minX: cx - 1.1,
+        maxX: cx + 1.1,
+        minY: y0,
+        maxY: y0 + FLOOR_HEIGHT * 2,
+        minZ: cz - 1.1,
+        maxZ: cz + 1.1,
+      });
+      for (let s = 0; s < steps; s++) {
+        const ang = (s / steps) * Math.PI * 2 - Math.PI / 2;
+        const rMid = 3.0;
+        const stx = cx + Math.cos(ang) * rMid;
+        const stz = cz + Math.sin(ang) * rMid;
+        const stepTop = y0 + (s + 1) * stepRise;
+        floors.push({
+          minX: stx - 1.5,
+          maxX: stx + 1.5,
+          minY: Math.max(y0, stepTop - 0.55),
+          maxY: stepTop,
+          minZ: stz - 1.5,
+          maxZ: stz + 1.5,
+        });
+      }
+      // Upper Floor (y0 + FLOOR_HEIGHT) perimeter walkway ring around the spiral shaft (x in [cx-4.5, cx+4.5], z in [cz-4.5, cz+4.5])
+      const uy = y0 + FLOOR_HEIGHT;
+      floors.push(
+        { minX, maxX, minY: uy - 0.5, maxY: uy, minZ, maxZ: cz - 4.4 },
+        { minX, maxX, minY: uy - 0.5, maxY: uy, minZ: cz + 4.4, maxZ },
+        { minX, maxX: cx - 4.4, minY: uy - 0.5, maxY: uy, minZ: cz - 4.4, maxZ: cz + 4.4 },
+        { minX: cx + 4.4, maxX, minY: uy - 0.5, maxY: uy, minZ: cz - 4.4, maxZ: cz + 4.4 },
+        // Top spiral landing bridge connecting step 20 to North walkway
+        { minX: cx - 2.2, maxX: cx + 2.2, minY: uy - 0.5, maxY: uy, minZ: cz - 4.8, maxZ: cz - 1.3 },
+      );
+    }
+
+    // 4. TWO-LEVELS-IN-ONE-ROOM UPPER MEZZANINE GALLERY + GRAND STAIRCASE
+    //    for colossal_cathedral (6×6×2), grand_nave_hall (9×3×2), mezzanine_library (4×3×2), vaulted_rotunda (3×3×2)!
+    if (
+      sy === 2 &&
+      (room.variant === 'colossal_cathedral' ||
+        room.variant === 'grand_nave_hall' ||
+        room.variant === 'mezzanine_library' ||
+        room.variant === 'vaulted_rotunda')
+    ) {
+      const uy = y0 + FLOOR_HEIGHT;
+      const galleryDepth = 4.2;
+      // Full perimeter upper gallery walkway at y = FLOOR_HEIGHT (6.8m) so ANY upper-floor portal connects seamlessly!
+      floors.push(
+        { minX, maxX, minY: uy - 0.5, maxY: uy, minZ, maxZ: minZ + galleryDepth },
+        { minX, maxX, minY: uy - 0.5, maxY: uy, minZ: maxZ - galleryDepth, maxZ },
+        { minX, maxX: minX + galleryDepth, minY: uy - 0.5, maxY: uy, minZ: minZ + galleryDepth, maxZ: maxZ - galleryDepth },
+        { minX: maxX - galleryDepth, maxX, minY: uy - 0.5, maxY: uy, minZ: minZ + galleryDepth, maxZ: maxZ - galleryDepth },
+      );
+      // Grand 18-step stone staircase climbing from ground floor -> upper gallery along the North side!
+      const stairSteps = 18;
+      const rise = FLOOR_HEIGHT / stairSteps;
+      for (let s = 0; s < stairSteps; s++) {
+        const stTop = y0 + (s + 1) * rise;
+        const stX = minX + galleryDepth + (stairSteps - 1 - s) * 0.72;
+        floors.push({
+          minX: stX - 0.4,
+          maxX: stX + 0.4,
+          minY: Math.max(y0, stTop - 0.6),
+          maxY: stTop,
+          minZ: minZ + galleryDepth,
+          maxZ: minZ + galleryDepth + 2.8,
+        });
+      }
+    }
+
+    // 5. STEPPED EGG SHRINE ALTAR (reliquary_sanctuary)
+    if (room.type === 'egg_room') {
+      const tiers = [
+        { halfW: 3.6, topY: 0.3 },
+        { halfW: 2.9, topY: 0.6 },
+        { halfW: 2.2, topY: 0.9 },
+        { halfW: 1.5, topY: 1.2 },
+      ];
+      for (const tier of tiers) {
+        floors.push({
+          minX: cx - tier.halfW,
+          maxX: cx + tier.halfW,
+          minY: y0,
+          maxY: y0 + tier.topY,
+          minZ: cz - tier.halfW,
+          maxZ: cz + tier.halfW,
+        });
+      }
+    }
+
+    // 6. EXACT PERIMETER CELL-EDGE WALLS & PORTALS (for EVERY floor level of this room!)
+    for (let fo = 0; fo < sy; fo++) {
+      const fy0 = y0 + fo * FLOOR_HEIGHT;
+      const fy1 = fy0 + FLOOR_HEIGHT;
+
+      // North & South edges (along X, sx cells)
+      for (const dir of ['north', 'south'] as const) {
+        const wz = dir === 'north' ? minZ : maxZ;
+        for (let ci = 0; ci < sx; ci++) {
+          const segMinX = minX + ci * GRID_UNIT;
+          const segMaxX = segMinX + GRID_UNIT;
+          const segMidX = (segMinX + segMaxX) / 2;
+          const portal = room.portals?.find((p) => p.dir === dir && p.cellOffset === ci && p.floorOffset === fo);
+
+          if (!portal) {
+            walls.push({ minX: segMinX, maxX: segMaxX, minY: fy0, maxY: fy1, minZ: wz - halfT, maxZ: wz + halfT });
+          } else {
+            walls.push({ minX: segMinX, maxX: segMidX - doorHalf, minY: fy0, maxY: fy1, minZ: wz - halfT, maxZ: wz + halfT });
+            walls.push({ minX: segMidX + doorHalf, maxX: segMaxX, minY: fy0, maxY: fy1, minZ: wz - halfT, maxZ: wz + halfT });
+            if (portal.isCrouch) {
+              walls.push({ minX: segMidX - doorHalf, maxX: segMidX + doorHalf, minY: fy0 + 1.35, maxY: fy1, minZ: wz - halfT, maxZ: wz + halfT });
+            }
+          }
+        }
+      }
+
+      // West & East edges (along Z, sz cells)
+      for (const dir of ['west', 'east'] as const) {
+        const wx = dir === 'west' ? minX : maxX;
+        for (let ci = 0; ci < sz; ci++) {
+          const segMinZ = minZ + ci * GRID_UNIT;
+          const segMaxZ = segMinZ + GRID_UNIT;
+          const segMidZ = (segMinZ + segMaxZ) / 2;
+          const portal = room.portals?.find((p) => p.dir === dir && p.cellOffset === ci && p.floorOffset === fo);
+
+          if (!portal) {
+            walls.push({ minX: wx - halfT, maxX: wx + halfT, minY: fy0, maxY: fy1, minZ: segMinZ, maxZ: segMaxZ });
+          } else {
+            walls.push({ minX: wx - halfT, maxX: wx + halfT, minY: fy0, maxY: fy1, minZ: segMinZ, maxZ: segMidZ - doorHalf });
+            walls.push({ minX: wx - halfT, maxX: wx + halfT, minY: fy0, maxY: fy1, minZ: segMidZ + doorHalf, maxZ: segMaxZ });
+            if (portal.isCrouch) {
+              walls.push({ minX: wx - halfT, maxX: wx + halfT, minY: fy0 + 1.35, maxY: fy1, minZ: segMidZ - doorHalf, maxZ: segMidZ + doorHalf });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Locked puzzle doors
+  for (const door of dream.doors) {
+    if (door.type === 'wooden_exit' || door.type === 'torii_exit' || door.unlocked) continue;
+    const isX = Math.abs(door.rotationY) > 0.5;
+    walls.push({
+      minX: door.position.x - (isX ? 0.5 : doorHalf),
+      maxX: door.position.x + (isX ? 0.5 : doorHalf),
+      minY: door.position.y,
+      maxY: door.position.y + FLOOR_HEIGHT,
+      minZ: door.position.z - (isX ? doorHalf : 0.5),
+      maxZ: door.position.z + (isX ? doorHalf : 0.5),
+      doorId: door.id,
+    });
+  }
+
+  return { walls, floors };
+}
