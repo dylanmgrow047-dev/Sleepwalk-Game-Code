@@ -497,7 +497,7 @@ export function ApartmentScene() {
         <meshStandardMaterial color="#d4cec3" roughness={0.95} />
       </mesh>
 
-      {/* Outer Walls (North, South, East) with vintage striped plaster wallpaper */}
+      {/* Outer Walls (North, South, East) with subtle matte plaster + real 3D wooden baseboards */}
       <mesh position={[0, 1.9, -8]}>
         <boxGeometry args={[18, 3.8, 0.4]} />
         <meshStandardMaterial map={surfaceTextures.wallpaper} roughness={0.9} />
@@ -511,14 +511,14 @@ export function ApartmentScene() {
         <meshStandardMaterial map={surfaceTextures.wallpaper} roughness={0.9} />
       </mesh>
 
-      {/* West Wall with large NYC Window overlooking neighboring building */}
+      {/* West Wall with large NYC Window — plain painted plaster (no wallpaper by the window) */}
       <mesh position={[-9, 1.9, -5.5]}>
         <boxGeometry args={[0.4, 3.8, 5]} />
-        <meshStandardMaterial map={surfaceTextures.wallpaper} roughness={0.9} />
+        <meshStandardMaterial color="#cfc5b4" roughness={0.9} />
       </mesh>
       <mesh position={[-9, 1.9, 5.5]}>
         <boxGeometry args={[0.4, 3.8, 5]} />
-        <meshStandardMaterial map={surfaceTextures.wallpaper} roughness={0.9} />
+        <meshStandardMaterial color="#cfc5b4" roughness={0.9} />
       </mesh>
       <mesh position={[-9, 0.45, 0]}>
         <boxGeometry args={[0.4, 0.9, 6]} />
@@ -528,6 +528,48 @@ export function ApartmentScene() {
         <boxGeometry args={[0.4, 0.7, 6]} />
         <meshStandardMaterial color="#cfc5b4" roughness={0.9} />
       </mesh>
+
+      {/* Real 3D Wooden Baseboards along apartment walls */}
+      <group>
+        {/* North, South, West, East outer baseboards */}
+        <mesh position={[0, 0.1, -7.76]}>
+          <boxGeometry args={[17.6, 0.2, 0.08]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        <mesh position={[0, 0.1, 7.76]}>
+          <boxGeometry args={[17.6, 0.2, 0.08]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        <mesh position={[-8.76, 0.1, 0]}>
+          <boxGeometry args={[0.08, 0.2, 15.6]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        <mesh position={[8.76, 0.1, -4.3]}>
+          <boxGeometry args={[0.08, 0.2, 7.0]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        <mesh position={[8.76, 0.1, 4.3]}>
+          <boxGeometry args={[0.08, 0.2, 7.0]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        {/* Bedroom/Hall divider baseboards (clear of doorway z in [-1.6, 1.6]) */}
+        <mesh position={[-0.18, 0.1, -4.8]}>
+          <boxGeometry args={[0.06, 0.2, 6.3]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        <mesh position={[0.18, 0.1, -4.8]}>
+          <boxGeometry args={[0.06, 0.2, 6.3]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        <mesh position={[-0.18, 0.1, 4.8]}>
+          <boxGeometry args={[0.06, 0.2, 6.3]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        <mesh position={[0.18, 0.1, 4.8]}>
+          <boxGeometry args={[0.06, 0.2, 6.3]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+      </group>
       <mesh position={[-8.95, 2.0, 0]}>
         <boxGeometry args={[0.12, 2.2, 0.1]} />
         <meshStandardMaterial color="#2a2d33" metalness={0.4} roughness={0.5} />

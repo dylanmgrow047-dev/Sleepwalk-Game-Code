@@ -82,33 +82,21 @@ export function createFurnitureWoodTexture(base = '#593b27', dark = '#3d2618'): 
   );
 }
 
-/** Subtle vintage apartment striped plaster wallpaper */
-export function createWallpaperTexture(repeatX = 6, repeatY = 2): THREE.CanvasTexture {
+/** Subtle matte painted plaster wall texture (scales cleanly without disproportionate stripes) */
+export function createWallpaperTexture(repeatX = 3, repeatY = 1): THREE.CanvasTexture {
   return makeTiledCanvas(
     256,
     (ctx, s) => {
       ctx.fillStyle = '#cfc5b4';
       ctx.fillRect(0, 0, s, s);
 
-      // Soft vertical vintage stripes
-      ctx.fillStyle = 'rgba(130, 115, 95, 0.14)';
-      for (let x = 0; x < s; x += 32) {
-        ctx.fillRect(x, 0, 14, s);
-      }
-
-      // Subtle painterly plaster mottling
-      for (let i = 0; i < 120; i++) {
+      // Very subtle painterly plaster brush variation
+      for (let i = 0; i < 160; i++) {
         const px = (i * 73) % s;
         const py = (i * 131) % s;
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,250,240,0.08)' : 'rgba(60,48,36,0.06)';
-        ctx.fillRect(px, py, 12 + (i % 14), 8 + (i % 10));
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,250,240,0.07)' : 'rgba(65,52,38,0.05)';
+        ctx.fillRect(px, py, 16 + (i % 18), 10 + (i % 12));
       }
-
-      // Warm dark wainscot/baseboard hint at bottom edge
-      ctx.fillStyle = '#4a3526';
-      ctx.fillRect(0, s - 16, s, 16);
-      ctx.fillStyle = '#36251a';
-      ctx.fillRect(0, s - 18, s, 3);
     },
     repeatX,
     repeatY,

@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameStore, ITEM_CATALOG } from './store';
 import { CELL_SIZE, DOORWAY_WIDTH, WALL_HEIGHT, WALL_THICKNESS } from './proceduralGenerator';
-import { createMonasteryFloorTexture, createMonasteryStoneTexture } from './textures';
+import { createMonasteryStoneTexture } from './textures';
 import type { DreamChest, DreamDoor, DreamMouth, DreamPickup, DreamRoom, SymbolClue } from './types';
 
 function lerpColorTo(target: THREE.Color, a: string, b: string, t: number) {
@@ -12,6 +12,7 @@ function lerpColorTo(target: THREE.Color, a: string, b: string, t: number) {
 
 interface SharedDreamMaterials {
   stone: THREE.MeshStandardMaterial;
+  wallStone: THREE.MeshStandardMaterial;
   stoneTrim: THREE.MeshStandardMaterial;
   floor: THREE.MeshStandardMaterial;
   floorAccent: THREE.MeshStandardMaterial;
@@ -97,6 +98,7 @@ function TerrorAtmosphereAndMaterials({
 
     // Imperatively shift shared architecture materials (zero React re-renders!)
     lerpColorTo(mats.stone.color, '#e6dfd2', '#6b4348', Math.max(0, (t - 0.2) * 1.25));
+    lerpColorTo(mats.wallStone.color, '#e6dfd2', '#6b4348', Math.max(0, (t - 0.2) * 1.25));
     lerpColorTo(mats.stoneTrim.color, '#c8beae', '#4a2b30', Math.max(0, (t - 0.2) * 1.25));
     lerpColorTo(mats.floor.color, '#d8d0c2', '#57363b', Math.max(0, (t - 0.2) * 1.25));
     lerpColorTo(mats.cloud.color, '#f2f6fb', '#61252d', Math.max(0, (t - 0.25) * 1.35));
@@ -346,7 +348,7 @@ function MonasteryRoomMesh({
 
       return (
         <group key={dir}>
-          <mesh position={pos} material={mats.stone}>
+          <mesh position={pos} material={mats.wallStone}>
             <boxGeometry args={isNS ? [CELL_SIZE, WALL_HEIGHT, WALL_THICKNESS] : [WALL_THICKNESS, WALL_HEIGHT, CELL_SIZE]} />
           </mesh>
           {/* Baseboard stone plinth */}
@@ -381,13 +383,13 @@ function MonasteryRoomMesh({
       <group key={dir}>
         <mesh
           position={isNS ? [-sideOffset, WALL_HEIGHT / 2, pos[2]] : [pos[0], WALL_HEIGHT / 2, -sideOffset]}
-          material={mats.stone}
+          material={mats.wallStone}
         >
           <boxGeometry args={isNS ? [segW, WALL_HEIGHT, WALL_THICKNESS] : [WALL_THICKNESS, WALL_HEIGHT, segW]} />
         </mesh>
         <mesh
           position={isNS ? [sideOffset, WALL_HEIGHT / 2, pos[2]] : [pos[0], WALL_HEIGHT / 2, sideOffset]}
-          material={mats.stone}
+          material={mats.wallStone}
         >
           <boxGeometry args={isNS ? [segW, WALL_HEIGHT, WALL_THICKNESS] : [WALL_THICKNESS, WALL_HEIGHT, segW]} />
         </mesh>
@@ -1461,17 +1463,18 @@ export function DreamScene() {
   const dreamTextures = useMemo(
     () => ({
       stone: createMonasteryStoneTexture(2, 1),
-      floor: createMonasteryFloorTexture(3, 3),
     }),
     [],
   );
 
   // Shared materials updated imperatively in useFrame (0 React re-renders per frame!)
+  // Pillars, statues, and floors stay smooth carved alabaster so the inlaid floor design pops!
   const mats = useMemo<SharedDreamMaterials>(
     () => ({
-      stone: new THREE.MeshStandardMaterial({ color: '#e6dfd2', map: dreamTextures.stone, roughness: 0.88 }),
+      stone: new THREE.MeshStandardMaterial({ color: '#e6dfd2', roughness: 0.88 }),
+      wallStone: new THREE.MeshStandardMaterial({ color: '#e6dfd2', map: dreamTextures.stone, roughness: 0.9 }),
       stoneTrim: new THREE.MeshStandardMaterial({ color: '#c8beae', roughness: 0.82 }),
-      floor: new THREE.MeshStandardMaterial({ color: '#d8d0c2', map: dreamTextures.floor, roughness: 0.85 }),
+      floor: new THREE.MeshStandardMaterial({ color: '#d8d0c2', roughness: 0.85 }),
       floorAccent: new THREE.MeshStandardMaterial({ color: '#b5a894', roughness: 0.78 }),
       gold: new THREE.MeshStandardMaterial({ color: '#cfb063', metalness: 0.6, roughness: 0.35 }),
       cloud: new THREE.MeshStandardMaterial({ color: '#f2f6fb', roughness: 1 }),
@@ -1505,7 +1508,6 @@ export function DreamScene() {
     return () => {
       Object.values(mats).forEach((m) => m.dispose());
       dreamTextures.stone.dispose();
-      dreamTextures.floor.dispose();
     };
   }, [mats, dreamTextures]);
 
