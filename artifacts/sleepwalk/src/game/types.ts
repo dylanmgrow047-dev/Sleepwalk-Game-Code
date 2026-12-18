@@ -115,6 +115,8 @@ export interface DreamPickup {
   id: string;
   itemId: ItemId;
   position: Vec3;
+  rotationY?: number;
+  placement?: 'floor' | 'shelf' | 'hover';
   collected: boolean;
   roomId: string;
 }

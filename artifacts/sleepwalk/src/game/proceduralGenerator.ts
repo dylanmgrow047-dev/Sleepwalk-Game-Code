@@ -244,8 +244,8 @@ function buildAttempt(seed: number): GeneratedDream {
     'symbol_door',
     'trap_door',
   ];
-  // Dream 1 is the introductory Dream — keep 2 puzzle doors for fair pacing
-  const puzzleDoorTypes: DoorType[] = rng.shuffle(allPuzzleDoorTypes).slice(0, 2);
+  // 3 puzzle doors for rich Dream 1 exploration & challenge (validated softlock-free)
+  const puzzleDoorTypes: DoorType[] = rng.shuffle(allPuzzleDoorTypes).slice(0, 3);
 
   const gatedCandidates = rng.shuffle(
     eggRooms.filter((r) => parentMap.has(r.id) && r.depth >= 2),
@@ -292,14 +292,84 @@ function buildAttempt(seed: number): GeneratedDream {
   const safeFreeRooms = freeRooms.length > 0 ? freeRooms : [startRoom];
 
   const placeItemInRoom = (itemId: ItemId, room: DreamRoom, offsetX = 0, offsetZ = 0) => {
+    const isPuzzleOrKey =
+      itemId === 'thunderbolt' ||
+      itemId === 'candle' ||
+      itemId === 'small_angel_statue' ||
+      itemId === 'golden_sword' ||
+      itemId.startsWith('key_');
+
+    if (isPuzzleOrKey && !room.isCloud) {
+      // Stash puzzle items & keys naturally on a wall shelf or tucked on the floor near a corner!
+      const solidWalls: Dir[] = [];
+      if (!room.connections.north) solidWalls.push('north');
+      if (!room.connections.south) solidWalls.push('south');
+      if (!room.connections.east) solidWalls.push('east');
+      if (!room.connections.west) solidWalls.push('west');
+
+      const useShelf = solidWalls.length > 0 && rng.next() < 0.55;
+      if (useShelf) {
+        const dir = rng.pick(solidWalls);
+        const wallOff = CELL_SIZE / 2 - 0.72;
+        const along = (rng.next() - 0.5) * 4.5;
+        let px = room.center.x;
+        let pz = room.center.z;
+        let rotY = 0;
+        if (dir === 'north') {
+          px += along;
+          pz -= wallOff;
+          rotY = 0;
+        } else if (dir === 'south') {
+          px += along;
+          pz += wallOff;
+          rotY = Math.PI;
+        } else if (dir === 'east') {
+          px += wallOff;
+          pz += along;
+          rotY = -Math.PI / 2;
+        } else {
+          px -= wallOff;
+          pz += along;
+          rotY = Math.PI / 2;
+        }
+        pickups.push({
+          id: `pickup_${pickups.length}`,
+          itemId,
+          position: { x: px, y: room.elevation + 1.18, z: pz },
+          rotationY: rotY,
+          placement: 'shelf',
+          collected: false,
+          roomId: room.id,
+        });
+        return;
+      }
+
+      // Otherwise tuck on the floor near a room corner
+      const cx = (rng.next() < 0.5 ? -1 : 1) * (3.6 + rng.next() * 1.6);
+      const cz = (rng.next() < 0.5 ? -1 : 1) * (3.6 + rng.next() * 1.6);
+      pickups.push({
+        id: `pickup_${pickups.length}`,
+        itemId,
+        position: { x: room.center.x + cx, y: room.elevation + 0.22, z: room.center.z + cz },
+        rotationY: rng.next() * Math.PI * 2,
+        placement: 'floor',
+        collected: false,
+        roomId: room.id,
+      });
+      return;
+    }
+
+    // Powerup / Special items hover slightly with a mystical aura
     pickups.push({
       id: `pickup_${pickups.length}`,
       itemId,
       position: {
         x: room.center.x + offsetX,
-        y: room.elevation + 0.9,
+        y: room.elevation + 1.0,
         z: room.center.z + offsetZ,
       },
+      rotationY: 0,
+      placement: 'hover',
       collected: false,
       roomId: room.id,
     });

@@ -5,9 +5,11 @@ import { useGameStore } from './store';
 
 /**
  * Generates an animated canvas texture for the Bedroom TV.
- * Starts normal (sports, sitcom, news) and grows eerier as apartmentStage rises.
+ * Channels 0, 1, 2 are always normal late-night NYC broadcasts.
+ * Only when the Exit 8 "extra_tv_channel" anomaly is active (or on channel 3)
+ * does a single subtle, unsettling channel appear (a quiet empty corridor or your own room).
  */
-function useTvTexture(channel: number, stage: number) {
+function useTvTexture(channel: number, hasStrangeChannel: boolean) {
   const { canvas, ctx, texture } = useMemo(() => {
     const c = document.createElement('canvas');
     c.width = 256;
@@ -34,10 +36,10 @@ function useTvTexture(channel: number, stage: number) {
     ctx.fillStyle = '#0c0d12';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    const strange = stage >= 2 || channel === 3;
+    const effectiveChannel = hasStrangeChannel ? channel : channel % 3;
 
-    if (!strange && channel === 0) {
-      // Sports broadcast
+    if (effectiveChannel === 0) {
+      // Normal Sports broadcast
       ctx.fillStyle = '#1f5c2e';
       ctx.fillRect(0, 40, 256, 120);
       ctx.fillStyle = '#87b5e8';
@@ -58,8 +60,8 @@ function useTvTexture(channel: number, stage: number) {
       ctx.fillStyle = '#f5f0e0';
       ctx.font = 'bold 10px monospace';
       ctx.fillText('NY 14 - 12', 16, 24);
-    } else if (!strange && channel === 1) {
-      // Late night show
+    } else if (effectiveChannel === 1) {
+      // Normal Late-night talk show
       ctx.fillStyle = '#1d2238';
       ctx.fillRect(0, 0, 256, 160);
       ctx.fillStyle = '#3b2e4a';
@@ -72,8 +74,8 @@ function useTvTexture(channel: number, stage: number) {
       ctx.fill();
       ctx.fillStyle = 'rgba(255,215,130,0.25)';
       ctx.fillRect(18, 22, 64, 52);
-    } else if (!strange && channel === 2) {
-      // Weather / nocturnal news
+    } else if (effectiveChannel === 2) {
+      // Normal Weather / nocturnal news
       ctx.fillStyle = '#16243d';
       ctx.fillRect(0, 0, 256, 160);
       ctx.fillStyle = '#2d4b7a';
@@ -84,23 +86,24 @@ function useTvTexture(channel: number, stage: number) {
       ctx.font = '10px monospace';
       ctx.fillText('NEW YORK  41F  FOG', 16, 144);
     } else {
-      // Strange dream-bleed broadcast / static / staring eye
-      for (let i = 0; i < 140; i++) {
-        const v = Math.floor(Math.random() * 90);
-        ctx.fillStyle = stage >= 2 ? `rgb(${v + 40},${v},${v})` : `rgb(${v},${v},${v})`;
-        ctx.fillRect(Math.random() * 256, Math.random() * 160, 14, 3);
+      // Single subtle Exit 8-style extra channel: quiet grainy security-cam view of an empty sunlit stone arch / your own bedroom
+      ctx.fillStyle = '#1a1c22';
+      ctx.fillRect(0, 0, 256, 160);
+      // Perspective corridor walls
+      ctx.fillStyle = '#2e3038';
+      ctx.fillRect(68, 26, 120, 108);
+      ctx.fillStyle = '#0c0d12';
+      ctx.fillRect(104, 48, 48, 86);
+      // Subtle static grain
+      for (let i = 0; i < 45; i++) {
+        const v = 50 + Math.floor(Math.random() * 60);
+        ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
+        ctx.fillRect(Math.random() * 256, Math.random() * 160, 8, 2);
       }
-      ctx.save();
-      ctx.globalAlpha = 0.45 + Math.sin(t * 2.5) * 0.25;
-      ctx.fillStyle = stage >= 2 ? '#d94c4c' : '#e8dfd0';
-      ctx.beginPath();
-      ctx.ellipse(128, 80, 48, 22, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#07060a';
-      ctx.beginPath();
-      ctx.arc(128 + Math.sin(t) * 6, 80, 13, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      ctx.fillStyle = 'rgba(220,220,210,0.65)';
+      ctx.font = '9px monospace';
+      ctx.fillText('CH 00  APT 14B', 14, 20);
+      ctx.fillText('03:12:00', 194, 20);
     }
 
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
@@ -114,27 +117,54 @@ function useTvTexture(channel: number, stage: number) {
   return texture;
 }
 
+type ApartmentAnomaly =
+  | 'none'
+  | 'chair_turned'
+  | 'crooked_frame'
+  | 'stray_mug'
+  | 'hall_flicker'
+  | 'neighbor_watcher'
+  | 'extra_tv_channel'
+  | 'monastery_pebble';
+
 export function ApartmentScene() {
   const apartmentStage = useGameStore((s) => s.save.apartmentStage);
   const tvChannel = useGameStore((s) => s.save.tvChannel);
   const anomalySeed = useGameStore((s) => s.apartmentAnomalySeed);
-  const tvTexture = useTvTexture(tvChannel, apartmentStage);
   const flickerLightRef = useRef<THREE.PointLight>(null);
 
-  // Subtle randomized apartment anomalies that shift unpredictably between returns
+  // Exit 8-inspired subtlety: ~55% of visits are completely normal!
+  // The other ~45% introduce ONE subtle, uncanny difference so you double-take.
+  const activeAnomaly = useMemo<ApartmentAnomaly>(() => {
+    const roll = anomalySeed % 100;
+    if (roll < 55) return 'none';
+    const pool: ApartmentAnomaly[] = [
+      'chair_turned',
+      'crooked_frame',
+      'stray_mug',
+      'hall_flicker',
+      'neighbor_watcher',
+      'extra_tv_channel',
+      'monastery_pebble',
+    ];
+    return pool[Math.floor(anomalySeed / 100) % pool.length];
+  }, [anomalySeed]);
+
   const anomalies = useMemo(() => {
-    const s = anomalySeed;
     return {
-      chairFacingBed: s % 3 === 0,
-      crookedPainting: (s >> 1) % 2 === 1,
-      strayMugOnRug: (s >> 2) % 3 === 1,
-      flickeringHallLight: (s >> 3) % 3 === 0,
-      neighborWindowRow: ((s >> 4) % 5) - 2,
-      neighborWindowCol: ((s >> 5) % 5) - 2,
-      hasNeighborWatcher: apartmentStage >= 1 || s % 4 === 0,
-      monasteryPebble: apartmentStage >= 1 && (s >> 6) % 2 === 0,
+      chairFacingBed: activeAnomaly === 'chair_turned',
+      crookedPainting: activeAnomaly === 'crooked_frame',
+      strayMugOnRug: activeAnomaly === 'stray_mug',
+      flickeringHallLight: activeAnomaly === 'hall_flicker',
+      neighborWindowRow: ((anomalySeed >> 4) % 5) - 2,
+      neighborWindowCol: ((anomalySeed >> 5) % 5) - 2,
+      hasNeighborWatcher: activeAnomaly === 'neighbor_watcher',
+      extraTvChannel: activeAnomaly === 'extra_tv_channel',
+      monasteryPebble: activeAnomaly === 'monastery_pebble',
     };
-  }, [anomalySeed, apartmentStage]);
+  }, [activeAnomaly, anomalySeed]);
+
+  const tvTexture = useTvTexture(tvChannel, anomalies.extraTvChannel);
 
   useFrame(({ clock }) => {
     if (!flickerLightRef.current) return;

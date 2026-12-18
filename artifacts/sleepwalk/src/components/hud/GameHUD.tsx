@@ -1,50 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useGameStore } from '@/game/store';
-import type { EntityType, ItemId } from '@/game/types';
+import type { ItemId } from '@/game/types';
 import { EggIcon, MouthIcon } from './shared';
-
-function JumpscareVisage({ entity }: { entity: EntityType }) {
-  return (
-    <div className="absolute inset-0 flex items-center justify-center bg-[#090306]/85 animate-terror">
-      {entity === 'eye_spider' && (
-        <svg viewBox="0 0 320 220" className="w-[75vw] max-w-[680px] drop-shadow-[0_0_55px_rgba(220,20,36,0.9)]">
-          <ellipse cx="160" cy="110" rx="135" ry="78" fill="#f0e4d8" stroke="#4a0910" strokeWidth="6" />
-          <circle cx="160" cy="110" r="54" fill="#a81420" />
-          <circle cx="160" cy="110" r="26" fill="#070408" />
-          <circle cx="146" cy="96" r="8" fill="#fff5eb" opacity="0.85" />
-          <path d="M25 110 Q90 35 160 32 Q230 35 295 110" fill="none" stroke="#1b060a" strokeWidth="7" />
-          <path d="M25 110 Q90 185 160 188 Q230 185 295 110" fill="none" stroke="#1b060a" strokeWidth="7" />
-        </svg>
-      )}
-      {entity === 'stone_statue' && (
-        <svg viewBox="0 0 240 280" className="w-[55vw] max-w-[460px] drop-shadow-[0_0_45px_rgba(230,220,205,0.65)]">
-          <ellipse cx="120" cy="135" rx="88" ry="118" fill="#b8b2a6" stroke="#36322d" strokeWidth="5" />
-          <path d="M85 45 L110 95 L98 135 M155 55 L138 110 L165 155" stroke="#24201c" strokeWidth="4" fill="none" />
-          <ellipse cx="86" cy="110" rx="20" ry="12" fill="#0a080c" />
-          <ellipse cx="154" cy="110" rx="20" ry="12" fill="#0a080c" />
-          <circle cx="86" cy="110" r="4" fill="#fff4e0" />
-          <circle cx="154" cy="110" r="4" fill="#fff4e0" />
-          <ellipse cx="120" cy="190" rx="34" ry="44" fill="#080509" />
-        </svg>
-      )}
-      {entity === 'black_slug' && (
-        <svg viewBox="0 0 280 240" className="w-[65vw] max-w-[540px] drop-shadow-[0_0_50px_rgba(120,10,45,0.9)]">
-          <ellipse cx="140" cy="120" rx="115" ry="95" fill="#0d0912" stroke="#4f1229" strokeWidth="6" />
-          <ellipse cx="140" cy="128" rx="68" ry="52" fill="#030205" />
-          <path d="M84 102 L98 132 L112 96 L128 134 L142 94 L158 134 L172 96 L186 132 L198 102" fill="none" stroke="#d8c8be" strokeWidth="5" />
-        </svg>
-      )}
-      {(entity === 'cloud_man' || entity === 'hollow_monk') && (
-        <svg viewBox="0 0 240 280" className="w-[55vw] max-w-[460px] drop-shadow-[0_0_55px_rgba(220,230,245,0.45)]">
-          <path d="M40 270 Q35 60 120 25 Q205 60 200 270 Z" fill={entity === 'cloud_man' ? '#cfd8e6' : '#141016'} opacity="0.92" />
-          <ellipse cx="90" cy="125" rx="16" ry="22" fill="#050408" />
-          <ellipse cx="150" cy="125" rx="16" ry="22" fill="#050408" />
-          <ellipse cx="120" cy="195" rx="22" ry="34" fill="#050408" />
-        </svg>
-      )}
-    </div>
-  );
-}
 
 const QUICK_ITEMS: ItemId[] = ['black_skull', 'legged_fish', 'golden_arrow', 'crown_of_eyes'];
 
@@ -69,13 +26,10 @@ function terrorWord(t: number) {
 export function TerrorOverlays() {
   const terror = useGameStore((s) => s.terror);
   const flash = useGameStore((s) => s.jumpscareFlash);
-  const activeJumpscareEntity = useGameStore((s) => s.activeJumpscareEntity);
-  const activeJumpscareUntil = useGameStore((s) => s.activeJumpscareUntil);
   const fallFade = useGameStore((s) => s.fallFade);
   const invisibleUntil = useGameStore((s) => s.invisibleUntil);
-  const now = useNow(invisibleUntil > 0 || activeJumpscareUntil > 0);
+  const now = useNow(invisibleUntil > 0);
   const invisible = now < invisibleUntil;
-  const showJumpscare = !!activeJumpscareEntity && now < activeJumpscareUntil;
   const t = terror / 100;
   const vignette = 0.25 + t * 0.55;
   const crimson = Math.max(0, (t - 0.15) / 0.85);
@@ -100,9 +54,8 @@ export function TerrorOverlays() {
           UNSEEN — {Math.ceil((invisibleUntil - now) / 1000)}s
         </div>
       )}
-      {showJumpscare && activeJumpscareEntity && <JumpscareVisage entity={activeJumpscareEntity} />}
-      <div className="absolute inset-0 bg-[#f3e6d8]" style={{ opacity: flash * 0.55 }} />
-      <div className="absolute inset-0 bg-[#c0101c] mix-blend-multiply" style={{ opacity: flash * 0.5 }} />
+      <div className="absolute inset-0 bg-[#f3e6d8]" style={{ opacity: flash * 0.45 }} />
+      <div className="absolute inset-0 bg-[#c0101c] mix-blend-multiply" style={{ opacity: flash * 0.55 }} />
       <div className="absolute inset-0 bg-[#050407]" style={{ opacity: fallFade }} />
     </div>
   );

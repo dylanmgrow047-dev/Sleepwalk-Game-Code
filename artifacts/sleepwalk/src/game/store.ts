@@ -331,7 +331,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
     // Natural slow terror recovery when in Dream 1 and playing
     if (state.scene === 'dream1' && state.phase === 'playing' && state.terror > 0 && state.terror < 100) {
-      const recoveryRate = 1.05 + state.getItemCount('painting') * 0.3;
+      const recoveryRate = 0.65 + state.getItemCount('painting') * 0.25;
       updates.terror = Math.max(0, state.terror - recoveryRate * dt);
     }
     if (Object.keys(updates).length > 0) {
