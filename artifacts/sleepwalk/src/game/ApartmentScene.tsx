@@ -263,8 +263,8 @@ function createApartmentPaintingTexture(
 }
 
 /**
- * Uniform apartment wall with world-space scaled striped wallpaper so stripes stay
- * identically proportioned across every outer and interior wall regardless of length.
+ * Uniform apartment wall with per-face world-space scaled striped wallpaper so stripes stay
+ * identically proportioned across every wide wall face AND every thin doorway end-cap.
  */
 function UniformWall({
   position,
@@ -276,24 +276,40 @@ function UniformWall({
   baseWallpaper: THREE.CanvasTexture;
 }) {
   const [w, h, d] = size;
-  const tex = useMemo(() => {
-    const clone = baseWallpaper.clone();
-    clone.wrapS = THREE.RepeatWrapping;
-    clone.wrapT = THREE.RepeatWrapping;
-    const span = Math.max(w, d);
-    clone.repeat.set(span / 0.72, h / 3.8);
-    clone.needsUpdate = true;
-    return clone;
+
+  const { materials, textures } = useMemo(() => {
+    const makeTex = (rx: number, ry: number) => {
+      const c = baseWallpaper.clone();
+      c.wrapS = THREE.RepeatWrapping;
+      c.wrapT = THREE.RepeatWrapping;
+      c.repeat.set(Math.max(0.1, rx), Math.max(0.1, ry));
+      c.needsUpdate = true;
+      return c;
+    };
+
+    const texX = makeTex(d / 0.72, h / 3.8);
+    const texZ = makeTex(w / 0.72, h / 3.8);
+    const matX = new THREE.MeshStandardMaterial({ map: texX, roughness: 0.88 });
+    const matZ = new THREE.MeshStandardMaterial({ map: texZ, roughness: 0.88 });
+    const matCap = new THREE.MeshStandardMaterial({ color: '#d4cbb8', roughness: 0.9 });
+
+    return {
+      materials: [matX, matX, matCap, matCap, matZ, matZ],
+      textures: [texX, texZ],
+    };
   }, [baseWallpaper, w, h, d]);
 
   useEffect(() => {
-    return () => tex.dispose();
-  }, [tex]);
+    return () => {
+      textures.forEach((t) => t.dispose());
+      const uniqueMats = new Set(materials);
+      uniqueMats.forEach((m) => m.dispose());
+    };
+  }, [materials, textures]);
 
   return (
-    <mesh position={position}>
+    <mesh position={position} material={materials}>
       <boxGeometry args={size} />
-      <meshStandardMaterial map={tex} roughness={0.88} />
     </mesh>
   );
 }
@@ -568,13 +584,17 @@ export function ApartmentScene() {
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
         </mesh>
 
-        {/* Bedroom / Hallway divider baseboards (both faces, clear of doorway z in [-1.6, 1.6]) */}
+        {/* Bedroom / Hallway divider baseboards (both faces + exposed doorway end-caps) */}
         <mesh position={[-0.17, 0.1, -4.7]}>
           <boxGeometry args={[0.06, 0.2, 6.2]} />
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
         </mesh>
         <mesh position={[0.17, 0.1, -4.7]}>
           <boxGeometry args={[0.06, 0.2, 6.2]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        <mesh position={[0, 0.1, -1.58]}>
+          <boxGeometry args={[0.4, 0.2, 0.06]} />
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
         </mesh>
         <mesh position={[-0.17, 0.1, 4.7]}>
@@ -585,14 +605,22 @@ export function ApartmentScene() {
           <boxGeometry args={[0.06, 0.2, 6.2]} />
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
         </mesh>
+        <mesh position={[0, 0.1, 1.58]}>
+          <boxGeometry args={[0.4, 0.2, 0.06]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
 
-        {/* Bathroom partition baseboards (both faces, clear of doorway x in [4.15, 6.4]) */}
+        {/* Bathroom partition baseboards (both faces + exposed doorway end-caps) */}
         <mesh position={[3.83, 0.1, -5.15]}>
           <boxGeometry args={[0.06, 0.2, 5.3]} />
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
         </mesh>
         <mesh position={[4.17, 0.1, -5.15]}>
           <boxGeometry args={[0.06, 0.2, 5.3]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        <mesh position={[4, 0.1, -2.48]}>
+          <boxGeometry args={[0.4, 0.2, 0.06]} />
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
         </mesh>
         <mesh position={[7.6, 0.1, -2.67]}>
@@ -603,8 +631,12 @@ export function ApartmentScene() {
           <boxGeometry args={[2.4, 0.2, 0.06]} />
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
         </mesh>
+        <mesh position={[6.38, 0.1, -2.5]}>
+          <boxGeometry args={[0.06, 0.2, 0.4]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
 
-        {/* Empty Room partition baseboards (both faces, clear of doorway x in [3.65, 6.0]) */}
+        {/* Empty Room partition baseboards (both faces + exposed doorway end-caps) */}
         <mesh position={[3.33, 0.1, 5.15]}>
           <boxGeometry args={[0.06, 0.2, 5.3]} />
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
@@ -613,12 +645,20 @@ export function ApartmentScene() {
           <boxGeometry args={[0.06, 0.2, 5.3]} />
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
         </mesh>
+        <mesh position={[3.5, 0.1, 2.48]}>
+          <boxGeometry args={[0.4, 0.2, 0.06]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
         <mesh position={[7.4, 0.1, 2.33]}>
           <boxGeometry args={[2.8, 0.2, 0.06]} />
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
         </mesh>
         <mesh position={[7.4, 0.1, 2.67]}>
           <boxGeometry args={[2.8, 0.2, 0.06]} />
+          <meshStandardMaterial color="#422d1f" roughness={0.75} />
+        </mesh>
+        <mesh position={[5.98, 0.1, 2.5]}>
+          <boxGeometry args={[0.06, 0.2, 0.4]} />
           <meshStandardMaterial color="#422d1f" roughness={0.75} />
         </mesh>
       </group>
