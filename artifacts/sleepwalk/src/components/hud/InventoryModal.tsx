@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useGameStore } from '@/game/store';
+import { CHARM_CATALOG, useGameStore } from '@/game/store';
 import type { ItemCategory } from '@/game/types';
 
 const GROUPS: [ItemCategory, string][] = [
@@ -12,6 +12,7 @@ const GROUPS: [ItemCategory, string][] = [
 export function InventoryModal() {
   const phase = useGameStore((s) => s.phase);
   const inventory = useGameStore((s) => s.inventory);
+  const save = useGameStore((s) => s.save);
   const setPhase = useGameStore((s) => s.setPhase);
   const useItem = useGameStore((s) => s.useItem);
   if (phase !== 'inventory') return null;
@@ -28,6 +29,39 @@ export function InventoryModal() {
             <kbd className="sw-kbd">Tab</kbd> CLOSE <X size={14} />
           </button>
         </div>
+
+        {/* Equipped Charms Bar (up to 3 permanent charms equipped via the Apartment Closet!) */}
+        <section className="mb-8 border border-[#e9e1cf]/12 bg-[#14121b]/70 p-4">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-hud text-[10px] tracking-[.4em] text-[#d8b86a]/80">
+              EQUIPPED CHARMS ({save.equippedCharms.length} / 3)
+            </h3>
+            <span className="font-hud text-[10px] tracking-[.25em] text-[#f5d47a]">
+              BANKED EGGS: {save.eggCurrency}
+            </span>
+          </div>
+          {save.equippedCharms.length === 0 ? (
+            <p className="font-dream italic text-sm text-[#e9e1cf]/50">
+              No charms equipped. Buy charms in the Dream Meadow Shop, then equip them from their paintings in your open Apartment Closet.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {save.equippedCharms.map((cid) => {
+                const c = CHARM_CATALOG[cid];
+                return (
+                  <div key={cid} className="border border-[#d8b86a]/30 bg-[#1a1724] p-3">
+                    <div className="font-display text-xs tracking-[.15em]" style={{ color: c.accent }}>
+                      {c.name}
+                    </div>
+                    <p className="font-hud text-[10px] text-[#e9e1cf]/60 mt-1 leading-relaxed">
+                      {c.description}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
 
         {inventory.length === 0 ? (
           <div className="py-20 text-center">

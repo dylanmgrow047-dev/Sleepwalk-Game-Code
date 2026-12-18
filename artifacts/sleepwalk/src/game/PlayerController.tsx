@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useKeyboardControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { useGameStore, ITEM_CATALOG } from './store';
+import { useGameStore, ITEM_CATALOG, CHARM_CATALOG, getCrownShopCost } from './store';
+import { MEADOW_SHOP_STATIONS } from './MeadowScene';
 import {
   buildApartmentColliders,
   buildDreamColliders,
@@ -82,6 +83,7 @@ export function PlayerController() {
 
   const scene = useGameStore((s) => s.scene);
   const dream = useGameStore((s) => s.dream);
+  const ownedCharmsCount = useGameStore((s) => s.save.ownedCharms.length);
 
   const posRef = useRef(new THREE.Vector3(-3.2, 0, 1.5));
   const velYRef = useRef(0);
@@ -97,15 +99,26 @@ export function PlayerController() {
 
   const colliders = useMemo(() => {
     if (scene === 'apartment') {
-      return buildApartmentColliders();
+      return buildApartmentColliders(ownedCharmsCount > 0);
+    }
+    if (scene === 'meadow') {
+      return {
+        walls: [
+          { minX: -28, maxX: 28, minY: 0, maxY: 6, minZ: -24, maxZ: -23 },
+          { minX: -28, maxX: 28, minY: 0, maxY: 6, minZ: 15, maxZ: 16 },
+          { minX: -28, maxX: -27, minY: 0, maxY: 6, minZ: -24, maxZ: 16 },
+          { minX: 27, maxX: 28, minY: 0, maxY: 6, minZ: -24, maxZ: 16 },
+        ],
+        floors: [{ minX: -32, maxX: 32, minY: -1, maxY: 0, minZ: -28, maxZ: 20 }],
+      };
     }
     if (dream) {
       return buildDreamColliders(dream);
     }
     return { walls: [], floors: [] };
-  }, [scene, dream]);
+  }, [scene, dream, ownedCharmsCount]);
 
-  // Reset player position when switching between Apartment and Dream 1 / Dream 2
+  // Reset player position when switching between Apartment, Meadow Shop, and Dreams
   useEffect(() => {
     if (scene === 'apartment') {
       posRef.current.set(-3.2, 0, 1.8);
@@ -113,9 +126,16 @@ export function PlayerController() {
       yawRef.current = Math.PI * 0.35;
       pitchRef.current = 0;
       velYRef.current = 0;
+    } else if (scene === 'meadow') {
+      posRef.current.set(0, 0, 4.5);
+      lastSafePosRef.current.set(0, 0, 4.5);
+      yawRef.current = 0;
+      pitchRef.current = 0;
+      velYRef.current = 0;
     } else if ((scene === 'dream1' || scene === 'dream2') && dream) {
-      posRef.current.set(dream.spawnPoint.x, 0, dream.spawnPoint.z);
-      lastSafePosRef.current.set(dream.spawnPoint.x, 0, dream.spawnPoint.z);
+      const startY = Math.max(0, dream.spawnPoint.y - 1.7);
+      posRef.current.set(dream.spawnPoint.x, startY, dream.spawnPoint.z);
+      lastSafePosRef.current.set(dream.spawnPoint.x, startY, dream.spawnPoint.z);
       yawRef.current = 0;
       pitchRef.current = 0;
       velYRef.current = 0;
@@ -172,6 +192,8 @@ export function PlayerController() {
         interactActionRef.current?.();
       } else if (e.code === 'KeyX') {
         st.activateCrownOfEyes();
+      } else if (e.code === 'KeyQ') {
+        st.activateBlackSkullCharm();
       }
     };
 
@@ -219,7 +241,8 @@ export function PlayerController() {
 
     const controls = getControls();
     const crouching = controls.crouch;
-    const speedBoost = now < state.speedBoostUntil ? 1.55 : 1.0;
+    const hasWindstep = (state.scene === 'dream1' || state.scene === 'dream2') && state.hasCharmEquipped('charm_windstep');
+    const speedBoost = (now < state.speedBoostUntil ? 1.55 : 1.0) * (hasWindstep ? 1.2 : 1.0);
     const sprinting = controls.sprint && !crouching;
 
     const moveSpeed = (crouching ? 2.4 : sprinting ? 7.2 : 4.5) * speedBoost;
@@ -256,7 +279,7 @@ export function PlayerController() {
     );
 
     if (controls.jump && groundedRef.current) {
-      velYRef.current = JUMP_VEL;
+      velYRef.current = hasWindstep ? JUMP_VEL * 1.15 : JUMP_VEL;
       groundedRef.current = false;
     }
 
@@ -420,44 +443,102 @@ export function PlayerController() {
         },
       );
 
-      // Unlocked Apartment Hub Boons (appear after your first Dream run / escape!)
-      if (state.save.apartmentStage >= 1 && !state.hasItem('glass_eye')) {
-        checkTarget(
-          5.6,
-          0.65,
-          5.4,
-          2.8,
-          {
-            label: 'Take Glass Eye',
-            sublabel: 'Start your next Dream run with X-Ray vision',
-            keyHint: 'E',
-            actionId: 'boon_glass_eye',
-          },
-          () => {
-            state.claimApartmentBoon('glass_eye');
-            audioEngine.playPickup(false);
-          },
-        );
+      // Open Apartment Charm Closet Paintings — equip/unequip up to 3 Charms!
+      if (state.save.ownedCharms.length > 0) {
+        const closetSlots: [number, number, number][] = [
+          [1.8 - 1.2, 1.8, 9.8 + 1.84],
+          [1.8, 1.8, 9.8 + 1.84],
+          [1.8 + 1.2, 1.8, 9.8 + 1.84],
+          [1.8 - 2.04, 1.8, 9.8 + 0.2],
+          [1.8 + 2.04, 1.8, 9.8 + 0.2],
+        ];
+        state.save.ownedCharms.forEach((cid, idx) => {
+          const [cx, cy, cz] = closetSlots[idx % closetSlots.length];
+          const def = CHARM_CATALOG[cid];
+          const isEq = state.save.equippedCharms.includes(cid);
+          checkTarget(
+            cx,
+            cy,
+            cz,
+            2.9,
+            {
+              label: isEq ? `Unequip ${def.name}` : `Equip ${def.name}`,
+              sublabel: `${def.description} (${state.save.equippedCharms.length}/3 equipped)`,
+              keyHint: 'E',
+              actionId: `closet_${cid}`,
+            },
+            () => {
+              state.toggleEquipCharm(cid);
+              audioEngine.playPickup(false);
+            },
+          );
+        });
+      }
+    } else if (state.scene === 'meadow') {
+      // Dream Meadow Shop Paintings — buy Crown of Eyes (5 Eggs -> upgrades) & permanent Charms!
+      for (const st of MEADOW_SHOP_STATIONS) {
+        if (st.kind === 'crown') {
+          const cost = getCrownShopCost(state.save.unlockedCrownOfEyes, state.save.crownLevel);
+          checkTarget(
+            st.position[0],
+            2.0,
+            st.position[2],
+            4.0,
+            {
+              label: state.save.unlockedCrownOfEyes
+                ? `Upgrade Crown of Eyes (Lv ${state.save.crownLevel + 1})`
+                : 'Buy Crown of Eyes',
+              sublabel: `Cost: ${cost} Dream Eggs (You have ${state.save.eggCurrency})`,
+              keyHint: 'E',
+              actionId: st.id,
+            },
+            () => {
+              if (state.buyCrownOfEyes()) {
+                audioEngine.playPickup(true);
+              }
+            },
+          );
+        } else if (st.charmId) {
+          const def = CHARM_CATALOG[st.charmId];
+          const owned = state.save.ownedCharms.includes(st.charmId);
+          checkTarget(
+            st.position[0],
+            2.0,
+            st.position[2],
+            4.0,
+            {
+              label: owned ? `${def.name} (Owned)` : `Buy ${def.name}`,
+              sublabel: owned
+                ? 'Equip from its painting inside your open Apartment Closet'
+                : `${def.description} — Cost: ${def.cost} Eggs`,
+              keyHint: 'E',
+              actionId: st.id,
+            },
+            () => {
+              if (state.buyCharm(st.charmId!)) {
+                audioEngine.playPickup(true);
+              }
+            },
+          );
+        }
       }
 
-      if (state.save.apartmentStage >= 2 && !state.hasItem('black_skull')) {
-        checkTarget(
-          -7.2,
-          0.88,
-          -3.55,
-          2.8,
-          {
-            label: 'Take Black Skull',
-            sublabel: 'Start your next Dream run with entity banishment',
-            keyHint: 'E',
-            actionId: 'boon_black_skull',
-          },
-          () => {
-            state.claimApartmentBoon('black_skull');
-            audioEngine.playPickup(false);
-          },
-        );
-      }
+      // Wake-Up Archway behind player
+      checkTarget(
+        0,
+        1.8,
+        9,
+        3.6,
+        {
+          label: 'Wake Up Now',
+          sublabel: 'Return to Apartment 14B',
+          keyHint: 'E',
+          actionId: 'meadow_wake',
+        },
+        () => {
+          state.leaveMeadow();
+        },
+      );
     } else if ((state.scene === 'dream1' || state.scene === 'dream2') && state.dream) {
       // Pickups
       for (const p of state.dream.pickups) {
@@ -507,13 +588,13 @@ export function PlayerController() {
         );
       }
 
-      // Floor Mouths (shared across ALL Dreams!)
+      // Floor Mouths (shared across ALL Dreams & all vertical floors!)
       for (const m of state.dream.mouths) {
         if (m.fed) continue;
         const hasEgg = state.hasItem('egg');
         checkTarget(
           m.position.x,
-          0.45,
+          m.position.y + 0.45,
           m.position.z,
           3.4,
           {

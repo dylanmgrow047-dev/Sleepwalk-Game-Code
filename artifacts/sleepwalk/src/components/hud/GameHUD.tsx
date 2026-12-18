@@ -75,12 +75,16 @@ export function GameHUD() {
   if (s.phase !== 'playing') return null;
 
   const inDream = s.scene === 'dream1' || s.scene === 'dream2';
+  const inMeadow = s.scene === 'meadow';
   const isDream2 = s.scene === 'dream2';
   const prompt = s.interactPrompt;
   const eggsCarried = s.inventory.find((i) => i.id === 'egg')?.count ?? 0;
   const showTerror = inDream || s.terror > 0;
-  const quick = QUICK_ITEMS.filter((id) => id !== 'crown_of_eyes' && s.inventory.some((i) => i.id === id));
-  const hasCrown = s.inventory.some((i) => i.id === 'crown_of_eyes') || s.save.unlockedCrownOfEyes;
+  const quick = QUICK_ITEMS.filter((id) => id !== 'crown_of_eyes' && id !== 'black_skull' && s.inventory.some((i) => i.id === id));
+  const hasCrown = s.save.unlockedCrownOfEyes;
+  const hasSkullCharm = s.save.equippedCharms.includes('charm_black_skull');
+  const skullCd = s.blackSkullCooldownUntil > now ? Math.ceil((s.blackSkullCooldownUntil - now) / 1000) : 0;
+  const meadowLeft = inMeadow && s.meadowExpiresAt > now ? Math.ceil((s.meadowExpiresAt - now) / 1000) : 0;
   const crownCd = s.invisibilityCooldownUntil > now && s.invisibleUntil <= now ? Math.ceil((s.invisibilityCooldownUntil - now) / 1000) : 0;
   const crownActive = s.invisibleUntil > now;
   const tPct = Math.round(s.terror);
@@ -135,13 +139,25 @@ export function GameHUD() {
               </div>
             )}
           </div>
+        ) : inMeadow ? (
+          <div className="space-y-1.5">
+            <div className="font-display text-xs tracking-[.35em] text-[#f0d47d]">THE DREAM MEADOW</div>
+            <div className="font-hud text-xs tracking-[.25em] text-[#e9e1cf]/85">
+              BANKED DREAM EGGS: <span className="text-[#f5d47a]">{s.save.eggCurrency}</span>
+            </div>
+            <div className="font-dream italic text-sm text-[#e9e1cf]/70">
+              Waking in {meadowLeft}s — inspect paintings to buy permanent upgrades.
+            </div>
+          </div>
         ) : (
           <div>
             <div className="text-[10px] tracking-[.4em] text-[#e9e1cf]/55">APT 14B — NEW YORK</div>
             <div className="font-dream italic text-base text-[#e9e1cf]/55 mt-1">
-              {s.save.runsAttempted > 0
-                ? "You're still tired."
-                : "You're feeling tired... you should rest."}
+              {s.save.ownedCharms.length > 0
+                ? `Your closet is open (${s.save.equippedCharms.length}/3 charms equipped) · ${s.save.eggCurrency} Eggs banked.`
+                : s.save.runsAttempted > 0
+                  ? `You're still tired. (${s.save.eggCurrency} Dream Eggs banked)`
+                  : "You're feeling tired... you should rest."}
             </div>
           </div>
         )}
@@ -179,14 +195,23 @@ export function GameHUD() {
             </button>
           );
         })}
-        {hasCrown && (
+        {hasCrown && inDream && (
           <button data-testid="button-crown" onClick={() => s.activateCrownOfEyes()}
             className="pointer-events-auto flex flex-col items-center gap-1 px-3 py-2 bg-[#0b0a0e]/50 border transition-colors"
             style={{ borderColor: crownActive ? 'rgba(216,184,106,.8)' : 'rgba(233,225,207,.12)' }}>
             <span className={`text-[10px] tracking-wider uppercase ${crownActive ? 'shimmer-gold' : ''}`}>
-              Crown of Eyes {crownActive ? '· active' : crownCd ? `· ${crownCd}s` : '· ready'}
+              Crown Lv.{s.save.crownLevel} {crownActive ? '· active' : crownCd ? `· ${crownCd}s` : '· ready'}
             </span>
             <kbd className="sw-kbd text-[9px]">X</kbd>
+          </button>
+        )}
+        {hasSkullCharm && inDream && (
+          <button data-testid="button-skull-charm" onClick={() => s.activateBlackSkullCharm()}
+            className="pointer-events-auto flex flex-col items-center gap-1 px-3 py-2 bg-[#0b0a0e]/50 border border-[#e04f5f]/40 hover:border-[#e04f5f] transition-colors">
+            <span className="text-[10px] tracking-wider uppercase text-[#f09ca5]">
+              Black Skull {skullCd ? `· ${skullCd}s` : '· ready'}
+            </span>
+            <kbd className="sw-kbd text-[9px]">Q</kbd>
           </button>
         )}
         <button data-testid="button-open-inventory" onClick={() => s.setPhase('inventory')}

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { useGameStore } from './store';
+import { CHARM_ORDER, useGameStore } from './store';
+import { createShopPaintingTexture } from './MeadowScene';
 import {
   createBathroomTileTexture,
   createFurnitureWoodTexture,
@@ -326,7 +327,10 @@ type ApartmentAnomaly =
 
 export function ApartmentScene() {
   const apartmentStage = useGameStore((s) => s.save.apartmentStage);
+  const ownedCharms = useGameStore((s) => s.save.ownedCharms);
+  const equippedCharms = useGameStore((s) => s.save.equippedCharms);
   const tvChannel = useGameStore((s) => s.save.tvChannel);
+  const closetOpen = ownedCharms.length > 0;
   const anomalySeed = useGameStore((s) => s.apartmentAnomalySeed);
   const flickerLightRef = useRef<THREE.PointLight>(null);
   const ceilingFanRef = useRef<THREE.Group>(null);
@@ -371,6 +375,20 @@ export function ApartmentScene() {
       doorway: createApartmentPaintingTexture('doorway', apartmentStage),
     };
   }, [apartmentStage]);
+
+  const charmTextures = useMemo(() => {
+    const map: Record<string, THREE.CanvasTexture> = {};
+    for (const cid of CHARM_ORDER) {
+      map[cid] = createShopPaintingTexture(cid);
+    }
+    return map;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      Object.values(charmTextures).forEach((t) => t.dispose());
+    };
+  }, [charmTextures]);
 
   const surfaceTextures = useMemo(() => {
     return {
@@ -549,9 +567,17 @@ export function ApartmentScene() {
         <meshStandardMaterial color="#d4cec3" roughness={0.95} />
       </mesh>
 
-      {/* Uniform Striped Wallpaper Outer Walls (North, South, East, West) */}
+      {/* Uniform Striped Wallpaper Outer Walls (North, South split for openable Charm Closet, East, West) */}
       <UniformWall position={[0, 1.9, -8]} size={[18, 3.8, 0.4]} baseWallpaper={surfaceTextures.wallpaper} />
-      <UniformWall position={[0, 1.9, 8]} size={[18, 3.8, 0.4]} baseWallpaper={surfaceTextures.wallpaper} />
+      {closetOpen ? (
+        <>
+          <UniformWall position={[-4.1, 1.9, 8]} size={[9.8, 3.8, 0.4]} baseWallpaper={surfaceTextures.wallpaper} />
+          <UniformWall position={[5.9, 1.9, 8]} size={[6.2, 3.8, 0.4]} baseWallpaper={surfaceTextures.wallpaper} />
+          <UniformWall position={[1.8, 3.3, 8]} size={[2.0, 1.0, 0.4]} baseWallpaper={surfaceTextures.wallpaper} />
+        </>
+      ) : (
+        <UniformWall position={[0, 1.9, 8]} size={[18, 3.8, 0.4]} baseWallpaper={surfaceTextures.wallpaper} />
+      )}
       <UniformWall position={[9, 1.9, 0]} size={[0.4, 3.8, 16]} baseWallpaper={surfaceTextures.wallpaper} />
 
       {/* West Wall with large NYC Window — same uniform striped wallpaper */}
@@ -1077,26 +1103,103 @@ export function ApartmentScene() {
         </group>
       </group>
 
-      {/* Stylized Paneled Closet opposite kitchen (South-Center) */}
-      <group position={[1.8, 1.35, 7.6]}>
-        <mesh>
-          <boxGeometry args={[2.08, 2.74, 0.26]} />
-          <meshStandardMaterial color="#4f3728" roughness={0.78} />
-        </mesh>
-        {[-0.48, 0.48].map((px, i) => (
-          <mesh key={i} position={[px, 0, -0.14]}>
-            <boxGeometry args={[0.76, 2.24, 0.05]} />
+      {/* Openable Paneled Charm Closet opposite kitchen (South-Center, x=1.8, z=7.6) */}
+      <group position={[1.8, 0, 7.6]}>
+        {/* Left & Right swinging closet doors — swing wide open once you own any Charm! */}
+        <group position={[-1.02, 1.35, 0]} rotation={[0, closetOpen ? -1.85 : 0, 0]}>
+          <mesh position={[0.51, 0, 0]}>
+            <boxGeometry args={[1.02, 2.74, 0.12]} />
+            <meshStandardMaterial color="#4f3728" roughness={0.78} />
+          </mesh>
+          <mesh position={[0.51, 0, -0.07]}>
+            <boxGeometry args={[0.74, 2.24, 0.04]} />
             <meshStandardMaterial color="#3d2a1e" roughness={0.82} />
           </mesh>
-        ))}
-        <mesh position={[-0.14, -0.05, -0.2]}>
-          <sphereGeometry args={[0.075, 10, 10]} />
-          <meshStandardMaterial color="#d4b05c" metalness={0.7} roughness={0.28} />
-        </mesh>
-        <mesh position={[0.14, -0.05, -0.2]}>
-          <sphereGeometry args={[0.075, 10, 10]} />
-          <meshStandardMaterial color="#d4b05c" metalness={0.7} roughness={0.28} />
-        </mesh>
+          <mesh position={[0.88, -0.05, -0.11]}>
+            <sphereGeometry args={[0.07, 10, 10]} />
+            <meshStandardMaterial color="#d4b05c" metalness={0.7} roughness={0.28} />
+          </mesh>
+        </group>
+        <group position={[1.02, 1.35, 0]} rotation={[0, closetOpen ? 1.85 : 0, 0]}>
+          <mesh position={[-0.51, 0, 0]}>
+            <boxGeometry args={[1.02, 2.74, 0.12]} />
+            <meshStandardMaterial color="#4f3728" roughness={0.78} />
+          </mesh>
+          <mesh position={[-0.51, 0, -0.07]}>
+            <boxGeometry args={[0.74, 2.24, 0.04]} />
+            <meshStandardMaterial color="#3d2a1e" roughness={0.82} />
+          </mesh>
+          <mesh position={[-0.88, -0.05, -0.11]}>
+            <sphereGeometry args={[0.07, 10, 10]} />
+            <meshStandardMaterial color="#d4b05c" metalness={0.7} roughness={0.28} />
+          </mesh>
+        </group>
+
+        {/* Walk-In Charm Painting Gallery Room behind the open closet doors! */}
+        {closetOpen && (
+          <group position={[0, 0, 2.2]}>
+            {/* Floor & Ceiling */}
+            <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[4.4, 4.0]} />
+              <meshStandardMaterial color="#453022" roughness={0.82} />
+            </mesh>
+            <mesh position={[0, 3.4, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[4.4, 4.0]} />
+              <meshStandardMaterial color="#3b291d" roughness={0.9} />
+            </mesh>
+            {/* Cedar-lined gallery walls */}
+            <mesh position={[0, 1.7, 2.0]}>
+              <boxGeometry args={[4.4, 3.4, 0.2]} />
+              <meshStandardMaterial color="#38251a" roughness={0.86} />
+            </mesh>
+            <mesh position={[-2.2, 1.7, 0]}>
+              <boxGeometry args={[0.2, 3.4, 4.0]} />
+              <meshStandardMaterial color="#38251a" roughness={0.86} />
+            </mesh>
+            <mesh position={[2.2, 1.7, 0]}>
+              <boxGeometry args={[0.2, 3.4, 4.0]} />
+              <meshStandardMaterial color="#38251a" roughness={0.86} />
+            </mesh>
+            {/* Warm gallery ceiling light */}
+            <mesh position={[0, 3.3, 0]}>
+              <sphereGeometry args={[0.16, 10, 8]} />
+              <meshStandardMaterial color="#fff0c8" emissive="#f0bc68" emissiveIntensity={1.4} />
+            </mesh>
+            <pointLight position={[0, 2.9, 0]} intensity={7} distance={7} color="#ffd89e" decay={2} />
+
+            {/* One Framed Painting for EACH owned Charm! Glowing gold border = Equipped! */}
+            {ownedCharms.map((cid, idx) => {
+              const isEq = equippedCharms.includes(cid);
+              // Arrange up to 5 paintings around the 3 gallery walls cleanly
+              const slots: { pos: [number, number, number]; rotY: number }[] = [
+                { pos: [-1.2, 1.8, 1.84], rotY: Math.PI },
+                { pos: [0, 1.8, 1.84], rotY: Math.PI },
+                { pos: [1.2, 1.8, 1.84], rotY: Math.PI },
+                { pos: [-2.04, 1.8, 0.2], rotY: Math.PI / 2 },
+                { pos: [2.04, 1.8, 0.2], rotY: -Math.PI / 2 },
+              ];
+              const slot = slots[idx % slots.length];
+              return (
+                <group key={cid} position={slot.pos} rotation={[0, slot.rotY, 0]}>
+                  <mesh>
+                    <boxGeometry args={[0.96, 1.24, 0.08]} />
+                    <meshStandardMaterial
+                      color={isEq ? '#f0c859' : '#634d39'}
+                      emissive={isEq ? '#c49424' : '#000000'}
+                      emissiveIntensity={isEq ? 0.65 : 0}
+                      metalness={0.45}
+                      roughness={0.4}
+                    />
+                  </mesh>
+                  <mesh position={[0, 0, 0.05]}>
+                    <planeGeometry args={[0.78, 1.04]} />
+                    <meshStandardMaterial map={charmTextures[cid]} roughness={0.65} />
+                  </mesh>
+                </group>
+              );
+            })}
+          </group>
+        )}
       </group>
 
       {/* === BATHROOM (North-East) — Full quirky Hello Neighbor-style bathroom! === */}
@@ -1317,41 +1420,6 @@ export function ApartmentScene() {
           <meshStandardMaterial color="#d4b05c" metalness={0.7} roughness={0.28} />
         </mesh>
       </group>
-
-      {/* Persistent Apartment Hub Unlocks — appear as you progress and can be picked up before sleeping! */}
-      {apartmentStage >= 1 && (
-        <group position={[5.6, 0.52, 5.4]}>
-          {/* Small wooden display stool in Empty Room holding unlocked Glass Eye */}
-          <mesh position={[0, -0.26, 0]}>
-            <cylinderGeometry args={[0.28, 0.34, 0.52, 10]} />
-            <meshStandardMaterial color="#4a3122" roughness={0.78} />
-          </mesh>
-          <mesh position={[0, 0.16, 0]}>
-            <sphereGeometry args={[0.18, 12, 10]} />
-            <meshStandardMaterial color="#e8f7fc" emissive="#4eb8d9" emissiveIntensity={0.65} roughness={0.15} />
-          </mesh>
-          <mesh position={[0, 0.16, 0.15]}>
-            <sphereGeometry args={[0.07, 8, 8]} />
-            <meshBasicMaterial color="#10364a" />
-          </mesh>
-        </group>
-      )}
-
-      {apartmentStage >= 2 && (
-        <group position={[-7.2, 0.88, -3.55]}>
-          {/* Unlocked Black Skull resting on the Bedroom nightstand */}
-          <mesh>
-            <sphereGeometry args={[0.16, 10, 10]} />
-            <meshStandardMaterial color="#1f1b24" emissive="#6e2230" emissiveIntensity={0.45} roughness={0.4} />
-          </mesh>
-          {[-0.06, 0.06].map((ex, i) => (
-            <mesh key={i} position={[ex, 0.03, 0.13]}>
-              <sphereGeometry args={[0.035, 6, 6]} />
-              <meshBasicMaterial color="#ff5964" />
-            </mesh>
-          ))}
-        </group>
-      )}
 
       {apartmentStage >= 2 && (
         <group position={[8.65, 1.5, 5.0]}>

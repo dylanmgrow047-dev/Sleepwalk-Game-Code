@@ -1,4 +1,20 @@
-export type GameScene = 'apartment' | 'dream1' | 'dream2';
+export type GameScene = 'apartment' | 'meadow' | 'dream1' | 'dream2';
+
+export type CharmId =
+  | 'charm_black_skull'
+  | 'charm_calm_canvas'
+  | 'charm_windstep'
+  | 'charm_third_eye'
+  | 'charm_whisper_bell';
+
+export interface CharmDefinition {
+  id: CharmId;
+  name: string;
+  description: string;
+  cost: number;
+  color: string;
+  accent: string;
+}
 
 export type GamePhase =
   | 'title'
@@ -80,7 +96,11 @@ export type RoomType =
   | 'mouth_room'
   | 'puzzle_room'
   | 'chest_room'
-  | 'exit_room';
+  | 'exit_room'
+  | 'stairwell_up'
+  | 'stairwell_down'
+  | 'catacomb'
+  | 'belfry';
 
 export interface Vec3 {
   x: number;
@@ -103,6 +123,7 @@ export interface DreamRoom {
   id: string;
   type: RoomType;
   gridX: number;
+  gridY?: number; // 0 = lower cloister/catacomb, 1 = main monastery, 2 = upper belfry
   gridZ: number;
   elevation: number;
   center: Vec3;
@@ -112,6 +133,8 @@ export interface DreamRoom {
     south?: string;
     east?: string;
     west?: string;
+    up?: string;
+    down?: string;
   };
   isCloud?: boolean;
   depth: number;
@@ -218,6 +241,9 @@ export interface PersistentSave {
   apartmentStage: number; // 0 = normal, 1 = subtle shifts, 2 = dream bleed, 3 = deep anomaly
   unlockedCrownOfEyes: boolean;
   crownLevel: number;
+  eggCurrency: number; // persistent Dream Eggs spendable in the Meadow Shop
+  ownedCharms: CharmId[];
+  equippedCharms: CharmId[]; // max 3 equipped via the Apartment Charm Closet paintings
   totalEggsFed: number;
   discoveredEntities: EntityType[];
   tvChannel: number;

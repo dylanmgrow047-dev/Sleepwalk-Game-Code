@@ -55,8 +55,8 @@ const DIRS: { dir: Dir; opp: Dir; dx: number; dz: number }[] = [
   { dir: 'west', opp: 'east', dx: -1, dz: 0 },
 ];
 
-function coordKey(gx: number, gz: number) {
-  return `${gx},${gz}`;
+function coordKey(gx: number, gz: number, gy = 0) {
+  return `${gx},${gy},${gz}`;
 }
 
 /**
@@ -75,21 +75,21 @@ export function generateDream1(baseSeed?: number): GeneratedDream {
 
 function buildAttempt(seed: number): GeneratedDream {
   const rng = new SeededRNG(seed);
-  const targetRooms = 17;
+  const targetRooms = 21;
 
   const roomsMap = new Map<string, DreamRoom>();
   const rooms: DreamRoom[] = [];
   const parentMap = new Map<string, string>();
   const childrenMap = new Map<string, string[]>();
 
-  const createRoom = (gx: number, gz: number, depth: number, type: RoomType = 'hallway'): DreamRoom => {
+  const createRoom = (gx: number, gy: number, gz: number, depth: number, type: RoomType = 'hallway'): DreamRoom => {
     const id = `room_${rooms.length}`;
-    // Subtle verticality in the Cloud Monastery — gentle steps up as you branch out
-    const elevation = 0;
+    const elevation = gy * WALL_HEIGHT;
     const room: DreamRoom = {
       id,
       type,
       gridX: gx,
+      gridY: gy,
       gridZ: gz,
       elevation,
       center: { x: gx * CELL_SIZE, y: elevation, z: gz * CELL_SIZE },
@@ -98,36 +98,72 @@ function buildAttempt(seed: number): GeneratedDream {
       isCloud: false,
       depth,
     };
-    roomsMap.set(coordKey(gx, gz), room);
+    roomsMap.set(coordKey(gx, gz, gy), room);
     rooms.push(room);
     childrenMap.set(id, []);
     return room;
   };
 
-  const startRoom = createRoom(0, 0, 0, 'start');
+  // Start on Floor 1 (Main Meteora Monastery Courtyard, elevation = 6.0m) so player can climb UP to Belfries (Floor 2) OR descend DOWN to Catacombs (Floor 0)!
+  const startRoom = createRoom(0, 1, 0, 0, 'start');
   const frontier: DreamRoom[] = [startRoom];
+  let stairCountUp = 0;
+  let stairCountDown = 0;
 
-  // Build spanning tree with branching arms
+  // Spelunky-style 3D multi-level chunk growth across Floor 0 (Catacombs), Floor 1 (Main Monastery), and Floor 2 (Upper Belfries)
   while (rooms.length < targetRooms && frontier.length > 0) {
-    const parent = rng.next() < 0.65 ? frontier[frontier.length - 1] : rng.pick(frontier);
-    const shuffledDirs = rng.shuffle(DIRS);
+    const parent = rng.next() < 0.62 ? frontier[frontier.length - 1] : rng.pick(frontier);
+    const py = parent.gridY ?? 1;
     let expanded = false;
 
-    for (const d of shuffledDirs) {
-      const nx = parent.gridX + d.dx;
-      const nz = parent.gridZ + d.dz;
-      // Keep labyrinth within a compact 7x7 bounding grid
-      if (Math.abs(nx) > 3 || Math.abs(nz) > 3) continue;
-      if (roomsMap.has(coordKey(nx, nz))) continue;
+    // Encourage 2 vertical stairwell connections down to Floor 0 and 2 up to Floor 2!
+    const tryVertical =
+      parent.id !== startRoom.id &&
+      !parent.connections.up &&
+      !parent.connections.down &&
+      ((py === 1 && stairCountDown < 2 && rooms.length >= 4 && rng.next() < 0.36) ||
+        (py === 1 && stairCountUp < 2 && rooms.length >= 5 && rng.next() < 0.36));
 
-      const child = createRoom(nx, nz, parent.depth + 1, 'hallway');
-      parent.connections[d.dir] = child.id;
-      child.connections[d.opp] = parent.id;
-      parentMap.set(child.id, parent.id);
-      childrenMap.get(parent.id)!.push(child.id);
-      frontier.push(child);
-      expanded = true;
-      break;
+    if (tryVertical) {
+      const goUp = stairCountUp <= stairCountDown && py < 2;
+      const ny = goUp ? py + 1 : py - 1;
+      if (ny >= 0 && ny <= 2 && !roomsMap.has(coordKey(parent.gridX, parent.gridZ, ny))) {
+        const child = createRoom(parent.gridX, ny, parent.gridZ, parent.depth + 1, goUp ? 'stairwell_down' : 'stairwell_up');
+        if (goUp) {
+          parent.connections.up = child.id;
+          child.connections.down = parent.id;
+          parent.type = 'stairwell_up';
+          stairCountUp++;
+        } else {
+          parent.connections.down = child.id;
+          child.connections.up = parent.id;
+          parent.type = 'stairwell_down';
+          stairCountDown++;
+        }
+        parentMap.set(child.id, parent.id);
+        childrenMap.get(parent.id)!.push(child.id);
+        frontier.push(child);
+        expanded = true;
+      }
+    }
+
+    if (!expanded) {
+      const shuffledDirs = rng.shuffle(DIRS);
+      for (const d of shuffledDirs) {
+        const nx = parent.gridX + d.dx;
+        const nz = parent.gridZ + d.dz;
+        if (Math.abs(nx) > 2 || Math.abs(nz) > 2) continue;
+        if (roomsMap.has(coordKey(nx, nz, py))) continue;
+
+        const child = createRoom(nx, py, nz, parent.depth + 1, py === 0 ? 'catacomb' : py === 2 ? 'belfry' : 'hallway');
+        parent.connections[d.dir] = child.id;
+        child.connections[d.opp] = parent.id;
+        parentMap.set(child.id, parent.id);
+        childrenMap.get(parent.id)!.push(child.id);
+        frontier.push(child);
+        expanded = true;
+        break;
+      }
     }
 
     if (!expanded) {
@@ -136,18 +172,19 @@ function buildAttempt(seed: number): GeneratedDream {
     }
   }
 
-  // Compute subtree sizes so we can pick clean puzzle-gated branches without loops bypassing them
+  const isStairRoom = (r: DreamRoom) => !!(r.connections.up || r.connections.down);
   const nonStart = rooms.filter((r) => r.id !== startRoom.id);
-  const byDepthDesc = [...nonStart].sort((a, b) => b.depth - a.depth);
+  const nonStairNonStart = nonStart.filter((r) => !isStairRoom(r));
+  const byDepthDesc = [...nonStairNonStart].sort((a, b) => b.depth - a.depth);
 
-  // Assign Exit Room at the deepest leaf
-  const exitRoom = byDepthDesc[0];
+  // Assign Exit Room at a deep non-stairwell room
+  const exitRoom = byDepthDesc[0] ?? nonStart[0];
   exitRoom.type = 'exit_room';
 
-  // Pick 3 Egg Rooms well-spread apart
-  const usedIds = new Set<string>([startRoom.id, exitRoom.id]);
+  // Pick 3 Egg Rooms well-spread across floors!
+  const usedIds = new Set<string>([startRoom.id, exitRoom.id, ...nonStart.filter(isStairRoom).map((r) => r.id)]);
   const eggRooms: DreamRoom[] = [];
-  for (const r of rng.shuffle(nonStart)) {
+  for (const r of rng.shuffle(nonStairNonStart)) {
     if (usedIds.has(r.id)) continue;
     if (r.depth >= 2 && eggRooms.length < 3) {
       r.type = 'egg_room';
@@ -156,16 +193,16 @@ function buildAttempt(seed: number): GeneratedDream {
     }
   }
   while (eggRooms.length < 3) {
-    const r = nonStart.find((x) => !usedIds.has(x.id));
+    const r = nonStairNonStart.find((x) => !usedIds.has(x.id));
     if (!r) break;
     r.type = 'egg_room';
     usedIds.add(r.id);
     eggRooms.push(r);
   }
 
-  // Pick 3 Mouth Rooms
+  // Pick 3 Floor Mouth Rooms
   const mouthRooms: DreamRoom[] = [];
-  for (const r of rng.shuffle(nonStart)) {
+  for (const r of rng.shuffle(nonStairNonStart)) {
     if (usedIds.has(r.id)) continue;
     if (mouthRooms.length < 3) {
       r.type = 'mouth_room';
@@ -174,9 +211,9 @@ function buildAttempt(seed: number): GeneratedDream {
     }
   }
 
-  // Pick 2 Statue Gallery rooms (for Small Angel Statue + Stone Statue entity paranoia)
+  // Pick 2 Statue Gallery rooms
   const statueRooms: DreamRoom[] = [];
-  for (const r of rng.shuffle(nonStart)) {
+  for (const r of rng.shuffle(nonStairNonStart)) {
     if (usedIds.has(r.id)) continue;
     if (statueRooms.length < 2) {
       r.type = 'statue_gallery';
@@ -185,11 +222,11 @@ function buildAttempt(seed: number): GeneratedDream {
     }
   }
 
-  // Pick 2 Cloud Bridge rooms (open floating cloud platforms!)
+  // Pick 2 Meteora Cloud Cliff Bridges (only on Floor 1 or Floor 2 so they span high above the clouds!)
   const cloudRooms: DreamRoom[] = [];
-  for (const r of rng.shuffle(nonStart)) {
+  for (const r of rng.shuffle(nonStairNonStart)) {
     if (usedIds.has(r.id)) continue;
-    if (cloudRooms.length < 2) {
+    if ((r.gridY ?? 1) >= 1 && cloudRooms.length < 2) {
       r.type = 'cloud_bridge';
       r.isCloud = true;
       usedIds.add(r.id);
@@ -199,7 +236,7 @@ function buildAttempt(seed: number): GeneratedDream {
 
   // Pick 2 Chest Rooms
   const chestRooms: DreamRoom[] = [];
-  for (const r of rng.shuffle(nonStart)) {
+  for (const r of rng.shuffle(nonStairNonStart)) {
     if (usedIds.has(r.id)) continue;
     if (chestRooms.length < 2) {
       r.type = 'chest_room';
@@ -208,10 +245,11 @@ function buildAttempt(seed: number): GeneratedDream {
     }
   }
 
-  // Remaining rooms become grand_hall or hallway
-  for (const r of nonStart) {
+  // Remaining rooms become grand_hall, catacomb (Floor 0), belfry (Floor 2), or hallway
+  for (const r of nonStairNonStart) {
     if (!usedIds.has(r.id)) {
-      r.type = rng.next() < 0.5 ? 'grand_hall' : 'hallway';
+      const gy = r.gridY ?? 1;
+      r.type = gy === 0 ? 'catacomb' : gy === 2 ? 'belfry' : rng.next() < 0.5 ? 'grand_hall' : 'hallway';
       usedIds.add(r.id);
     }
   }
@@ -248,7 +286,11 @@ function buildAttempt(seed: number): GeneratedDream {
   const puzzleDoorTypes: DoorType[] = rng.shuffle(allPuzzleDoorTypes).slice(0, 3);
 
   const gatedCandidates = rng.shuffle(
-    eggRooms.filter((r) => parentMap.has(r.id) && r.depth >= 2),
+    eggRooms.filter((r) => {
+      if (!parentMap.has(r.id) || r.depth < 2 || isStairRoom(r)) return false;
+      const p = rooms.find((x) => x.id === parentMap.get(r.id));
+      return !!p && p.elevation === r.elevation && !isStairRoom(p);
+    }),
   );
 
   const getDoorTransform = (from: DreamRoom, to: DreamRoom) => {
@@ -481,11 +523,12 @@ function buildAttempt(seed: number): GeneratedDream {
     { color: 'gold', key: 'key_gold' },
     { color: 'emerald', key: 'key_emerald' },
   ];
+  // Roguelike in-run chest rewards (Crown of Eyes & Black Skull are now Meadow Shop / Charm unlocks!)
   const chestRewards: ItemId[] = rng.shuffle([
-    'crown_of_eyes',
-    'black_skull',
     'legged_fish',
     'golden_arrow',
+    'glass_eye',
+    'rusted_compass',
   ]);
 
   const chests: DreamChest[] = chestColors.map((cc, idx) => {
@@ -716,15 +759,64 @@ export function buildDreamColliders(dream: GeneratedDream): { walls: AABB[]; flo
       continue;
     }
 
-    // Solid monastery floor
-    floors.push({
-      minX: x - half,
-      maxX: x + half,
-      minY: y - 1,
-      maxY: y,
-      minZ: z - half,
-      maxZ: z + half,
-    });
+    // Solid floor (or open stairwell cutout when room connects downward to a lower stairwell!)
+    if (room.connections.down) {
+      // 4 perimeter walkways around the open central stairwell shaft (x in [-5.0, +5.0], z in [-4.0, +5.2])
+      floors.push(
+        { minX: x - half, maxX: x + half, minY: y - 1, maxY: y, minZ: z - half, maxZ: z - 4.0 }, // North landing (where Flight 2 arrives!)
+        { minX: x - half, maxX: x + half, minY: y - 1, maxY: y, minZ: z + 5.2, maxZ: z + half }, // South walkway
+        { minX: x - half, maxX: x - 5.0, minY: y - 1, maxY: y, minZ: z - 4.0, maxZ: z + 5.2 }, // West walkway
+        { minX: x + 5.0, maxX: x + half, minY: y - 1, maxY: y, minZ: z - 4.0, maxZ: z + 5.2 }, // East walkway
+      );
+    } else {
+      floors.push({
+        minX: x - half,
+        maxX: x + half,
+        minY: y - 1,
+        maxY: y,
+        minZ: z - half,
+        maxZ: z + half,
+      });
+    }
+
+    // Walkable 2-flight switchback stone stairwell climbing from y -> y + WALL_HEIGHT (6.0m) in 16 steps!
+    if (room.connections.up) {
+      // Flight 1 (West side, climbing North -> South from z = -3.6 to z = +2.8)
+      for (let s = 0; s < 8; s++) {
+        const stepTop = y + (s + 1) * 0.375;
+        const sz0 = z - 3.6 + s * 0.8;
+        floors.push({
+          minX: x - 4.8,
+          maxX: x - 1.6,
+          minY: y,
+          maxY: stepTop,
+          minZ: sz0,
+          maxZ: sz0 + 0.82,
+        });
+      }
+      // Mid-Landing (South side at y + 3.0)
+      floors.push({
+        minX: x - 4.8,
+        maxX: x + 4.8,
+        minY: y + 2.4,
+        maxY: y + 3.0,
+        minZ: z + 2.8,
+        maxZ: z + 5.0,
+      });
+      // Flight 2 (East side, climbing South -> North from z = +2.8 to z = -3.6, stepping flush onto upper North landing!)
+      for (let s = 0; s < 8; s++) {
+        const stepTop = y + 3.0 + (s + 1) * 0.375;
+        const sz1 = z + 2.8 - s * 0.8;
+        floors.push({
+          minX: x + 1.6,
+          maxX: x + 4.8,
+          minY: y + 2.4,
+          maxY: stepTop,
+          minZ: sz1 - 0.82,
+          maxZ: sz1,
+        });
+      }
+    }
 
     // Egg Room: 4-step walkable pyramidal/tiered monastery staircase up to raised Egg Altar (y = 1.2)
     if (room.type === 'egg_room') {
@@ -849,16 +941,28 @@ export function buildDreamColliders(dream: GeneratedDream): { walls: AABB[]; flo
  * Apartment Hub AABB colliders — small high-floor NYC apartment:
  * Bedroom, Kitchen, Bathroom, Closet, Empty Room.
  */
-export function buildApartmentColliders(): { walls: AABB[]; floors: AABB[] } {
+export function buildApartmentColliders(closetOpen = false): { walls: AABB[]; floors: AABB[] } {
   const floors: AABB[] = [
     { minX: -9, maxX: 9, minY: -1, maxY: 0, minZ: -8, maxZ: 8 },
   ];
+  if (closetOpen) {
+    floors.push({ minX: -0.5, maxX: 4.1, minY: -1, maxY: 0, minZ: 7.8, maxZ: 12.0 });
+  }
   const walls: AABB[] = [
     // Outer perimeter
     { minX: -9.3, maxX: -8.7, minY: 0, maxY: 4, minZ: -8, maxZ: 8 }, // West (window wall)
     { minX: 8.7, maxX: 9.3, minY: 0, maxY: 4, minZ: -8, maxZ: 8 },   // East (entrance wall)
     { minX: -9, maxX: 9, minY: 0, maxY: 4, minZ: -8.3, maxZ: -7.7 }, // North
-    { minX: -9, maxX: 9, minY: 0, maxY: 4, minZ: 7.7, maxZ: 8.3 },   // South
+    ...(closetOpen
+      ? [
+          { minX: -9, maxX: 0.78, minY: 0, maxY: 4, minZ: 7.7, maxZ: 8.3 }, // South West of open closet
+          { minX: 2.82, maxX: 9, minY: 0, maxY: 4, minZ: 7.7, maxZ: 8.3 },  // South East of open closet
+          // Walk-in Charm Closet Gallery room walls
+          { minX: -0.5, maxX: 4.1, minY: 0, maxY: 4, minZ: 11.6, maxZ: 12.1 }, // Back wall
+          { minX: -0.6, maxX: -0.2, minY: 0, maxY: 4, minZ: 7.8, maxZ: 11.9 }, // West wall
+          { minX: 3.8, maxX: 4.2, minY: 0, maxY: 4, minZ: 7.8, maxZ: 11.9 },  // East wall
+        ]
+      : [{ minX: -9, maxX: 9, minY: 0, maxY: 4, minZ: 7.7, maxZ: 8.3 }]), // South
 
     // Interior divider between Bedroom (west: x < 0) and Kitchen/Hall (east: x > 0) with doorway z in [-1.5, 1.5]
     { minX: -0.2, maxX: 0.2, minY: 0, maxY: 4, minZ: -8, maxZ: -1.6 },
@@ -1219,7 +1323,7 @@ function buildDream2Attempt(seed: number): GeneratedDream {
     'glass_eye',
     'rusted_compass',
     'distraction_bell',
-    'crown_of_eyes',
+    'golden_arrow',
   ]);
 
   const chests: DreamChest[] = chestColors.map((cc, idx) => {

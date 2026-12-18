@@ -23,18 +23,14 @@ interface EntityRuntime {
   isChasing: boolean;
 }
 
-function findRoomAt(rooms: DreamRoom[], x: number, z: number): DreamRoom | null {
+function findRoomAt(rooms: DreamRoom[], x: number, z: number, y?: number): DreamRoom | null {
   const half = CELL_SIZE / 2;
-  for (const r of rooms) {
-    if (Math.abs(x - r.center.x) <= half && Math.abs(z - r.center.z) <= half) {
-      return r;
-    }
-  }
-  // Fallback to closest room
   let best = rooms[0] ?? null;
   let bestD = Infinity;
   for (const r of rooms) {
-    const d = Math.hypot(x - r.center.x, z - r.center.z);
+    const insideXZ = Math.abs(x - r.center.x) <= half && Math.abs(z - r.center.z) <= half;
+    const dy = y !== undefined ? Math.abs(y - r.elevation) : 0;
+    const d = Math.hypot(x - r.center.x, z - r.center.z) + dy * 4.5 - (insideXZ ? 4 : 0);
     if (d < bestD) {
       bestD = d;
       best = r;
@@ -261,8 +257,8 @@ function EntityInstance({
     const dzToPlayer = playerPos.z - rt.pos.z;
     const dist = Math.hypot(dxToPlayer, dzToPlayer);
 
-    const entityRoom = findRoomAt(state.dream.rooms, rt.pos.x, rt.pos.z);
-    const playerRoom = findRoomAt(state.dream.rooms, playerPos.x, playerPos.z);
+    const entityRoom = findRoomAt(state.dream.rooms, rt.pos.x, rt.pos.z, rt.pos.y);
+    const playerRoom = findRoomAt(state.dream.rooms, playerPos.x, playerPos.z, playerPos.y - 1.5);
     const playerOnCloud = !!playerRoom?.isCloud;
 
     const t = clock.getElapsedTime();
@@ -396,8 +392,14 @@ function EntityInstance({
       rt.pos.z = resolved.z;
     }
 
+    // Smoothly track multi-floor vertical elevation when climbing/descending stairwells!
+    if (entityRoom) {
+      rt.pos.y = THREE.MathUtils.lerp(rt.pos.y, entityRoom.elevation, Math.min(1, dt * 3.2));
+    }
+
     const yBase =
-      spawn.type === 'eye_spider' || spawn.type === 'lantern_ghost'
+      rt.pos.y +
+      (spawn.type === 'eye_spider' || spawn.type === 'lantern_ghost'
         ? 2.1 + Math.sin(t * 3.2) * 0.35
         : spawn.type === 'black_slug'
           ? 1.7 + Math.sin(t * 2.1) * 0.28
@@ -405,7 +407,7 @@ function EntityInstance({
             ? Math.abs(Math.sin(t * (shouldChase ? 8.5 : 3.2))) * 0.72
             : spawn.type === 'cloud_man'
               ? 0.2 + Math.sin(t * 1.6) * 0.2
-              : 0;
+              : 0);
 
     groupRef.current.position.set(rt.pos.x, yBase, rt.pos.z);
 

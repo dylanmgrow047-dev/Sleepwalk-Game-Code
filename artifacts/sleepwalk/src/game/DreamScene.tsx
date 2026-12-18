@@ -417,14 +417,122 @@ function MonasteryRoomMesh({
 
   return (
     <group position={[room.center.x, room.center.y, room.center.z]}>
-      {/* Main Stone Floor */}
-      <mesh position={[0, -0.25, 0]} material={mats.floor}>
-        <boxGeometry args={[CELL_SIZE, 0.5, CELL_SIZE]} />
-      </mesh>
-      {/* Inlaid geometric monastery floor border */}
-      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.floorAccent}>
-        <ringGeometry args={[4.4, 4.85, 4]} />
-      </mesh>
+      {/* Meteora Limestone Cliff Spire plunging down into the sea of clouds beneath lower chunks! */}
+      {!room.connections.down && (
+        <group position={[0, -14.5, 0]}>
+          <mesh>
+            <cylinderGeometry args={[6.8, 3.6, 28, 8]} />
+            <meshStandardMaterial color="#6e6055" roughness={0.96} />
+          </mesh>
+          <mesh position={[2.8, 4.5, -2.2]} rotation={[0.08, 0.4, -0.06]}>
+            <cylinderGeometry args={[2.8, 1.8, 18, 7]} />
+            <meshStandardMaterial color="#5e5248" roughness={0.96} />
+          </mesh>
+        </group>
+      )}
+
+      {/* Main Stone Floor (with open central stairwell shaft if connected downward!) */}
+      {room.connections.down ? (
+        <group>
+          <mesh position={[0, -0.25, -5.5]} material={mats.floor}>
+            <boxGeometry args={[CELL_SIZE, 0.5, 3.0]} />
+          </mesh>
+          <mesh position={[0, -0.25, 6.1]} material={mats.floor}>
+            <boxGeometry args={[CELL_SIZE, 0.5, 1.8]} />
+          </mesh>
+          <mesh position={[-6.0, -0.25, 0.6]} material={mats.floor}>
+            <boxGeometry args={[2.0, 0.5, 9.2]} />
+          </mesh>
+          <mesh position={[6.0, -0.25, 0.6]} material={mats.floor}>
+            <boxGeometry args={[2.0, 0.5, 9.2]} />
+          </mesh>
+        </group>
+      ) : (
+        <>
+          <mesh position={[0, -0.25, 0]} material={mats.floor}>
+            <boxGeometry args={[CELL_SIZE, 0.5, CELL_SIZE]} />
+          </mesh>
+          {/* Inlaid geometric monastery floor border */}
+          <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.floorAccent}>
+            <ringGeometry args={[4.4, 4.85, 4]} />
+          </mesh>
+        </>
+      )}
+
+      {/* Walkable 2-Flight Switchback Meteora Stone Stairwell climbing to the floor above! */}
+      {room.connections.up && (
+        <group>
+          {/* Flight 1 (West side, climbing North -> South from z = -3.6 to z = +2.8) */}
+          {Array.from({ length: 8 }).map((_, s) => {
+            const stepTop = (s + 1) * 0.375;
+            const sz = -3.6 + s * 0.8 + 0.4;
+            return (
+              <mesh key={`f1_${s}`} position={[-3.2, stepTop / 2, sz]} material={mats.stoneTrim}>
+                <boxGeometry args={[3.2, stepTop, 0.82]} />
+              </mesh>
+            );
+          })}
+          {/* Mid-Landing (South side at y = 3.0) */}
+          <mesh position={[0, 2.7, 3.9]} material={mats.stone}>
+            <boxGeometry args={[9.6, 0.6, 2.2]} />
+          </mesh>
+          {/* Flight 2 (East side, climbing South -> North from z = +2.8 to z = -3.6) */}
+          {Array.from({ length: 8 }).map((_, s) => {
+            const stepTop = 3.0 + (s + 1) * 0.375;
+            const sz = 2.8 - s * 0.8 - 0.4;
+            return (
+              <mesh key={`f2_${s}`} position={[3.2, (stepTop + 2.4) / 2, sz]} material={mats.stoneTrim}>
+                <boxGeometry args={[3.2, stepTop - 2.4, 0.82]} />
+              </mesh>
+            );
+          })}
+          {/* Warm wooden monastery stairwell guide posts */}
+          {[-1.5, 1.5].map((px, pi) => (
+            <mesh key={pi} position={[px, 2.2, 2.8]}>
+              <cylinderGeometry args={[0.12, 0.14, 4.4, 8]} />
+              <meshStandardMaterial color="#5c3e28" roughness={0.82} />
+            </mesh>
+          ))}
+        </group>
+      )}
+
+      {/* Greek Meteora Terracotta Sloped Roof Eaves on Upper Belfry / Floor 2 Chunks */}
+      {!room.connections.up && (room.gridY === 2 || room.type === 'belfry' || room.type === 'egg_room') && (
+        <group position={[0, WALL_HEIGHT + 0.35, 0]}>
+          <mesh position={[0, 0.4, -half + 0.6]} rotation={[0.32, 0, 0]}>
+            <boxGeometry args={[CELL_SIZE + 1.2, 0.36, 2.6]} />
+            <meshStandardMaterial color="#a84b36" roughness={0.78} />
+          </mesh>
+          <mesh position={[0, 0.4, half - 0.6]} rotation={[-0.32, 0, 0]}>
+            <boxGeometry args={[CELL_SIZE + 1.2, 0.36, 2.6]} />
+            <meshStandardMaterial color="#a84b36" roughness={0.78} />
+          </mesh>
+          <mesh position={[-half + 0.6, 0.4, 0]} rotation={[0, 0, -0.32]}>
+            <boxGeometry args={[2.6, 0.36, CELL_SIZE + 1.2]} />
+            <meshStandardMaterial color="#a84b36" roughness={0.78} />
+          </mesh>
+          <mesh position={[half - 0.6, 0.4, 0]} rotation={[0, 0, 0.32]}>
+            <boxGeometry args={[2.6, 0.36, CELL_SIZE + 1.2]} />
+            <meshStandardMaterial color="#a84b36" roughness={0.78} />
+          </mesh>
+        </group>
+      )}
+
+      {/* Hanging Giant Bronze Monastery Bell in Upper Belfry Rooms */}
+      {room.type === 'belfry' && (
+        <group position={[0, WALL_HEIGHT - 1.4, 0]}>
+          <mesh position={[0, 0.85, 0]}>
+            <boxGeometry args={[3.4, 0.32, 0.32]} />
+            <meshStandardMaterial color="#4f3422" roughness={0.85} />
+          </mesh>
+          <mesh material={mats.gold}>
+            <coneGeometry args={[0.85, 1.3, 12]} />
+          </mesh>
+          <mesh position={[0, -0.68, 0]} material={mats.gold}>
+            <sphereGeometry args={[0.2, 8, 8]} />
+          </mesh>
+        </group>
+      )}
 
       {/* Vaulted Ceiling Ribs (open skylight between ribs lets ethereal clouds & sky shine in!) */}
       {[-half + 1.4, 0, half - 1.4].map((rz, i) => (

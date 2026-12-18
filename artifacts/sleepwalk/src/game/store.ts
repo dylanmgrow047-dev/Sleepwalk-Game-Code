@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import type {
+  CharmDefinition,
+  CharmId,
   EntityType,
   GamePhase,
   GameScene,
@@ -11,6 +13,62 @@ import type {
   ToastMessage,
   Vec3,
 } from './types';
+
+export const CHARM_CATALOG: Record<CharmId, CharmDefinition> = {
+  charm_black_skull: {
+    id: 'charm_black_skull',
+    name: 'Black Skull Charm',
+    description: 'Press Q to banish all entities for 16s at the cost of +15% Terror (35s cooldown).',
+    cost: 4,
+    color: '#241b29',
+    accent: '#e04f5f',
+  },
+  charm_calm_canvas: {
+    id: 'charm_calm_canvas',
+    name: 'Calm Canvas Charm',
+    description: 'Passively slows all Terror buildup by 25% and speeds up natural Terror recovery.',
+    cost: 3,
+    color: '#5a6e82',
+    accent: '#d8b86a',
+  },
+  charm_windstep: {
+    id: 'charm_windstep',
+    name: 'Windstep Charm',
+    description: 'Permanent +20% movement speed and higher jumps across every Dream run.',
+    cost: 3,
+    color: '#3f7a68',
+    accent: '#8ef0ce',
+  },
+  charm_third_eye: {
+    id: 'charm_third_eye',
+    name: 'Third Eye Charm',
+    description: 'Recharges the Crown of Eyes 35% faster and grants a brief X-ray pulse at run start.',
+    cost: 4,
+    color: '#513c75',
+    accent: '#89d8f5',
+  },
+  charm_whisper_bell: {
+    id: 'charm_whisper_bell',
+    name: 'Whispering Bell Charm',
+    description: 'Cuts footstep & sprint noise in half so sound-hunting entities struggle to hear you.',
+    cost: 3,
+    color: '#7a5c32',
+    accent: '#f5d47a',
+  },
+};
+
+export const CHARM_ORDER: CharmId[] = [
+  'charm_black_skull',
+  'charm_calm_canvas',
+  'charm_windstep',
+  'charm_third_eye',
+  'charm_whisper_bell',
+];
+
+export function getCrownShopCost(unlocked: boolean, level: number): number {
+  if (!unlocked) return 5;
+  return 4 + (level - 1) * 3; // Lv2 = 4, Lv3 = 7, Lv4 = 10...
+}
 
 const SAVE_KEY = 'sleepwalk_save_v1';
 
@@ -178,6 +236,9 @@ const DEFAULT_SAVE: PersistentSave = {
   apartmentStage: 0,
   unlockedCrownOfEyes: false,
   crownLevel: 1,
+  eggCurrency: 0,
+  ownedCharms: [],
+  equippedCharms: [],
   totalEggsFed: 0,
   discoveredEntities: [],
   tvChannel: 0,
@@ -215,6 +276,8 @@ export interface GameState {
   noiseLevel: number; // 0..1 for Hollow Monk detection
   invisibleUntil: number; // timestamp ms
   invisibilityCooldownUntil: number;
+  blackSkullCooldownUntil: number;
+  meadowExpiresAt: number;
   speedBoostUntil: number;
   entitiesBanishedUntil: number;
   cameraShake: number; // 0..1
@@ -274,6 +337,13 @@ export interface GameState {
   getItemCount: (itemId: ItemId) => number;
   useItem: (itemId: ItemId) => void;
   activateCrownOfEyes: () => void;
+  activateBlackSkullCharm: () => void;
+  hasCharmEquipped: (charmId: CharmId) => boolean;
+  buyCrownOfEyes: () => boolean;
+  buyCharm: (charmId: CharmId) => boolean;
+  toggleEquipCharm: (charmId: CharmId) => void;
+  enterMeadow: () => void;
+  leaveMeadow: () => void;
 
   // World interactions
   enterDream1: (dream: GeneratedDream) => void;
@@ -306,6 +376,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   noiseLevel: 0,
   invisibleUntil: 0,
   invisibilityCooldownUntil: 0,
+  blackSkullCooldownUntil: 0,
+  meadowExpiresAt: 0,
   speedBoostUntil: 0,
   entitiesBanishedUntil: 0,
   cameraShake: 0,
@@ -365,8 +437,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     let adjusted = amount;
     if (amount > 0) {
       const paintings = state.getItemCount('painting');
-      // Each painting slows terror buildup by 15% (capped at 60% reduction)
-      const factor = Math.max(0.4, 1 - paintings * 0.15);
+      const calmCharm = state.hasCharmEquipped('charm_calm_canvas') ? 0.25 : 0;
+      const factor = Math.max(0.35, 1 - paintings * 0.15 - calmCharm);
       adjusted = amount * factor;
     }
 
@@ -374,8 +446,12 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (next >= 100) {
       set({ terror: 100, phase: 'waking_up', jumpscareFlash: 1, cameraShake: 1 });
       setTimeout(() => {
-        get().returnToApartment('terror');
-      }, 2400);
+        if (get().save.eggCurrency > 0) {
+          get().enterMeadow();
+        } else {
+          get().returnToApartment('terror');
+        }
+      }, 2200);
     } else {
       set({ terror: next });
     }
@@ -395,8 +471,14 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
     // Natural slow terror recovery when in a Dream and playing
     if ((state.scene === 'dream1' || state.scene === 'dream2') && state.phase === 'playing' && state.terror > 0 && state.terror < 100) {
-      const recoveryRate = 0.65 + state.getItemCount('painting') * 0.25;
+      const calmBonus = state.hasCharmEquipped('charm_calm_canvas') ? 0.45 : 0;
+      const recoveryRate = 0.65 + state.getItemCount('painting') * 0.25 + calmBonus;
       updates.terror = Math.max(0, state.terror - recoveryRate * dt);
+    }
+    // Meadow shop countdown -> wake up in apartment when time runs out
+    if (state.scene === 'meadow' && state.phase === 'playing' && state.meadowExpiresAt > 0 && performance.now() >= state.meadowExpiresAt) {
+      get().leaveMeadow();
+      return;
     }
     if (Object.keys(updates).length > 0) {
       set(updates);
@@ -573,9 +655,9 @@ export const useGameStore = create<GameState>((set, get) => ({
   activateCrownOfEyes: () => {
     const state = get();
     if ((state.scene !== 'dream1' && state.scene !== 'dream2') || state.phase !== 'playing') return;
-    const hasCrown = state.hasItem('crown_of_eyes') || state.save.unlockedCrownOfEyes;
+    const hasCrown = state.save.unlockedCrownOfEyes;
     if (!hasCrown) {
-      state.pushToast('You have not found the Crown of Eyes yet.', 'normal');
+      state.pushToast('Buy the Crown of Eyes in the Dream Meadow Shop (5 Eggs).', 'normal');
       return;
     }
     const now = performance.now();
@@ -585,28 +667,183 @@ export const useGameStore = create<GameState>((set, get) => ({
       state.pushToast(`Crown of Eyes recharging (${left}s)...`, 'normal');
       return;
     }
-    const durationMs = 7000 + (state.save.crownLevel - 1) * 2000;
+    const durationMs = 7000 + (state.save.crownLevel - 1) * 2500;
+    const baseCd = state.hasCharmEquipped('charm_third_eye') ? 9000 : 14000;
     set({
       invisibleUntil: now + durationMs,
-      invisibilityCooldownUntil: now + durationMs + 14000,
+      invisibilityCooldownUntil: now + durationMs + baseCd,
     });
     state.pushToast(`Crown of Eyes active — Invisible for ${Math.round(durationMs / 1000)}s.`, 'discovery');
   },
 
+  activateBlackSkullCharm: () => {
+    const state = get();
+    if ((state.scene !== 'dream1' && state.scene !== 'dream2') || state.phase !== 'playing') return;
+    if (!state.hasCharmEquipped('charm_black_skull')) {
+      state.pushToast('Equip the Black Skull Charm in your Apartment Closet first.', 'normal');
+      return;
+    }
+    const now = performance.now();
+    if (now < state.blackSkullCooldownUntil) {
+      const left = Math.ceil((state.blackSkullCooldownUntil - now) / 1000);
+      state.pushToast(`Black Skull Charm recharging (${left}s)...`, 'normal');
+      return;
+    }
+    set({
+      entitiesBanishedUntil: now + 16000,
+      blackSkullCooldownUntil: now + 35000,
+      cameraShake: 0.9,
+    });
+    state.addTerror(15, 'black_skull');
+    state.pushToast('Black Skull Charm pulses — all entities banished for 16s! (+15% Terror)', 'warning');
+  },
+
+  hasCharmEquipped: (charmId) => get().save.equippedCharms.includes(charmId),
+
+  buyCrownOfEyes: () => {
+    const state = get();
+    const cost = getCrownShopCost(state.save.unlockedCrownOfEyes, state.save.crownLevel);
+    if (state.save.eggCurrency < cost) {
+      state.pushToast(`Need ${cost} Dream Eggs (you have ${state.save.eggCurrency}).`, 'warning');
+      return false;
+    }
+    const nextSave: PersistentSave = {
+      ...state.save,
+      eggCurrency: state.save.eggCurrency - cost,
+      unlockedCrownOfEyes: true,
+      crownLevel: state.save.unlockedCrownOfEyes ? state.save.crownLevel + 1 : 1,
+    };
+    persistSave(nextSave);
+    set({ save: nextSave });
+    state.pushToast(
+      state.save.unlockedCrownOfEyes
+        ? `Crown of Eyes upgraded to Level ${nextSave.crownLevel}!`
+        : 'Unlocked the Crown of Eyes! Press X during any Dream to turn invisible.',
+      'discovery',
+    );
+    return true;
+  },
+
+  buyCharm: (charmId) => {
+    const state = get();
+    const def = CHARM_CATALOG[charmId];
+    if (state.save.ownedCharms.includes(charmId)) {
+      state.pushToast(`You already own ${def.name}. Equip it in your Apartment Closet!`, 'normal');
+      return false;
+    }
+    if (state.save.eggCurrency < def.cost) {
+      state.pushToast(`Need ${def.cost} Dream Eggs (you have ${state.save.eggCurrency}).`, 'warning');
+      return false;
+    }
+    const nextOwned = [...state.save.ownedCharms, charmId];
+    // Auto-equip if under 3 slots so new players feel it right away, and can swap in the Apartment Closet!
+    const nextEquipped =
+      state.save.equippedCharms.length < 3
+        ? [...state.save.equippedCharms, charmId]
+        : state.save.equippedCharms;
+    const nextSave: PersistentSave = {
+      ...state.save,
+      eggCurrency: state.save.eggCurrency - def.cost,
+      ownedCharms: nextOwned,
+      equippedCharms: nextEquipped,
+    };
+    persistSave(nextSave);
+    set({ save: nextSave });
+    state.pushToast(
+      `Bought ${def.name}! Its painting has appeared in your open Apartment Closet.`,
+      'discovery',
+    );
+    return true;
+  },
+
+  toggleEquipCharm: (charmId) => {
+    const state = get();
+    if (!state.save.ownedCharms.includes(charmId)) return;
+    const def = CHARM_CATALOG[charmId];
+    const isEq = state.save.equippedCharms.includes(charmId);
+    let nextEquipped: CharmId[];
+    if (isEq) {
+      nextEquipped = state.save.equippedCharms.filter((c) => c !== charmId);
+      state.pushToast(`Unequipped ${def.name} (${nextEquipped.length}/3 slots used).`, 'normal');
+    } else {
+      if (state.save.equippedCharms.length >= 3) {
+        state.pushToast('All 3 Charm slots are full! Unequip another painting first.', 'warning');
+        return;
+      }
+      nextEquipped = [...state.save.equippedCharms, charmId];
+      state.pushToast(`Equipped ${def.name} (${nextEquipped.length}/3 slots used).`, 'discovery');
+    }
+    const nextSave: PersistentSave = {
+      ...state.save,
+      equippedCharms: nextEquipped,
+    };
+    persistSave(nextSave);
+    set({ save: nextSave });
+  },
+
+  enterMeadow: () => {
+    const state = get();
+    const nextSave: PersistentSave = {
+      ...state.save,
+      apartmentStage: Math.min(3, Math.max(state.save.apartmentStage, 1)),
+    };
+    persistSave(nextSave);
+    set({
+      save: nextSave,
+      scene: 'meadow',
+      phase: 'playing',
+      dream: null,
+      terror: 0,
+      jumpscareFlash: 0,
+      activeJumpscareEntity: null,
+      activeJumpscareUntil: 0,
+      cameraShake: 0,
+      fallFade: 0,
+      inventory: [],
+      carryOverItems: [],
+      eggsCollected: 0,
+      eggsFed: 0,
+      exitUnlocked: false,
+      activeSymbolDoorId: null,
+      discoveredSymbols: [],
+      fishGuideTarget: null,
+      glassEyeUntil: 0,
+      decoyPos: null,
+      decoyUntil: 0,
+      meadowExpiresAt: performance.now() + 45000,
+      interactPrompt: null,
+    });
+    get().pushToast(
+      `You drift into the Dream Meadow (${nextSave.eggCurrency} Dream Eggs). Inspect paintings to buy permanent upgrades before waking!`,
+      'discovery',
+    );
+  },
+
+  leaveMeadow: () => {
+    set({
+      scene: 'apartment',
+      phase: 'playing',
+      meadowExpiresAt: 0,
+      apartmentAnomalySeed: Math.floor(Math.random() * 10000),
+      interactPrompt: null,
+    });
+    get().pushToast('You wake up in Apartment 14B. Check the open closet to equip your Charms.', 'normal');
+  },
+
   enterDream1: (dream) => {
     const save = get().save;
-    const prevInv = get().inventory;
     const nextSave: PersistentSave = {
       ...save,
       runsAttempted: save.runsAttempted + 1,
     };
     persistSave(nextSave);
 
-    // Carry any special items claimed from the Apartment lobby!
-    const startInv: InventoryItem[] = prevInv.filter((i) => i.category === 'special');
-    if (nextSave.unlockedCrownOfEyes && !startInv.some((i) => i.id === 'crown_of_eyes')) {
+    // True roguelike run: fresh inventory! Only persistent Crown of Eyes & equipped Charms apply.
+    const startInv: InventoryItem[] = [];
+    if (nextSave.unlockedCrownOfEyes) {
       startInv.push({ ...ITEM_CATALOG.crown_of_eyes, count: 1 });
     }
+    const hasThirdEye = nextSave.equippedCharms.includes('charm_third_eye');
 
     set({
       save: nextSave,
@@ -623,11 +860,12 @@ export const useGameStore = create<GameState>((set, get) => ({
       activeSymbolDoorId: null,
       fishGuideTarget: null,
       fishGuideUntil: 0,
-      glassEyeUntil: 0,
+      glassEyeUntil: hasThirdEye ? performance.now() + 9000 : 0,
       decoyPos: null,
       decoyUntil: 0,
       invisibleUntil: 0,
       invisibilityCooldownUntil: 0,
+      blackSkullCooldownUntil: 0,
       speedBoostUntil: 0,
       entitiesBanishedUntil: 0,
       interactPrompt: null,
@@ -646,7 +884,8 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   enterDream2: (dream, carryOver = false) => {
     const save = get().save;
-    const carried = carryOver ? get().carryOverItems : get().inventory.filter((i) => i.category === 'special');
+    // Within a single continuous run (Dream I -> Dream II), keep in-run special items; fresh runs start clean!
+    const carried = carryOver ? get().carryOverItems : [];
     const nextSave: PersistentSave = {
       ...save,
       runsAttempted: carryOver ? save.runsAttempted : save.runsAttempted + 1,
@@ -657,6 +896,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (nextSave.unlockedCrownOfEyes && !startInv.some((i) => i.id === 'crown_of_eyes')) {
       startInv.push({ ...ITEM_CATALOG.crown_of_eyes, count: 1 });
     }
+    const hasThirdEye = nextSave.equippedCharms.includes('charm_third_eye');
 
     set({
       save: nextSave,
@@ -673,11 +913,12 @@ export const useGameStore = create<GameState>((set, get) => ({
       activeSymbolDoorId: null,
       fishGuideTarget: null,
       fishGuideUntil: 0,
-      glassEyeUntil: 0,
+      glassEyeUntil: hasThirdEye ? performance.now() + 9000 : 0,
       decoyPos: null,
       decoyUntil: 0,
       invisibleUntil: 0,
       invisibilityCooldownUntil: 0,
+      blackSkullCooldownUntil: 0,
       speedBoostUntil: 0,
       entitiesBanishedUntil: 0,
       interactPrompt: null,
@@ -778,13 +1019,22 @@ export const useGameStore = create<GameState>((set, get) => ({
       p.id === pickupId ? { ...p, collected: true } : p,
     );
     const isCore = pickup.itemId === 'egg' || pickup.itemId === 'spirit_bell';
+    let nextSave = state.save;
+    if (isCore) {
+      nextSave = { ...state.save, eggCurrency: state.save.eggCurrency + 1 };
+      persistSave(nextSave);
+    }
     set({
+      save: nextSave,
       dream: { ...state.dream, pickups: updatedPickups },
       eggsCollected: isCore ? state.eggsCollected + 1 : state.eggsCollected,
     });
     state.addItem(pickup.itemId, 1);
     const def = ITEM_CATALOG[pickup.itemId];
-    state.pushToast(`Picked up ${def.name}`, isCore ? 'discovery' : 'normal');
+    state.pushToast(
+      isCore ? `Picked up ${def.name} (+1 banked Dream Egg)` : `Picked up ${def.name}`,
+      isCore ? 'discovery' : 'normal',
+    );
   },
 
   openChest: (chestId) => {

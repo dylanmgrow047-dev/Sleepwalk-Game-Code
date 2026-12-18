@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import { KeyboardControls, type KeyboardControlsEntry } from '@react-three/drei';
 import { useGameStore } from './store';
 import { ApartmentScene } from './ApartmentScene';
+import { MeadowScene } from './MeadowScene';
 import { DreamScene } from './DreamScene';
 import { Dream2Scene } from './Dream2Scene';
 import { EntitySystem } from './EntitySystem';
@@ -34,6 +35,8 @@ export function GameCanvas() {
         >
           {scene === 'apartment' ? (
             <ApartmentScene />
+          ) : scene === 'meadow' ? (
+            <MeadowScene />
           ) : scene === 'dream2' ? (
             <Dream2Scene />
           ) : (

@@ -96,7 +96,7 @@ export function FloorMouthMesh({ mouth }: { mouth: DreamMouth }) {
   });
 
   return (
-    <group position={[mouth.position.x, 0, mouth.position.z]} rotation={[0, mouth.rotationY, 0]}>
+    <group position={[mouth.position.x, mouth.position.y, mouth.position.z]} rotation={[0, mouth.rotationY, 0]}>
       {/* Cracked floor stone crater rim bursting upward out of the ground */}
       {rubbleOffsets.map((rb, idx) => (
         <mesh
