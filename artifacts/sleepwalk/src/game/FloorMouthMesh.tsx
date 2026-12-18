@@ -97,27 +97,27 @@ export function FloorMouthMesh({ mouth }: { mouth: DreamMouth }) {
 
   return (
     <group position={[mouth.position.x, mouth.position.y, mouth.position.z]} rotation={[0, mouth.rotationY, 0]}>
-      {/* Cracked floor stone crater rim bursting upward out of the ground */}
+      {/* Cracked floor stone crater rim bursting flush out of the flagstones */}
       {rubbleOffsets.map((rb, idx) => (
         <mesh
           key={idx}
-          position={[rb.x, 0.16 * rb.scale, rb.z]}
+          position={[rb.x, 0.08 * rb.scale, rb.z]}
           rotation={[0.32, rb.rotY, -0.25]}
-          scale={[rb.scale, rb.scale * 0.75, rb.scale]}
+          scale={[rb.scale, rb.scale * 0.55, rb.scale]}
         >
           <dodecahedronGeometry args={[0.34, 0]} />
           <meshStandardMaterial ref={idx === 0 ? rimMatRef : undefined} color="#7a756e" roughness={0.92} />
         </mesh>
       ))}
 
-      {/* Deep dark gullet / pit sinking into the floor */}
-      <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      {/* Deep dark gullet / pit sinking directly into the floor */}
+      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[1.15, 20]} />
         <meshBasicMaterial color={mouth.fed ? '#33240a' : '#090205'} />
       </mesh>
 
-      {/* Rising sculpted floor-mouth lips & ring of crooked cartoon-horror teeth */}
-      <group ref={jawGroupRef} position={[0, 0.2, 0]}>
+      {/* Rising sculpted floor-mouth lips & ring of crooked teeth seated flush on floor */}
+      <group ref={jawGroupRef} position={[0, 0.05, 0]}>
         {/* Outer fleshy/stone upper & lower lip torus erupting upward */}
         <mesh rotation={[Math.PI / 2, 0, 0]} scale={[1.12, 0.92, 1.35]}>
           <torusGeometry args={[1.12, 0.28, 12, 24]} />

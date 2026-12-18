@@ -217,6 +217,8 @@ export interface GeneratedDream {
   symbolClues: SymbolClue[];
   entitySpawns: EntitySpawn[];
   selectedEntityTypes: EntityType[];
+  /** Edge keys (`"roomA|roomB"` sorted) with a low iron portcullis you crouch (C) under */
+  crouchEdges?: string[];
   spawnPoint: Vec3;
   exitDoorId: string;
 }

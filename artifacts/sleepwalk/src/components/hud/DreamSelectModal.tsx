@@ -22,7 +22,7 @@ export function DreamSelectModal() {
           Where do you drift tonight?
         </p>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8">
+        <div className="grid grid-cols-1 gap-4 mt-8">
           <button
             data-testid="button-dream-1"
             onClick={() => enterDream1(generateDream1())}
@@ -30,24 +30,10 @@ export function DreamSelectModal() {
           >
             <div className="font-hud text-[10px] tracking-[.35em] text-[#d8b86a]/80">DREAM I</div>
             <div className="font-display text-xl tracking-[.12em] mt-1 group-hover:text-[#f5dfa0]">
-              THE CLOUD MONASTERY
+              THE CLOUD CASTLE MONASTERY
             </div>
             <p className="font-dream text-base text-[#e9e1cf]/60 mt-2 leading-snug">
-              Alabaster arches floating above the clouds. Find 3 Dream Eggs and feed the 3 Mouths.
-            </p>
-          </button>
-
-          <button
-            data-testid="button-dream-2"
-            onClick={() => enterDream2(generateDream2())}
-            className="text-left p-5 border border-[#e9e1cf]/15 bg-[#141a1d]/80 hover:border-[#78d4c8]/75 hover:bg-[#192328] transition-all group"
-          >
-            <div className="font-hud text-[10px] tracking-[.35em] text-[#78d4c8]/85">DREAM II</div>
-            <div className="font-display text-xl tracking-[.12em] mt-1 group-hover:text-[#a8ebe2]">
-              THE SUNKEN ZEN GARDEN
-            </div>
-            <p className="font-dream text-base text-[#e9e1cf]/60 mt-2 leading-snug">
-              A twilight Japanese Zen garden drowning into flooded ghostly ruins. Find 3 Dream Eggs and feed the 3 Floor Mouths.
+              A gothic castle suspended above the clouds. Find 3 Dream Eggs and feed the 3 Floor Mouths.
             </p>
           </button>
         </div>

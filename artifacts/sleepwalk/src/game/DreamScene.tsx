@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameStore, ITEM_CATALOG } from './store';
 import { FloorMouthMesh, GlassEyeBeacons, ActiveUtilityProps } from './FloorMouthMesh';
+import { CastleChunkMesh, createCastleMaterials, type CastleMaterials } from './CastleAssets';
 import { CELL_SIZE, DOORWAY_WIDTH, WALL_HEIGHT, WALL_THICKNESS } from './proceduralGenerator';
 import { createMonasteryStoneTexture } from './textures';
 import type { DreamChest, DreamDoor, DreamMouth, DreamPickup, DreamRoom, SymbolClue } from './types';
@@ -33,10 +34,12 @@ interface SharedDreamMaterials {
  */
 function TerrorAtmosphereAndMaterials({
   mats,
+  castleMats,
   loomingRef,
   horrorGroupRef,
 }: {
   mats: SharedDreamMaterials;
+  castleMats: CastleMaterials;
   loomingRef: React.RefObject<THREE.Group | null>;
   horrorGroupRef: React.RefObject<THREE.Group | null>;
 }) {
@@ -97,14 +100,22 @@ function TerrorAtmosphereAndMaterials({
       ambLightRef.current.intensity = 0.7 - t * 0.15;
     }
 
-    // Imperatively shift shared architecture materials (zero React re-renders!)
-    lerpColorTo(mats.stone.color, '#e6dfd2', '#6b4348', Math.max(0, (t - 0.2) * 1.25));
-    lerpColorTo(mats.wallStone.color, '#e6dfd2', '#6b4348', Math.max(0, (t - 0.2) * 1.25));
-    lerpColorTo(mats.stoneTrim.color, '#c8beae', '#4a2b30', Math.max(0, (t - 0.2) * 1.25));
-    lerpColorTo(mats.floor.color, '#d8d0c2', '#57363b', Math.max(0, (t - 0.2) * 1.25));
+    // Imperatively shift shared architecture + brand-new gothic castle materials (0 React re-renders!)
+    const shift = Math.max(0, (t - 0.2) * 1.25);
+    lerpColorTo(mats.stone.color, '#e6dfd2', '#6b4348', shift);
+    lerpColorTo(mats.wallStone.color, '#e6dfd2', '#6b4348', shift);
+    lerpColorTo(mats.stoneTrim.color, '#c8beae', '#4a2b30', shift);
+    lerpColorTo(mats.floor.color, '#d8d0c2', '#57363b', shift);
     lerpColorTo(mats.cloud.color, '#f2f6fb', '#61252d', Math.max(0, (t - 0.25) * 1.35));
     lerpColorTo(mats.stainedGlass.emissive, '#a8c9eb', '#c9242d', Math.max(0, (t - 0.2) * 1.3));
     mats.stainedGlass.emissiveIntensity = 0.45 + t * 0.55;
+
+    lerpColorTo(castleMats.ashlarWall.color, '#b8b0a4', '#6b3a40', shift);
+    lerpColorTo(castleMats.carvedTrim.color, '#9c9284', '#522c33', shift);
+    lerpColorTo(castleMats.flagstoneFloor.color, '#a8a29c', '#543339', shift);
+    lerpColorTo(castleMats.cloud.color, '#ddd5e8', '#61252d', Math.max(0, (t - 0.25) * 1.35));
+    lerpColorTo(castleMats.lancetGlass.emissive, '#c8925a', '#cc202a', Math.max(0, (t - 0.2) * 1.3));
+    castleMats.lancetGlass.emissiveIntensity = 0.55 + t * 0.6;
 
     // Mouth shifts from pale stone -> crimson living flesh
     const fleshT = Math.max(0, Math.min(1, (terror - 15) / 60));
@@ -1753,44 +1764,57 @@ export function DreamScene() {
     [dreamTextures],
   );
 
+  const castleMats = useMemo(() => createCastleMaterials(), []);
+  const crouchEdgesSet = useMemo(() => new Set(dream?.crouchEdges ?? []), [dream?.crouchEdges]);
+
   useEffect(() => {
     return () => {
       Object.values(mats).forEach((m) => m.dispose());
       dreamTextures.stone.dispose();
+      castleMats.textures.forEach((tx) => tx.dispose());
+      castleMats.ashlarWall.dispose();
+      castleMats.carvedTrim.dispose();
+      castleMats.flagstoneFloor.dispose();
+      castleMats.vaultStone.dispose();
+      castleMats.darkBasalt.dispose();
+      castleMats.wroughtIron.dispose();
+      castleMats.oakWood.dispose();
+      castleMats.crimsonTapestry.dispose();
+      castleMats.lancetGlass.dispose();
+      castleMats.gildedBronze.dispose();
+      castleMats.cloud.dispose();
+      castleMats.distantTower.dispose();
+      castleMats.horrorEyeWhite.dispose();
+      castleMats.horrorArm.dispose();
     };
-  }, [mats, dreamTextures]);
+  }, [mats, dreamTextures, castleMats]);
 
   if (!dream) return null;
 
-  const half = CELL_SIZE / 2 - 0.38;
+  const half = CELL_SIZE / 2 - 0.48;
 
   return (
     <group>
       <TerrorAtmosphereAndMaterials
         mats={mats}
+        castleMats={castleMats}
         loomingRef={loomingRef}
         horrorGroupRef={horrorGroupRef}
       />
       <CloudSeaAndSpireHorizon mats={mats} loomingRef={loomingRef} />
 
-      {dream.rooms.map((room) => {
-        const gy = room.gridY ?? 0;
-        const hasRoomAbove = dream.rooms.some(
-          (other) => other.gridX === room.gridX && other.gridZ === room.gridZ && (other.gridY ?? 0) > gy,
-        );
-        const hasRoomBelow = dream.rooms.some(
-          (other) => other.gridX === room.gridX && other.gridZ === room.gridZ && (other.gridY ?? 0) < gy,
-        );
-        return (
-          <ChaliceChunkMesh
-            key={room.id}
-            room={room}
-            mats={mats}
-            hasRoomAbove={hasRoomAbove}
-            hasRoomBelow={hasRoomBelow}
-          />
-        );
-      })}
+      {dream.rooms.map((room) => (
+        <CastleChunkMesh
+          key={room.id}
+          room={room}
+          mats={castleMats}
+          cellSize={CELL_SIZE}
+          wallHeight={WALL_HEIGHT}
+          doorwayWidth={DOORWAY_WIDTH}
+          wallThickness={WALL_THICKNESS}
+          crouchEdges={crouchEdgesSet}
+        />
+      ))}
 
       {/* Unified Terror Wall Horrors group — toggled & faded imperatively in useFrame */}
       <group ref={horrorGroupRef} visible={false}>

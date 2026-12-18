@@ -28,13 +28,19 @@ const CROUCH_EYE = 1.05;
 const GRAVITY = 20;
 const JUMP_VEL = 7.4;
 
-function resolveHorizontal(pos: THREE.Vector3, nextX: number, nextZ: number, walls: AABB[]) {
+function resolveHorizontal(
+  pos: THREE.Vector3,
+  nextX: number,
+  nextZ: number,
+  walls: AABB[],
+  playerHeight = 1.72,
+) {
   let x = nextX;
   let z = nextZ;
 
   // Resolve X axis
   for (const w of walls) {
-    if (pos.y + 0.2 > w.maxY || pos.y + 1.6 < w.minY) continue;
+    if (pos.y + 0.2 > w.maxY || pos.y + playerHeight < w.minY) continue;
     if (
       x + PLAYER_RADIUS > w.minX &&
       x - PLAYER_RADIUS < w.maxX &&
@@ -48,7 +54,7 @@ function resolveHorizontal(pos: THREE.Vector3, nextX: number, nextZ: number, wal
 
   // Resolve Z axis
   for (const w of walls) {
-    if (pos.y + 0.2 > w.maxY || pos.y + 1.6 < w.minY) continue;
+    if (pos.y + 0.2 > w.maxY || pos.y + playerHeight < w.minY) continue;
     if (
       x + PLAYER_RADIUS > w.minX &&
       x - PLAYER_RADIUS < w.maxX &&
@@ -265,6 +271,7 @@ export function PlayerController() {
         posRef.current.x + move.x,
         posRef.current.z + move.z,
         colliders.walls,
+        crouching ? 1.05 : 1.72,
       );
       posRef.current.x = resolved.x;
       posRef.current.z = resolved.z;
@@ -382,7 +389,7 @@ export function PlayerController() {
     };
 
     if (state.scene === 'apartment') {
-      // Bed -> Open Dream Selector (Dream I or Dream II)
+      // Bed -> Sleep directly into Dream I (The Gothic Cloud Castle Monastery)
       checkTarget(
         -6.9,
         0.8,
@@ -390,13 +397,12 @@ export function PlayerController() {
         3.4,
         {
           label: 'Sleep in Bed',
-          sublabel: 'Choose Dream I or Dream II',
+          sublabel: 'Enter The Cloud Castle Monastery',
           keyHint: 'E',
           actionId: 'sleep_bed',
         },
         () => {
-          if (document.pointerLockElement) document.exitPointerLock();
-          state.setPhase('dream_select');
+          state.enterDream1(generateDream1());
         },
       );
 

@@ -15,10 +15,10 @@ import type {
   SymbolClue,
 } from './types';
 
-export const CELL_SIZE = 14;
-export const WALL_HEIGHT = 6.5;
-export const WALL_THICKNESS = 0.6;
-export const DOORWAY_WIDTH = 3.6;
+export const CELL_SIZE = 16;
+export const WALL_HEIGHT = 7.4;
+export const WALL_THICKNESS = 0.85;
+export const DOORWAY_WIDTH = 4.2;
 
 class SeededRNG {
   private s: number;
@@ -75,95 +75,57 @@ export function generateDream1(baseSeed?: number): GeneratedDream {
 
 function buildAttempt(seed: number): GeneratedDream {
   const rng = new SeededRNG(seed);
-  const targetRooms = 21;
+  const targetRooms = 17;
 
   const roomsMap = new Map<string, DreamRoom>();
   const rooms: DreamRoom[] = [];
   const parentMap = new Map<string, string>();
   const childrenMap = new Map<string, string[]>();
 
-  const createRoom = (gx: number, gy: number, gz: number, depth: number, type: RoomType = 'hallway'): DreamRoom => {
+  const createRoom = (gx: number, gz: number, depth: number, type: RoomType = 'hallway'): DreamRoom => {
     const id = `room_${rooms.length}`;
-    const elevation = gy * WALL_HEIGHT;
     const room: DreamRoom = {
       id,
       type,
       gridX: gx,
-      gridY: gy,
+      gridY: 0,
       gridZ: gz,
-      elevation,
-      center: { x: gx * CELL_SIZE, y: elevation, z: gz * CELL_SIZE },
+      elevation: 0,
+      center: { x: gx * CELL_SIZE, y: 0, z: gz * CELL_SIZE },
       size: { x: CELL_SIZE, y: WALL_HEIGHT, z: CELL_SIZE },
       connections: {},
       isCloud: false,
       depth,
     };
-    roomsMap.set(coordKey(gx, gz, gy), room);
+    roomsMap.set(coordKey(gx, gz, 0), room);
     rooms.push(room);
     childrenMap.set(id, []);
     return room;
   };
 
-  // Start on Floor 1 (Main Meteora Monastery Courtyard, elevation = 6.0m) so player can climb UP to Belfries (Floor 2) OR descend DOWN to Catacombs (Floor 0)!
-  const startRoom = createRoom(0, 1, 0, 0, 'start');
+  // Bloodborne Chalice Dungeon-style interconnected castle chunk growth (zero multi-floor overlap!)
+  const startRoom = createRoom(0, 0, 0, 'start');
   const frontier: DreamRoom[] = [startRoom];
-  let stairCountUp = 0;
-  let stairCountDown = 0;
 
-  // Spelunky-style 3D multi-level chunk growth across Floor 0 (Catacombs), Floor 1 (Main Monastery), and Floor 2 (Upper Belfries)
   while (rooms.length < targetRooms && frontier.length > 0) {
-    const parent = rng.next() < 0.62 ? frontier[frontier.length - 1] : rng.pick(frontier);
-    const py = parent.gridY ?? 1;
+    const parent = rng.next() < 0.65 ? frontier[frontier.length - 1] : rng.pick(frontier);
+    const shuffledDirs = rng.shuffle(DIRS);
     let expanded = false;
 
-    // Encourage 2 vertical stairwell connections down to Floor 0 and 2 up to Floor 2!
-    const tryVertical =
-      parent.id !== startRoom.id &&
-      !parent.connections.up &&
-      !parent.connections.down &&
-      ((py === 1 && stairCountDown < 2 && rooms.length >= 4 && rng.next() < 0.36) ||
-        (py === 1 && stairCountUp < 2 && rooms.length >= 5 && rng.next() < 0.36));
+    for (const d of shuffledDirs) {
+      const nx = parent.gridX + d.dx;
+      const nz = parent.gridZ + d.dz;
+      if (Math.abs(nx) > 3 || Math.abs(nz) > 3) continue;
+      if (roomsMap.has(coordKey(nx, nz, 0))) continue;
 
-    if (tryVertical) {
-      const goUp = stairCountUp <= stairCountDown && py < 2;
-      const ny = goUp ? py + 1 : py - 1;
-      if (ny >= 0 && ny <= 2 && !roomsMap.has(coordKey(parent.gridX, parent.gridZ, ny))) {
-        const child = createRoom(parent.gridX, ny, parent.gridZ, parent.depth + 1, goUp ? 'stairwell_down' : 'stairwell_up');
-        if (goUp) {
-          parent.connections.up = child.id;
-          child.connections.down = parent.id;
-          parent.type = 'stairwell_up';
-          stairCountUp++;
-        } else {
-          parent.connections.down = child.id;
-          child.connections.up = parent.id;
-          parent.type = 'stairwell_down';
-          stairCountDown++;
-        }
-        parentMap.set(child.id, parent.id);
-        childrenMap.get(parent.id)!.push(child.id);
-        frontier.push(child);
-        expanded = true;
-      }
-    }
-
-    if (!expanded) {
-      const shuffledDirs = rng.shuffle(DIRS);
-      for (const d of shuffledDirs) {
-        const nx = parent.gridX + d.dx;
-        const nz = parent.gridZ + d.dz;
-        if (Math.abs(nx) > 2 || Math.abs(nz) > 2) continue;
-        if (roomsMap.has(coordKey(nx, nz, py))) continue;
-
-        const child = createRoom(nx, py, nz, parent.depth + 1, py === 0 ? 'catacomb' : py === 2 ? 'belfry' : 'hallway');
-        parent.connections[d.dir] = child.id;
-        child.connections[d.opp] = parent.id;
-        parentMap.set(child.id, parent.id);
-        childrenMap.get(parent.id)!.push(child.id);
-        frontier.push(child);
-        expanded = true;
-        break;
-      }
+      const child = createRoom(nx, nz, parent.depth + 1, 'hallway');
+      parent.connections[d.dir] = child.id;
+      child.connections[d.opp] = parent.id;
+      parentMap.set(child.id, parent.id);
+      childrenMap.get(parent.id)!.push(child.id);
+      frontier.push(child);
+      expanded = true;
+      break;
     }
 
     if (!expanded) {
@@ -172,9 +134,27 @@ function buildAttempt(seed: number): GeneratedDream {
     }
   }
 
-  const isStairRoom = (r: DreamRoom) => !!(r.connections.up || r.connections.down);
+  // Carve 2 Bloodborne Chalice-style interconnected shortcut loops between adjacent chunks!
+  let loopsAdded = 0;
+  for (const r of rng.shuffle(rooms)) {
+    if (loopsAdded >= 2) break;
+    if (r.id === startRoom.id) continue;
+    for (const d of rng.shuffle(DIRS)) {
+      if (r.connections[d.dir]) continue;
+      const neighbor = roomsMap.get(coordKey(r.gridX + d.dx, r.gridZ + d.dz, 0));
+      if (!neighbor || neighbor.id === startRoom.id) continue;
+      if (Math.abs(r.depth - neighbor.depth) <= 2) {
+        r.connections[d.dir] = neighbor.id;
+        neighbor.connections[d.opp] = r.id;
+        loopsAdded++;
+        break;
+      }
+    }
+  }
+
+  const isStairRoom = (_r: DreamRoom) => false;
   const nonStart = rooms.filter((r) => r.id !== startRoom.id);
-  const nonStairNonStart = nonStart.filter((r) => !isStairRoom(r));
+  const nonStairNonStart = nonStart;
   const byDepthDesc = [...nonStairNonStart].sort((a, b) => b.depth - a.depth);
 
   // Assign Exit Room at a deep non-stairwell room
@@ -222,11 +202,11 @@ function buildAttempt(seed: number): GeneratedDream {
     }
   }
 
-  // Pick 2 Meteora Cloud Cliff Bridges (only on Floor 1 or Floor 2 so they span high above the clouds!)
+  // Pick 2 Ruined Sky Viaduct Cloud Bridges (jump across open clouds!)
   const cloudRooms: DreamRoom[] = [];
   for (const r of rng.shuffle(nonStairNonStart)) {
     if (usedIds.has(r.id)) continue;
-    if ((r.gridY ?? 1) >= 1 && cloudRooms.length < 2) {
+    if (cloudRooms.length < 2) {
       r.type = 'cloud_bridge';
       r.isCloud = true;
       usedIds.add(r.id);
@@ -494,11 +474,11 @@ function buildAttempt(seed: number): GeneratedDream {
     });
   }
 
-  // Place 3 Mouths in the 3 Mouth Rooms
+  // Place 3 Floor Mouths completely flush on the stone castle floor (y = elevation = 0)!
   const mouths: DreamMouth[] = mouthRooms.map((mr, index) => ({
     id: `mouth_${index}`,
     index,
-    position: { x: mr.center.x, y: mr.elevation + 1.3, z: mr.center.z },
+    position: { x: mr.center.x, y: mr.elevation, z: mr.center.z },
     rotationY: rng.next() * Math.PI * 2,
     fed: false,
     roomId: mr.id,
@@ -620,6 +600,27 @@ function buildAttempt(seed: number): GeneratedDream {
     };
   });
 
+  // Pick 2 non-doorway edges for half-lowered Iron Portcullis crouch-under passages!
+  const doorEdgeKeys = new Set(
+    doors.map((d) =>
+      d.fromRoomId < d.toRoomId ? `${d.fromRoomId}|${d.toRoomId}` : `${d.toRoomId}|${d.fromRoomId}`,
+    ),
+  );
+  const crouchCandidates: string[] = [];
+  for (const r of rooms) {
+    if (r.isCloud || r.type === 'start') continue;
+    for (const neighborId of [r.connections.north, r.connections.south, r.connections.east, r.connections.west]) {
+      if (!neighborId) continue;
+      const nb = rooms.find((x) => x.id === neighborId);
+      if (!nb || nb.isCloud || nb.type === 'start') continue;
+      const key = r.id < neighborId ? `${r.id}|${neighborId}` : `${neighborId}|${r.id}`;
+      if (!doorEdgeKeys.has(key) && !crouchCandidates.includes(key)) {
+        crouchCandidates.push(key);
+      }
+    }
+  }
+  const crouchEdges = rng.shuffle(crouchCandidates).slice(0, 2);
+
   return {
     seed,
     rooms,
@@ -631,6 +632,7 @@ function buildAttempt(seed: number): GeneratedDream {
     symbolClues,
     entitySpawns,
     selectedEntityTypes,
+    crouchEdges,
     spawnPoint: { x: startRoom.center.x, y: startRoom.elevation + 1.7, z: startRoom.center.z + 2 },
     exitDoorId,
   };
@@ -892,8 +894,13 @@ export function buildDreamColliders(dream: GeneratedDream): { walls: AABB[]; flo
       }
     }
 
-    // Helper to add solid wall or wall with centered doorway
-    const addSideWall = (dir: Dir, hasConn: boolean) => {
+    const addSideWall = (dir: Dir, neighborId?: string) => {
+      const hasConn = !!neighborId;
+      const isCrouch =
+        !!neighborId &&
+        !!dream.crouchEdges?.includes(
+          room.id < neighborId ? `${room.id}|${neighborId}` : `${neighborId}|${room.id}`,
+        );
       if (dir === 'north' || dir === 'south') {
         const wz = dir === 'north' ? z - half : z + half;
         if (!hasConn) {
@@ -901,6 +908,10 @@ export function buildDreamColliders(dream: GeneratedDream): { walls: AABB[]; flo
         } else {
           walls.push({ minX: x - half, maxX: x - doorHalf, minY: y, maxY: y + WALL_HEIGHT, minZ: wz - t, maxZ: wz + t });
           walls.push({ minX: x + doorHalf, maxX: x + half, minY: y, maxY: y + WALL_HEIGHT, minZ: wz - t, maxZ: wz + t });
+          if (isCrouch) {
+            // Half-lowered iron castle portcullis: blocks standing (1.75m), lets crouching (1.05m) duck under!
+            walls.push({ minX: x - doorHalf, maxX: x + doorHalf, minY: y + 1.35, maxY: y + WALL_HEIGHT, minZ: wz - t, maxZ: wz + t });
+          }
         }
       } else {
         const wx = dir === 'west' ? x - half : x + half;
@@ -909,14 +920,17 @@ export function buildDreamColliders(dream: GeneratedDream): { walls: AABB[]; flo
         } else {
           walls.push({ minX: wx - t, maxX: wx + t, minY: y, maxY: y + WALL_HEIGHT, minZ: z - half, maxZ: z - doorHalf });
           walls.push({ minX: wx - t, maxX: wx + t, minY: y, maxY: y + WALL_HEIGHT, minZ: z + doorHalf, maxZ: z + half });
+          if (isCrouch) {
+            walls.push({ minX: wx - t, maxX: wx + t, minY: y + 1.35, maxY: y + WALL_HEIGHT, minZ: z - doorHalf, maxZ: z + doorHalf });
+          }
         }
       }
     };
 
-    addSideWall('north', !!room.connections.north);
-    addSideWall('south', !!room.connections.south);
-    addSideWall('east', !!room.connections.east);
-    addSideWall('west', !!room.connections.west);
+    addSideWall('north', room.connections.north);
+    addSideWall('south', room.connections.south);
+    addSideWall('east', room.connections.east);
+    addSideWall('west', room.connections.west);
   }
 
   // Add locked puzzle doors as solid wall colliders until unlocked
