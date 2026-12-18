@@ -1,11 +1,14 @@
 import { useGameStore } from '@/game/store';
+import { generateDream2 } from '@/game/proceduralGenerator';
 import { formatTime } from './shared';
 
 export function TransitionOverlay() {
   const phase = useGameStore((s) => s.phase);
   const text = useGameStore((s) => s.transitionText);
   const save = useGameStore((s) => s.save);
+  const lastCompletedDream = useGameStore((s) => s.lastCompletedDream);
   const setPhase = useGameStore((s) => s.setPhase);
+  const enterDream2 = useGameStore((s) => s.enterDream2);
 
   if (phase === 'transitioning') {
     return (
@@ -31,15 +34,20 @@ export function TransitionOverlay() {
   }
 
   if (phase === 'dream_complete') {
+    const isDream2 = lastCompletedDream === 2;
     return (
       <div className="absolute inset-0 z-50 bg-[#0b0a0e]/92 grain flex items-center justify-center p-6 text-[#e9e1cf]">
         <div className="max-w-xl w-full animate-fadeup">
-          <p className="font-dream italic text-xl text-[#d8b86a]/80">the wooden door closes behind you</p>
-          <h2 className="font-display text-4xl md:text-5xl tracking-[.2em] mt-2">DREAM I ESCAPED</h2>
+          <p className="font-dream italic text-xl text-[#d8b86a]/80">
+            {isDream2 ? 'the crimson torii fades beneath the tide' : 'the wooden door closes behind you'}
+          </p>
+          <h2 className="font-display text-4xl md:text-5xl tracking-[.2em] mt-2">
+            {isDream2 ? 'DREAM II ESCAPED' : 'DREAM I ESCAPED'}
+          </h2>
           <div className="grid grid-cols-3 gap-6 mt-10 border-y border-[#e9e1cf]/12 py-6 font-hud">
             {[
               ['Best Time', formatTime(save.bestTimeSec)],
-              ['Mouths Fed', '3 / 3'],
+              [isDream2 ? 'Shrines Rung' : 'Mouths Fed', '3 / 3'],
               ['Dreams Escaped', String(save.dreamsCompleted)],
             ].map(([l, v]) => (
               <div key={l}>
@@ -49,11 +57,24 @@ export function TransitionOverlay() {
             ))}
           </div>
           <div className="mt-6 space-y-2 font-hud text-[11px] text-[#e9e1cf]/60">
-            <div>Lifetime eggs fed — {save.totalEggsFed}</div>
+            <div>Lifetime offerings completed — {save.totalEggsFed}</div>
             {save.unlockedCrownOfEyes && <div className="shimmer-gold">Crown of Eyes bound to you — Level {save.crownLevel}</div>}
             <div>The apartment will not be quite the same. (Stage {save.apartmentStage})</div>
           </div>
-          <button data-testid="button-wake" className="sw-btn mt-10" onClick={() => setPhase('playing')}>Wake in Apartment</button>
+          <div className="mt-10 flex flex-wrap gap-4">
+            {!isDream2 && (
+              <button
+                data-testid="button-enter-dream2"
+                className="sw-btn"
+                onClick={() => enterDream2(generateDream2())}
+              >
+                Descend to Dream II
+              </button>
+            )}
+            <button data-testid="button-wake" className="sw-btn" onClick={() => setPhase('playing')}>
+              Wake in Apartment
+            </button>
+          </div>
         </div>
       </div>
     );

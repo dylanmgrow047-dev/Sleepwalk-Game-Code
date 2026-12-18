@@ -4,6 +4,7 @@ import { KeyboardControls, type KeyboardControlsEntry } from '@react-three/drei'
 import { useGameStore } from './store';
 import { ApartmentScene } from './ApartmentScene';
 import { DreamScene } from './DreamScene';
+import { Dream2Scene } from './Dream2Scene';
 import { EntitySystem } from './EntitySystem';
 import { Controls, PlayerController } from './PlayerController';
 
@@ -31,7 +32,13 @@ export function GameCanvas() {
           dpr={[1, 1.25]}
           gl={{ antialias: false, powerPreference: 'high-performance' }}
         >
-          {scene === 'apartment' ? <ApartmentScene /> : <DreamScene />}
+          {scene === 'apartment' ? (
+            <ApartmentScene />
+          ) : scene === 'dream2' ? (
+            <Dream2Scene />
+          ) : (
+            <DreamScene />
+          )}
           <EntitySystem />
           <PlayerController />
         </Canvas>

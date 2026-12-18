@@ -222,27 +222,32 @@ export function createMonasteryStoneTexture(repeatX = 2, repeatY = 1): THREE.Can
   );
 }
 
-/** Stylized weathered monastery flagstone floor tiles */
-export function createMonasteryFloorTexture(repeatX = 3, repeatY = 3): THREE.CanvasTexture {
+/** Stylized raked Japanese Zen garden gravel with concentric ripple grooves */
+export function createZenSandTexture(repeatX = 2, repeatY = 2): THREE.CanvasTexture {
   return makeTiledCanvas(
     256,
     (ctx, s) => {
-      ctx.fillStyle = '#dcd4c5';
+      ctx.fillStyle = '#d4cec2';
       ctx.fillRect(0, 0, s, s);
-      const half = s / 2;
-      const shades = ['#ded6c7', '#d4cbb9', '#d6cebe', '#e0d9cb'];
-      for (let ry = 0; ry < 2; ry++) {
-        for (let rx = 0; rx < 2; rx++) {
-          ctx.fillStyle = shades[ry * 2 + rx];
-          ctx.fillRect(rx * half + 3, ry * half + 3, half - 6, half - 6);
-        }
-      }
-      ctx.strokeStyle = 'rgba(105, 92, 76, 0.3)';
+
+      // Gentle raked parallel wave grooves
+      ctx.strokeStyle = 'rgba(120, 112, 98, 0.36)';
       ctx.lineWidth = 4;
-      ctx.strokeRect(0, 0, half, half);
-      ctx.strokeRect(half, 0, half, half);
-      ctx.strokeRect(0, half, half, half);
-      ctx.strokeRect(half, half, half, half);
+      for (let y = 8; y < s; y += 16) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(s * 0.25, y + 6, s * 0.75, y - 6, s, y);
+        ctx.stroke();
+      }
+
+      // Subtle concentric Zen stone ripples in center
+      ctx.strokeStyle = 'rgba(105, 98, 86, 0.32)';
+      ctx.lineWidth = 3;
+      for (const r of [24, 42, 60]) {
+        ctx.beginPath();
+        ctx.arc(s / 2, s / 2, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     },
     repeatX,
     repeatY,

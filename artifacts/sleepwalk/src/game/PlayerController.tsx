@@ -105,7 +105,7 @@ export function PlayerController() {
     return { walls: [], floors: [] };
   }, [scene, dream]);
 
-  // Reset player position when switching between Apartment and Dream 1
+  // Reset player position when switching between Apartment and Dream 1 / Dream 2
   useEffect(() => {
     if (scene === 'apartment') {
       posRef.current.set(-3.2, 0, 1.8);
@@ -113,7 +113,7 @@ export function PlayerController() {
       yawRef.current = Math.PI * 0.35;
       pitchRef.current = 0;
       velYRef.current = 0;
-    } else if (scene === 'dream1' && dream) {
+    } else if ((scene === 'dream1' || scene === 'dream2') && dream) {
       posRef.current.set(dream.spawnPoint.x, 0, dream.spawnPoint.z);
       lastSafePosRef.current.set(dream.spawnPoint.x, 0, dream.spawnPoint.z);
       yawRef.current = 0;
@@ -274,8 +274,8 @@ export function PlayerController() {
       groundedRef.current = false;
     }
 
-    // Fall off Cloud Bridge respawn
-    if (state.scene === 'dream1' && posRef.current.y < -6.5) {
+    // Fall off Cloud Bridge / Flooded Stepping Stones respawn
+    if ((state.scene === 'dream1' || state.scene === 'dream2') && posRef.current.y < -6.5) {
       audioEngine.playFall();
       state.triggerFallRespawn();
       posRef.current.copy(lastSafePosRef.current);
@@ -359,7 +359,7 @@ export function PlayerController() {
     };
 
     if (state.scene === 'apartment') {
-      // Bed -> Enter Dream 1
+      // Bed -> Open Dream Selector (Dream I or Dream II)
       checkTarget(
         -6.9,
         0.8,
@@ -367,13 +367,13 @@ export function PlayerController() {
         3.4,
         {
           label: 'Sleep in Bed',
-          sublabel: 'Enter Dream I — The Cloud Monastery',
+          sublabel: 'Choose Dream I or Dream II',
           keyHint: 'E',
           actionId: 'sleep_bed',
         },
         () => {
-          const generated = generateDream1();
-          state.enterDream1(generated);
+          if (document.pointerLockElement) document.exitPointerLock();
+          state.setPhase('dream_select');
         },
       );
 
@@ -419,7 +419,8 @@ export function PlayerController() {
           );
         },
       );
-    } else if (state.scene === 'dream1' && state.dream) {
+    } else if ((state.scene === 'dream1' || state.scene === 'dream2') && state.dream) {
+      const isDream2 = state.scene === 'dream2';
       // Pickups
       for (const p of state.dream.pickups) {
         if (p.collected) continue;
@@ -431,13 +432,18 @@ export function PlayerController() {
           2.8,
           {
             label: `Pick up ${def.name}`,
-            sublabel: def.category === 'egg' ? 'Feed to one of the three Mouths' : undefined,
+            sublabel:
+              p.itemId === 'egg'
+                ? 'Feed to one of the three Mouths'
+                : p.itemId === 'spirit_bell'
+                  ? 'Offer at one of the three Sunken Torii Shrines'
+                  : undefined,
             keyHint: 'E',
             actionId: p.id,
           },
           () => {
             state.collectPickup(p.id);
-            audioEngine.playPickup(p.itemId === 'egg');
+            audioEngine.playPickup(p.itemId === 'egg' || p.itemId === 'spirit_bell');
           },
         );
       }
@@ -465,18 +471,30 @@ export function PlayerController() {
         );
       }
 
-      // Mouths
+      // Mouths (Dream I) / Sunken Torii Shrines (Dream II)
       for (const m of state.dream.mouths) {
         if (m.fed) continue;
-        const hasEgg = state.hasItem('egg');
+        const hasCore = state.hasItem(isDream2 ? 'spirit_bell' : 'egg');
         checkTarget(
           m.position.x,
           m.position.y,
           m.position.z,
           3.2,
           {
-            label: hasEgg ? 'Feed Dream Egg to Mouth' : 'Stone Mouth',
-            sublabel: hasEgg ? `Mouths fed: ${state.eggsFed}/3` : 'Requires a Dream Egg',
+            label: isDream2
+              ? hasCore
+                ? 'Offer Spirit Bell at Shrine'
+                : 'Sunken Torii Shrine'
+              : hasCore
+                ? 'Feed Dream Egg to Mouth'
+                : 'Stone Mouth',
+            sublabel: isDream2
+              ? hasCore
+                ? `Shrines awakened: ${state.eggsFed}/3`
+                : 'Requires a Spirit Bell'
+              : hasCore
+                ? `Mouths fed: ${state.eggsFed}/3`
+                : 'Requires a Dream Egg',
             keyHint: 'E',
             actionId: m.id,
           },
@@ -509,27 +527,43 @@ export function PlayerController() {
         );
       }
 
-      // Doors (Puzzle Doors + Wooden Exit Door)
+      // Doors (Puzzle Doors + Exit Gate)
       for (const d of state.dream.doors) {
-        if (d.unlocked && d.type !== 'wooden_exit') continue;
+        if (d.unlocked && d.type !== 'wooden_exit' && d.type !== 'torii_exit') continue;
 
-        if (d.type === 'wooden_exit') {
+        if (d.type === 'wooden_exit' || d.type === 'torii_exit') {
           checkTarget(
             d.position.x,
             d.position.y + 1.8,
             d.position.z,
             3.3,
             {
-              label: d.unlocked ? 'Open Wooden Exit Door' : 'Sealed Wooden Exit Door',
+              label:
+                d.type === 'torii_exit'
+                  ? d.unlocked
+                    ? 'Step Through Crimson Torii Exit'
+                    : 'Sealed Crimson Torii Gate'
+                  : d.unlocked
+                    ? 'Open Wooden Exit Door'
+                    : 'Sealed Wooden Exit Door',
               sublabel: d.unlocked
-                ? 'Escape Dream I'
-                : `Feed all 3 Mouths to unlock (${state.eggsFed}/3)`,
+                ? d.type === 'torii_exit'
+                  ? 'Escape Dream II'
+                  : 'Escape Dream I'
+                : d.type === 'torii_exit'
+                  ? `Offer all 3 Spirit Bells to unlock (${state.eggsFed}/3)`
+                  : `Feed all 3 Mouths to unlock (${state.eggsFed}/3)`,
               keyHint: 'E',
               actionId: d.id,
             },
             () => {
               if (!d.unlocked) {
-                state.pushToast(`The exit remains sealed. Feed all 3 Mouths (${state.eggsFed}/3).`, 'warning');
+                state.pushToast(
+                  d.type === 'torii_exit'
+                    ? `The Torii Gate remains sealed. Offer all 3 Spirit Bells (${state.eggsFed}/3).`
+                    : `The exit remains sealed. Feed all 3 Mouths (${state.eggsFed}/3).`,
+                  'warning',
+                );
               } else {
                 audioEngine.playDoorUnlock();
                 state.returnToApartment('escape');
@@ -545,6 +579,9 @@ export function PlayerController() {
           stone_wall: { title: 'Sealed Stone Wall', req: 'Requires Small Angel Statue' },
           symbol_door: { title: 'Symbol Door', req: 'Enter 3 correct runes' },
           beetle_door: { title: 'Giant Beetle Door', req: 'Requires Golden Sword' },
+          bamboo_gate: { title: 'Cursed Bamboo Gate', req: 'Requires Jade Sickle' },
+          paper_shoji: { title: 'Haunted Shoji Screen', req: 'Requires 3 Ofuda Talismans' },
+          oni_gate: { title: 'Giant Oni Gate', req: 'Requires Kitsune Mask' },
         };
         const info = doorLabels[d.type];
 
@@ -591,6 +628,30 @@ export function PlayerController() {
                 state.pushToast('You struck the Giant Scarab — it flew away!', 'discovery');
               } else {
                 state.pushToast('Requires the Golden Sword.', 'warning');
+              }
+            } else if (d.type === 'bamboo_gate') {
+              if (state.consumeItem('jade_sickle', 1)) {
+                state.unlockDoor(d.id);
+                audioEngine.playDoorUnlock();
+                state.pushToast('The Jade Sickle sliced through the cursed bamboo!', 'discovery');
+              } else {
+                state.pushToast('Requires the Jade Sickle.', 'warning');
+              }
+            } else if (d.type === 'paper_shoji') {
+              if (state.consumeItem('ofuda_talisman', 3)) {
+                state.unlockDoor(d.id);
+                audioEngine.playDoorUnlock();
+                state.pushToast('Three Ofuda Talismans banished the Haunted Shoji Screen!', 'discovery');
+              } else {
+                state.pushToast(`Requires 3 Ofuda Talismans (have ${state.getItemCount('ofuda_talisman')}/3).`, 'warning');
+              }
+            } else if (d.type === 'oni_gate') {
+              if (state.consumeItem('kitsune_mask', 1)) {
+                state.unlockDoor(d.id);
+                audioEngine.playDoorUnlock();
+                state.pushToast('The Giant Oni Gate bowed to the Kitsune Mask and opened!', 'discovery');
+              } else {
+                state.pushToast('Requires the Kitsune Mask.', 'warning');
               }
             } else if (d.type === 'symbol_door') {
               state.openSymbolPuzzle(d.id);

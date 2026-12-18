@@ -1,4 +1,4 @@
-export type GameScene = 'apartment' | 'dream1';
+export type GameScene = 'apartment' | 'dream1' | 'dream2';
 
 export type GamePhase =
   | 'title'
@@ -6,6 +6,7 @@ export type GamePhase =
   | 'paused'
   | 'transitioning'
   | 'symbol_puzzle'
+  | 'dream_select'
   | 'inventory'
   | 'waking_up'
   | 'dream_complete';
@@ -14,6 +15,7 @@ export type ItemCategory = 'key' | 'puzzle' | 'special' | 'egg';
 
 export type ItemId =
   | 'egg'
+  | 'spirit_bell'
   | 'painting'
   | 'black_skull'
   | 'crown_of_eyes'
@@ -26,7 +28,10 @@ export type ItemId =
   | 'thunderbolt'
   | 'candle'
   | 'small_angel_statue'
-  | 'golden_sword';
+  | 'golden_sword'
+  | 'jade_sickle'
+  | 'ofuda_talisman'
+  | 'kitsune_mask';
 
 export interface InventoryItem {
   id: ItemId;
@@ -44,14 +49,21 @@ export type DoorType =
   | 'stone_wall'
   | 'symbol_door'
   | 'beetle_door'
-  | 'wooden_exit';
+  | 'wooden_exit'
+  | 'bamboo_gate'
+  | 'paper_shoji'
+  | 'oni_gate'
+  | 'torii_exit';
 
 export type EntityType =
   | 'eye_spider'
   | 'stone_statue'
   | 'black_slug'
   | 'cloud_man'
-  | 'hollow_monk';
+  | 'hollow_monk'
+  | 'lantern_ghost'
+  | 'umbrella_spirit'
+  | 'kappa_stalker';
 
 export type RoomType =
   | 'start'
@@ -167,6 +179,7 @@ export interface EntitySpawn {
 
 export interface GeneratedDream {
   seed: number;
+  dreamLevel?: 1 | 2;
   rooms: DreamRoom[];
   doors: DreamDoor[];
   pickups: DreamPickup[];

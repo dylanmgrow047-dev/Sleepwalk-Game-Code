@@ -22,6 +22,13 @@ export const ITEM_CATALOG: Record<ItemId, Omit<InventoryItem, 'count'>> = {
     category: 'egg',
     color: '#f5efe0',
   },
+  spirit_bell: {
+    id: 'spirit_bell',
+    name: 'Spirit Bell',
+    description: 'A resonant bronze Suzu bell. Offer it at one of the three Sunken Torii Shrines.',
+    category: 'egg',
+    color: '#f0c966',
+  },
   painting: {
     id: 'painting',
     name: 'Surreal Painting',
@@ -117,6 +124,27 @@ export const ITEM_CATALOG: Record<ItemId, Omit<InventoryItem, 'count'>> = {
     category: 'puzzle',
     color: '#f5cc51',
   },
+  jade_sickle: {
+    id: 'jade_sickle',
+    name: 'Jade Sickle',
+    description: 'A curved ritual blade. Cuts through the cursed Bamboo Gate.',
+    category: 'puzzle',
+    color: '#52c48c',
+  },
+  ofuda_talisman: {
+    id: 'ofuda_talisman',
+    name: 'Ofuda Talisman',
+    description: 'A painted spirit seal. Three talismans unseal the Haunted Shoji Screen.',
+    category: 'puzzle',
+    color: '#f0d799',
+  },
+  kitsune_mask: {
+    id: 'kitsune_mask',
+    name: 'Kitsune Mask',
+    description: 'A lacquered fox mask. Appeases the Giant Oni Gate.',
+    category: 'puzzle',
+    color: '#f2ece4',
+  },
 };
 
 const DEFAULT_SAVE: PersistentSave = {
@@ -177,8 +205,9 @@ export interface GameState {
   volume: number;
   mouseSensitivity: number;
 
-  // Dream 1 run state
+  // Dream run state (shared across Dream I & Dream II)
   dream: GeneratedDream | null;
+  lastCompletedDream: 1 | 2;
   runStartTime: number;
   eggsCollected: number;
   eggsFed: number;
@@ -220,6 +249,7 @@ export interface GameState {
 
   // World interactions
   enterDream1: (dream: GeneratedDream) => void;
+  enterDream2: (dream: GeneratedDream) => void;
   returnToApartment: (reason: 'terror' | 'escape' | 'manual') => void;
   collectPickup: (pickupId: string) => void;
   openChest: (chestId: string) => boolean;
@@ -261,6 +291,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   mouseSensitivity: 1.0,
 
   dream: null,
+  lastCompletedDream: 1,
   runStartTime: 0,
   eggsCollected: 0,
   eggsFed: 0,
@@ -294,7 +325,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   addTerror: (amount) => {
     const state = get();
-    if (state.scene !== 'dream1' || state.phase !== 'playing') return;
+    if ((state.scene !== 'dream1' && state.scene !== 'dream2') || state.phase !== 'playing') return;
     const now = performance.now();
     if (amount > 0 && now < state.invisibleUntil) return; // Crown of Eyes blocks Terror increase
 
@@ -329,8 +360,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (state.fallFade > 0) {
       updates.fallFade = Math.max(0, state.fallFade - dt * 1.2);
     }
-    // Natural slow terror recovery when in Dream 1 and playing
-    if (state.scene === 'dream1' && state.phase === 'playing' && state.terror > 0 && state.terror < 100) {
+    // Natural slow terror recovery when in a Dream and playing
+    if ((state.scene === 'dream1' || state.scene === 'dream2') && state.phase === 'playing' && state.terror > 0 && state.terror < 100) {
       const recoveryRate = 0.65 + state.getItemCount('painting') * 0.25;
       updates.terror = Math.max(0, state.terror - recoveryRate * dt);
     }
@@ -363,9 +394,15 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   triggerFallRespawn: () => {
+    const isDream2 = get().scene === 'dream2';
     set({ fallFade: 1 });
     get().addTerror(8, 'fall');
-    get().pushToast('You fell through the clouds... (+Terror)', 'warning');
+    get().pushToast(
+      isDream2
+        ? 'The ghostly floodwater pulled you under... (+Terror)'
+        : 'You fell through the clouds... (+Terror)',
+      'warning',
+    );
   },
 
   addItem: (itemId, count = 1) => {
@@ -416,7 +453,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   useItem: (itemId) => {
     const state = get();
-    if (state.scene !== 'dream1') {
+    if (state.scene !== 'dream1' && state.scene !== 'dream2') {
       state.pushToast('That can only be used inside a Dream.', 'normal');
       return;
     }
@@ -444,15 +481,17 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (itemId === 'legged_fish') {
       if (!state.dream) return;
       if (!state.consumeItem('legged_fish', 1)) return;
-      // Find nearest uncollected egg, else nearest puzzle item, else nearest unfed mouth, else exit
-      const egg = state.dream.pickups.find((p) => !p.collected && p.itemId === 'egg');
+      // Find nearest uncollected egg/bell, else nearest puzzle item, else nearest unfed mouth/shrine, else exit
+      const coreObj = state.dream.pickups.find(
+        (p) => !p.collected && (p.itemId === 'egg' || p.itemId === 'spirit_bell'),
+      );
       const puzzle = state.dream.pickups.find(
         (p) => !p.collected && ITEM_CATALOG[p.itemId].category === 'puzzle',
       );
       const mouth = state.dream.mouths.find((m) => !m.fed);
       const exitDoor = state.dream.doors.find((d) => d.id === state.dream?.exitDoorId);
 
-      const target = egg?.position ?? puzzle?.position ?? mouth?.position ?? exitDoor?.position ?? null;
+      const target = coreObj?.position ?? puzzle?.position ?? mouth?.position ?? exitDoor?.position ?? null;
       if (target) {
         set({
           fishGuideTarget: target,
@@ -466,7 +505,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   activateCrownOfEyes: () => {
     const state = get();
-    if (state.scene !== 'dream1' || state.phase !== 'playing') return;
+    if ((state.scene !== 'dream1' && state.scene !== 'dream2') || state.phase !== 'playing') return;
     const hasCrown = state.hasItem('crown_of_eyes') || state.save.unlockedCrownOfEyes;
     if (!hasCrown) {
       state.pushToast('You have not found the Crown of Eyes yet.', 'normal');
@@ -532,9 +571,55 @@ export const useGameStore = create<GameState>((set, get) => ({
     }, 1800);
   },
 
+  enterDream2: (dream) => {
+    const save = get().save;
+    const nextSave: PersistentSave = {
+      ...save,
+      runsAttempted: save.runsAttempted + 1,
+    };
+    persistSave(nextSave);
+
+    const startInv: InventoryItem[] = [];
+    if (nextSave.unlockedCrownOfEyes) {
+      startInv.push({ ...ITEM_CATALOG.crown_of_eyes, count: 1 });
+    }
+
+    set({
+      save: nextSave,
+      phase: 'transitioning',
+      transitionText: 'DREAM II — THE SUNKEN ZEN GARDEN',
+      dream,
+      terror: 0,
+      eggsCollected: 0,
+      eggsFed: 0,
+      exitUnlocked: false,
+      inventory: startInv,
+      discoveredSymbols: [],
+      activeSymbolDoorId: null,
+      fishGuideTarget: null,
+      fishGuideUntil: 0,
+      invisibleUntil: 0,
+      invisibilityCooldownUntil: 0,
+      speedBoostUntil: 0,
+      entitiesBanishedUntil: 0,
+      interactPrompt: null,
+    });
+
+    setTimeout(() => {
+      set({
+        scene: 'dream2',
+        phase: 'playing',
+        runStartTime: performance.now(),
+        transitionText: '',
+      });
+      get().pushToast('Find 3 Spirit Bells. Offer them at 3 Sunken Torii Shrines. Escape through the Crimson Gate.', 'normal');
+    }, 1800);
+  },
+
   returnToApartment: (reason) => {
     const state = get();
     const save = state.save;
+    const completedLevel: 1 | 2 = state.scene === 'dream2' ? 2 : 1;
     let nextStage = save.apartmentStage;
     let dreamsCompleted = save.dreamsCompleted;
     let bestTimeSec = save.bestTimeSec;
@@ -560,6 +645,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     set({
       save: nextSave,
+      lastCompletedDream: completedLevel,
       apartmentAnomalySeed: Math.floor(Math.random() * 10000),
       scene: 'apartment',
       phase: reason === 'escape' ? 'dream_complete' : 'playing',
@@ -594,13 +680,14 @@ export const useGameStore = create<GameState>((set, get) => ({
     const updatedPickups = state.dream.pickups.map((p) =>
       p.id === pickupId ? { ...p, collected: true } : p,
     );
+    const isCore = pickup.itemId === 'egg' || pickup.itemId === 'spirit_bell';
     set({
       dream: { ...state.dream, pickups: updatedPickups },
-      eggsCollected: pickup.itemId === 'egg' ? state.eggsCollected + 1 : state.eggsCollected,
+      eggsCollected: isCore ? state.eggsCollected + 1 : state.eggsCollected,
     });
     state.addItem(pickup.itemId, 1);
     const def = ITEM_CATALOG[pickup.itemId];
-    state.pushToast(`Picked up ${def.name}`, pickup.itemId === 'egg' ? 'discovery' : 'normal');
+    state.pushToast(`Picked up ${def.name}`, isCore ? 'discovery' : 'normal');
   },
 
   openChest: (chestId) => {
@@ -629,8 +716,15 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (!state.dream) return false;
     const mouth = state.dream.mouths.find((m) => m.id === mouthId);
     if (!mouth || mouth.fed) return false;
-    if (!state.consumeItem('egg', 1)) {
-      state.pushToast('The Mouth waits silently. It wants a Dream Egg.', 'warning');
+    const isDream2 = state.scene === 'dream2';
+    const requiredId: ItemId = isDream2 ? 'spirit_bell' : 'egg';
+    if (!state.consumeItem(requiredId, 1)) {
+      state.pushToast(
+        isDream2
+          ? 'The Sunken Shrine sits silent. Offer a Spirit Bell.'
+          : 'The Mouth waits silently. It wants a Dream Egg.',
+        'warning',
+      );
       return false;
     }
 
@@ -661,9 +755,19 @@ export const useGameStore = create<GameState>((set, get) => ({
     });
 
     if (unlockExit) {
-      state.pushToast('All 3 Mouths are sated! The Wooden Exit Door has unlocked!', 'discovery');
+      state.pushToast(
+        isDream2
+          ? 'All 3 Shrines ring out! The Crimson Torii Exit Gate has opened!'
+          : 'All 3 Mouths are sated! The Wooden Exit Door has unlocked!',
+        'discovery',
+      );
     } else {
-      state.pushToast(`Mouth fed (${nextFed}/3). A distant latch echoes...`, 'discovery');
+      state.pushToast(
+        isDream2
+          ? `Spirit Bell offered (${nextFed}/3). A chime ripples across the water...`
+          : `Mouth fed (${nextFed}/3). A distant latch echoes...`,
+        'discovery',
+      );
     }
     return true;
   },

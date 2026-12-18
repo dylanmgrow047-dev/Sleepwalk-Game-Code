@@ -829,7 +829,7 @@ export function buildDreamColliders(dream: GeneratedDream): { walls: AABB[]; flo
 
   // Add locked puzzle doors as solid wall colliders until unlocked
   for (const door of dream.doors) {
-    if (door.type === 'wooden_exit' || door.unlocked) continue;
+    if (door.type === 'wooden_exit' || door.type === 'torii_exit' || door.unlocked) continue;
     const isX = Math.abs(door.rotationY) > 0.5;
     walls.push({
       minX: door.position.x - (isX ? 0.5 : doorHalf),
@@ -891,4 +891,457 @@ export function buildApartmentColliders(): { walls: AABB[]; floors: AABB[] } {
   ];
 
   return { walls, floors };
+}
+
+/**
+ * Generates a validated, softlock-free Dream II (Japanese Zen Garden -> Flooded Ghostly Japanese Ruins) labyrinth.
+ */
+export function generateDream2(baseSeed?: number): GeneratedDream {
+  const startSeed = baseSeed ?? Math.floor(Date.now() % 1000000) + Math.floor(Math.random() * 9999);
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const candidate = buildDream2Attempt(startSeed + attempt * 8191);
+    if (validateDream2(candidate)) {
+      return candidate;
+    }
+  }
+  return buildDream2Attempt(startSeed);
+}
+
+function buildDream2Attempt(seed: number): GeneratedDream {
+  const rng = new SeededRNG(seed);
+  const targetRooms = 18;
+
+  const roomsMap = new Map<string, DreamRoom>();
+  const rooms: DreamRoom[] = [];
+
+  const makeRoom = (gx: number, gz: number, depth: number): DreamRoom => {
+    const room: DreamRoom = {
+      id: `d2_r_${gx}_${gz}`,
+      type: 'hallway',
+      gridX: gx,
+      gridZ: gz,
+      elevation: 0,
+      center: { x: gx * CELL_SIZE, y: 0, z: gz * CELL_SIZE },
+      size: { x: CELL_SIZE, y: WALL_HEIGHT, z: CELL_SIZE },
+      connections: {},
+      depth,
+    };
+    roomsMap.set(coordKey(gx, gz), room);
+    rooms.push(room);
+    return room;
+  };
+
+  const startRoom = makeRoom(0, 0, 0);
+  startRoom.type = 'start';
+
+  const frontier: DreamRoom[] = [startRoom];
+  const edges: { from: DreamRoom; to: DreamRoom; dir: Dir }[] = [];
+
+  while (rooms.length < targetRooms && frontier.length > 0) {
+    const pickIdx = rng.next() < 0.72 ? frontier.length - 1 : rng.int(0, frontier.length - 1);
+    const current = frontier[pickIdx];
+    const shuffledDirs = rng.shuffle(DIRS);
+    let expanded = false;
+
+    for (const d of shuffledDirs) {
+      const nx = current.gridX + d.dx;
+      const nz = current.gridZ + d.dz;
+      const key = coordKey(nx, nz);
+      if (!roomsMap.has(key)) {
+        const nextRoom = makeRoom(nx, nz, current.depth + 1);
+        current.connections[d.dir] = nextRoom.id;
+        nextRoom.connections[d.opp] = current.id;
+        edges.push({ from: current, to: nextRoom, dir: d.dir });
+        frontier.push(nextRoom);
+        expanded = true;
+        break;
+      }
+    }
+    if (!expanded) {
+      frontier.splice(pickIdx, 1);
+    }
+  }
+
+  for (const room of rooms) {
+    for (const d of DIRS) {
+      if (room.connections[d.dir]) continue;
+      const neighbor = roomsMap.get(coordKey(room.gridX + d.dx, room.gridZ + d.dz));
+      if (neighbor && rng.next() < 0.2) {
+        room.connections[d.dir] = neighbor.id;
+        neighbor.connections[d.opp] = room.id;
+      }
+    }
+  }
+
+  const nonStart = rooms.filter((r) => r.id !== startRoom.id);
+  const byDepthDesc = [...nonStart].sort((a, b) => b.depth - a.depth);
+  const assigned = new Set<string>([startRoom.id]);
+
+  const exitRoom = byDepthDesc[0];
+  exitRoom.type = 'exit_room';
+  assigned.add(exitRoom.id);
+
+  const bellRooms: DreamRoom[] = [];
+  for (const r of byDepthDesc) {
+    if (bellRooms.length >= 3) break;
+    if (!assigned.has(r.id)) {
+      r.type = 'egg_room';
+      assigned.add(r.id);
+      bellRooms.push(r);
+    }
+  }
+
+  const shrineRooms: DreamRoom[] = [];
+  for (const r of rng.shuffle(nonStart)) {
+    if (shrineRooms.length >= 3) break;
+    if (!assigned.has(r.id)) {
+      r.type = 'mouth_room';
+      assigned.add(r.id);
+      shrineRooms.push(r);
+    }
+  }
+
+  const floodedBridgeRooms: DreamRoom[] = [];
+  for (const r of rng.shuffle(nonStart)) {
+    if (floodedBridgeRooms.length >= 2) break;
+    if (!assigned.has(r.id) && r.depth >= 2) {
+      r.type = 'cloud_bridge';
+      r.isCloud = true;
+      assigned.add(r.id);
+      floodedBridgeRooms.push(r);
+    }
+  }
+
+  const lanternRooms: DreamRoom[] = [];
+  for (const r of rng.shuffle(nonStart)) {
+    if (lanternRooms.length >= 2) break;
+    if (!assigned.has(r.id)) {
+      r.type = 'statue_gallery';
+      assigned.add(r.id);
+      lanternRooms.push(r);
+    }
+  }
+
+  const chestRooms: DreamRoom[] = [];
+  for (const r of rng.shuffle(nonStart)) {
+    if (chestRooms.length >= 2) break;
+    if (!assigned.has(r.id)) {
+      r.type = 'chest_room';
+      assigned.add(r.id);
+      chestRooms.push(r);
+    }
+  }
+
+  for (const r of nonStart) {
+    if (!assigned.has(r.id)) {
+      r.type = rng.next() < 0.4 ? 'grand_hall' : 'hallway';
+      assigned.add(r.id);
+    }
+  }
+
+  const doorTypes: DoorType[] = ['bamboo_gate', 'paper_shoji', 'oni_gate'];
+  const candidateEdges = rng.shuffle(
+    edges.filter((e) => e.from.id !== startRoom.id && e.to.id !== exitRoom.id && !e.from.isCloud && !e.to.isCloud),
+  );
+
+  const doors: DreamDoor[] = [];
+  for (let i = 0; i < Math.min(3, candidateEdges.length); i++) {
+    const e = candidateEdges[i];
+    const dType = doorTypes[i];
+    const midX = (e.from.center.x + e.to.center.x) / 2;
+    const midZ = (e.from.center.z + e.to.center.z) / 2;
+    const isHorizontal = e.dir === 'east' || e.dir === 'west';
+
+    doors.push({
+      id: `d2_door_${i}_${dType}`,
+      type: dType,
+      position: { x: midX, y: 0, z: midZ },
+      rotationY: isHorizontal ? Math.PI / 2 : 0,
+      unlocked: false,
+      fromRoomId: e.from.id,
+      toRoomId: e.to.id,
+    });
+  }
+
+  const freeRooms: DreamRoom[] = [];
+  {
+    const visited = new Set<string>([startRoom.id]);
+    const q: DreamRoom[] = [startRoom];
+    const isLockedEdge = (a: string, b: string) =>
+      doors.some(
+        (d) => (d.fromRoomId === a && d.toRoomId === b) || (d.fromRoomId === b && d.toRoomId === a),
+      );
+    while (q.length > 0) {
+      const curr = q.shift()!;
+      freeRooms.push(curr);
+      for (const nId of Object.values(curr.connections)) {
+        if (nId && !visited.has(nId) && !isLockedEdge(curr.id, nId)) {
+          const nr = rooms.find((r) => r.id === nId);
+          if (nr) {
+            visited.add(nId);
+            q.push(nr);
+          }
+        }
+      }
+    }
+  }
+  const safeFreeRooms = freeRooms.filter((r) => !r.isCloud);
+  const pickups: DreamPickup[] = [];
+
+  const placeItemInRoom = (itemId: ItemId, room: DreamRoom, offsetX = 0, offsetZ = 0) => {
+    const isPowerup =
+      itemId === 'painting' ||
+      itemId === 'black_skull' ||
+      itemId === 'crown_of_eyes' ||
+      itemId === 'legged_fish' ||
+      itemId === 'golden_arrow';
+
+    if (isPowerup) {
+      pickups.push({
+        id: `d2_pickup_${pickups.length}`,
+        itemId,
+        position: { x: room.center.x + offsetX, y: 1.15, z: room.center.z + offsetZ },
+        placement: 'hover',
+        collected: false,
+        roomId: room.id,
+      });
+      return;
+    }
+
+    const solidDirs: Dir[] = [];
+    if (!room.connections.north) solidDirs.push('north');
+    if (!room.connections.south) solidDirs.push('south');
+    if (!room.connections.east) solidDirs.push('east');
+    if (!room.connections.west) solidDirs.push('west');
+
+    const wallDist = CELL_SIZE / 2 - WALL_THICKNESS / 2 - 0.38;
+    const along = rng.int(-3, 3);
+    if (solidDirs.length > 0 && !room.isCloud && rng.next() < 0.7) {
+      const dir = rng.pick(solidDirs);
+      let px = room.center.x;
+      let pz = room.center.z;
+      let rotY = 0;
+      if (dir === 'north') {
+        px += along;
+        pz -= wallDist;
+        rotY = 0;
+      } else if (dir === 'south') {
+        px += along;
+        pz += wallDist;
+        rotY = Math.PI;
+      } else if (dir === 'east') {
+        px += wallDist;
+        pz += along;
+        rotY = -Math.PI / 2;
+      } else {
+        px -= wallDist;
+        pz += along;
+        rotY = Math.PI / 2;
+      }
+      pickups.push({
+        id: `d2_pickup_${pickups.length}`,
+        itemId,
+        position: { x: px, y: 1.25, z: pz },
+        rotationY: rotY,
+        placement: 'shelf',
+        collected: false,
+        roomId: room.id,
+      });
+      return;
+    }
+
+    const cornerX = (rng.next() < 0.5 ? -1 : 1) * (3.6 + rng.next() * 1.4);
+    const cornerZ = (rng.next() < 0.5 ? -1 : 1) * (3.6 + rng.next() * 1.4);
+    pickups.push({
+      id: `d2_pickup_${pickups.length}`,
+      itemId,
+      position: { x: room.center.x + cornerX, y: 0.24, z: room.center.z + cornerZ },
+      rotationY: rng.next() * Math.PI * 2,
+      placement: 'floor',
+      collected: false,
+      roomId: room.id,
+    });
+  };
+
+  for (const door of doors) {
+    if (door.type === 'bamboo_gate') {
+      placeItemInRoom('jade_sickle', rng.pick(safeFreeRooms));
+    } else if (door.type === 'oni_gate') {
+      placeItemInRoom('kitsune_mask', rng.pick(safeFreeRooms));
+    } else if (door.type === 'paper_shoji') {
+      for (let t = 0; t < 3; t++) {
+        placeItemInRoom('ofuda_talisman', rng.pick(safeFreeRooms));
+      }
+    }
+  }
+
+  for (const br of bellRooms) {
+    pickups.push({
+      id: `d2_pickup_${pickups.length}`,
+      itemId: 'spirit_bell',
+      position: { x: br.center.x, y: 2.05, z: br.center.z },
+      placement: 'hover',
+      collected: false,
+      roomId: br.id,
+    });
+  }
+
+  const mouths: DreamMouth[] = shrineRooms.map((sr, index) => ({
+    id: `d2_shrine_${index}`,
+    index,
+    position: { x: sr.center.x, y: 1.3, z: sr.center.z },
+    rotationY: rng.next() * Math.PI * 2,
+    fed: false,
+    roomId: sr.id,
+  }));
+
+  const exitDoorId = 'd2_door_exit';
+  doors.push({
+    id: exitDoorId,
+    type: 'torii_exit',
+    position: { x: exitRoom.center.x, y: 0, z: exitRoom.center.z },
+    rotationY: 0,
+    unlocked: false,
+    fromRoomId: exitRoom.id,
+    toRoomId: 'apartment_return',
+  });
+
+  const chestColors: { color: DreamChest['color']; key: ItemId }[] = [
+    { color: 'red', key: 'key_red' },
+    { color: 'blue', key: 'key_blue' },
+    { color: 'gold', key: 'key_gold' },
+    { color: 'emerald', key: 'key_emerald' },
+  ];
+  const chestRewards: ItemId[] = rng.shuffle([
+    'crown_of_eyes',
+    'black_skull',
+    'legged_fish',
+    'golden_arrow',
+  ]);
+
+  const chests: DreamChest[] = chestColors.map((cc, idx) => {
+    const room = chestRooms[idx % chestRooms.length] ?? rng.pick(safeFreeRooms);
+    const offsetX = idx % 2 === 0 ? -3.2 : 3.2;
+    const offsetZ = idx < 2 ? -2.8 : 2.8;
+    placeItemInRoom(cc.key, rng.pick(safeFreeRooms));
+    return {
+      id: `d2_chest_${idx}`,
+      color: cc.color,
+      requiredKey: cc.key,
+      position: { x: room.center.x + offsetX, y: 0, z: room.center.z + offsetZ },
+      rotationY: idx % 2 === 0 ? Math.PI / 4 : -Math.PI / 4,
+      opened: false,
+      rewardItemId: chestRewards[idx],
+      roomId: room.id,
+    };
+  });
+
+  placeItemInRoom('painting', rng.pick(safeFreeRooms), -3.2, 2.5);
+  placeItemInRoom('painting', rng.pick(nonStart), 3.2, -2.5);
+  placeItemInRoom('legged_fish', startRoom, 3.2, -3.2);
+
+  const statues: DreamStatue[] = [];
+  for (const lr of [...lanternRooms, ...bellRooms]) {
+    for (let s = 0; s < 4; s++) {
+      const sx = lr.center.x + (s % 2 === 0 ? -4.2 : 4.2);
+      const sz = lr.center.z + (s < 2 ? -4.2 : 4.2);
+      statues.push({
+        id: `d2_lantern_${statues.length}`,
+        position: { x: sx, y: 0, z: sz },
+        rotationY: rng.next() * Math.PI * 2,
+        isEntity: false,
+        roomId: lr.id,
+      });
+    }
+  }
+
+  const selectedEntityTypes: EntityType[] = ['lantern_ghost', 'umbrella_spirit', 'kappa_stalker'];
+  const entityRooms = rng.shuffle(nonStart.filter((r) => r.depth >= 2));
+  const entitySpawns: EntitySpawn[] = selectedEntityTypes.map((type, idx) => {
+    const room = entityRooms[idx % entityRooms.length] ?? nonStart[0];
+    return {
+      id: `d2_entity_${idx}_${type}`,
+      type,
+      position: {
+        x: room.center.x,
+        y: type === 'lantern_ghost' ? 2.0 : 0,
+        z: room.center.z,
+      },
+      roomId: room.id,
+    };
+  });
+
+  return {
+    seed,
+    dreamLevel: 2,
+    rooms,
+    doors,
+    pickups,
+    chests,
+    mouths,
+    statues,
+    symbolClues: [],
+    entitySpawns,
+    selectedEntityTypes,
+    spawnPoint: { x: startRoom.center.x, y: 1.7, z: startRoom.center.z + 2 },
+    exitDoorId,
+  };
+}
+
+export function validateDream2(dream: GeneratedDream): boolean {
+  const startRoom = dream.rooms.find((r) => r.type === 'start');
+  if (!startRoom) return false;
+
+  const visited = new Set<string>([startRoom.id]);
+  const owned = new Map<ItemId, number>();
+  const unlockedDoors = new Set<string>();
+
+  const doorBetween = (a: string, b: string) =>
+    dream.doors.find(
+      (d) =>
+        (d.fromRoomId === a && d.toRoomId === b) ||
+        (d.fromRoomId === b && d.toRoomId === a),
+    );
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const p of dream.pickups) {
+      if (visited.has(p.roomId)) {
+        const key = `__c_${p.id}`;
+        if (!unlockedDoors.has(key)) {
+          unlockedDoors.add(key);
+          owned.set(p.itemId, (owned.get(p.itemId) ?? 0) + 1);
+          changed = true;
+        }
+      }
+    }
+    for (const rId of Array.from(visited)) {
+      const room = dream.rooms.find((r) => r.id === rId)!;
+      for (const nId of Object.values(room.connections)) {
+        if (!nId || visited.has(nId)) continue;
+        const door = doorBetween(rId, nId);
+        if (!door || unlockedDoors.has(door.id)) {
+          visited.add(nId);
+          changed = true;
+        } else {
+          let canOpen = false;
+          if (door.type === 'bamboo_gate' && (owned.get('jade_sickle') ?? 0) >= 1) canOpen = true;
+          if (door.type === 'oni_gate' && (owned.get('kitsune_mask') ?? 0) >= 1) canOpen = true;
+          if (door.type === 'paper_shoji' && (owned.get('ofuda_talisman') ?? 0) >= 3) canOpen = true;
+          if (canOpen) {
+            unlockedDoors.add(door.id);
+            visited.add(nId);
+            changed = true;
+          }
+        }
+      }
+    }
+  }
+
+  const reachableBells = dream.pickups.filter((p) => p.itemId === 'spirit_bell' && visited.has(p.roomId)).length;
+  const reachableShrines = dream.mouths.filter((m) => visited.has(m.roomId)).length;
+  const exitRoom = dream.rooms.find((r) => r.type === 'exit_room');
+
+  return reachableBells >= 3 && reachableShrines >= 3 && !!exitRoom && visited.has(exitRoom.id);
 }

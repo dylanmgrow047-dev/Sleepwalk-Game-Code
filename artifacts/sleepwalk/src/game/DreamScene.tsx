@@ -1143,7 +1143,7 @@ function DoorMesh({ door }: { door: DreamDoor }) {
   if (door.unlocked && door.type !== 'wooden_exit') return null;
 
   const isExit = door.type === 'wooden_exit';
-  const colorByType: Record<DreamDoor['type'], string> = {
+  const colorByType: Partial<Record<DreamDoor['type'], string>> = {
     dark_cloud: '#212233',
     trap_door: '#5c402a',
     stone_wall: '#a39c92',

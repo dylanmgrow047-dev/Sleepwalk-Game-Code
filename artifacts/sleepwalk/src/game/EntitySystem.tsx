@@ -67,6 +67,7 @@ function getNextPathTarget(
       (d) =>
         !d.unlocked &&
         d.type !== 'wooden_exit' &&
+        d.type !== 'torii_exit' &&
         ((d.fromRoomId === a && d.toRoomId === b) || (d.fromRoomId === b && d.toRoomId === a)),
     );
 
@@ -187,7 +188,7 @@ function EntityInstance({
   useFrame(({ camera, clock }, rawDelta) => {
     const dt = Math.min(0.05, rawDelta);
     const state = useGameStore.getState();
-    if (state.scene !== 'dream1' || state.phase !== 'playing' || !groupRef.current || !state.dream) return;
+    if ((state.scene !== 'dream1' && state.scene !== 'dream2') || state.phase !== 'playing' || !groupRef.current || !state.dream) return;
 
     const rt = runtime.current;
     const now = performance.now();
@@ -223,7 +224,9 @@ function EntityInstance({
       const jitterY = (Math.random() - 0.5) * 0.16;
       const lungeDist = 1.25 - progress * 0.35;
       const yOffset =
-        spawn.type === 'eye_spider' || spawn.type === 'black_slug' ? -0.1 : -1.55;
+        spawn.type === 'eye_spider' || spawn.type === 'black_slug' || spawn.type === 'lantern_ghost'
+          ? -0.1
+          : -1.55;
 
       groupRef.current.position.set(
         camera.position.x + forward.x * lungeDist + right.x * jitterX,
@@ -305,6 +308,24 @@ function EntityInstance({
           shouldChase = true;
           speed = 4.4;
         }
+      } else if (spawn.type === 'lantern_ghost') {
+        if (dist < 26) {
+          shouldChase = true;
+          speed = 3.6 + (state.terror / 100) * 1.1;
+        }
+      } else if (spawn.type === 'umbrella_spirit') {
+        const hearsHop =
+          (state.noiseLevel > 0.3 && dist < 22) || dist < 7.5;
+        if (hearsHop && !playerOnCloud) {
+          shouldChase = true;
+          speed = 4.5;
+        }
+      } else if (spawn.type === 'kappa_stalker') {
+        if (dist < 28) {
+          shouldChase = true;
+          const inFlood = playerOnCloud || (playerRoom && playerRoom.depth >= 3);
+          speed = inFlood ? 4.35 : 2.35;
+        }
       }
     }
 
@@ -346,13 +367,15 @@ function EntityInstance({
     }
 
     const yBase =
-      spawn.type === 'eye_spider'
-        ? 2.2 + Math.sin(t * 3.2) * 0.35
+      spawn.type === 'eye_spider' || spawn.type === 'lantern_ghost'
+        ? 2.1 + Math.sin(t * 3.2) * 0.35
         : spawn.type === 'black_slug'
           ? 1.7 + Math.sin(t * 2.1) * 0.28
-          : spawn.type === 'cloud_man'
-            ? 0.2 + Math.sin(t * 1.6) * 0.2
-            : 0;
+          : spawn.type === 'umbrella_spirit'
+            ? Math.abs(Math.sin(t * (shouldChase ? 8.5 : 3.2))) * 0.72
+            : spawn.type === 'cloud_man'
+              ? 0.2 + Math.sin(t * 1.6) * 0.2
+              : 0;
 
     groupRef.current.position.set(rt.pos.x, yBase, rt.pos.z);
 
@@ -687,6 +710,130 @@ function EntityInstance({
           </group>
         </group>
       )}
+
+      {/* === DREAM II: LANTERN GHOST (Chōchin-obake — oddball cartoon paper lantern with 1 big eye & curling tongue!) === */}
+      {spawn.type === 'lantern_ghost' && (
+        <group>
+          {/* Corrugated glowing paper lantern body */}
+          <mesh scale={[0.92, 1.25, 0.92]}>
+            <sphereGeometry args={[0.78, 14, 12]} />
+            <meshStandardMaterial color="#f5d9a6" emissive="#d4682a" emissiveIntensity={0.75} roughness={0.65} />
+          </mesh>
+          {/* Dark wooden top & bottom lantern rims */}
+          <mesh position={[0, 0.96, 0]}>
+            <cylinderGeometry args={[0.42, 0.48, 0.16, 12]} />
+            <meshStandardMaterial color="#2b1b14" roughness={0.8} />
+          </mesh>
+          <mesh position={[0, -0.96, 0]}>
+            <cylinderGeometry args={[0.48, 0.42, 0.16, 12]} />
+            <meshStandardMaterial color="#2b1b14" roughness={0.8} />
+          </mesh>
+          {/* One huge bulbous staring cartoon eyeball */}
+          <mesh position={[0, 0.28, 0.65]}>
+            <sphereGeometry args={[0.3, 12, 10]} />
+            <meshStandardMaterial color="#fff9ed" roughness={0.25} />
+          </mesh>
+          <mesh position={[0, 0.28, 0.9]}>
+            <sphereGeometry args={[0.14, 8, 8]} />
+            <meshBasicMaterial color="#0b0810" />
+          </mesh>
+          {/* Gaping jagged grin & long curling crimson tongue */}
+          <mesh position={[0, -0.26, 0.62]} scale={[1.25, 0.55, 0.4]}>
+            <sphereGeometry args={[0.36, 10, 8]} />
+            <meshBasicMaterial color="#1f0409" />
+          </mesh>
+          <mesh position={[0, -0.54, 0.88]} rotation={[0.45, 0, 0]} scale={[0.45, 1.1, 0.35]}>
+            <capsuleGeometry args={[0.14, 0.55, 6, 8]} />
+            <meshStandardMaterial color="#cc293e" roughness={0.32} />
+          </mesh>
+        </group>
+      )}
+
+      {/* === DREAM II: UMBRELLA SPIRIT (Kasa-obake — hopping tattered red parasol with 1 big eye & wooden geta sandal!) === */}
+      {spawn.type === 'umbrella_spirit' && (
+        <group>
+          {/* Wooden parasol handle & single hopping geta sandal foot */}
+          <mesh position={[0, 0.95, 0]}>
+            <cylinderGeometry args={[0.07, 0.08, 1.7, 8]} />
+            <meshStandardMaterial color="#6e4a2d" roughness={0.8} />
+          </mesh>
+          <mesh position={[0, 0.14, 0.12]}>
+            <boxGeometry args={[0.34, 0.14, 0.64]} />
+            <meshStandardMaterial color="#8c5e38" roughness={0.78} />
+          </mesh>
+          {/* Folded/flared tattered red & cream cartoon parasol canopy */}
+          <mesh position={[0, 2.05, 0]}>
+            <coneGeometry args={[0.92, 1.35, 10]} />
+            <meshStandardMaterial color="#b82c2c" roughness={0.68} />
+          </mesh>
+          {/* Oversized single staring eye on front of parasol */}
+          <mesh position={[0, 1.95, 0.64]}>
+            <sphereGeometry args={[0.26, 12, 10]} />
+            <meshStandardMaterial color="#fff8eb" roughness={0.25} />
+          </mesh>
+          <mesh position={[0, 1.95, 0.86]}>
+            <sphereGeometry args={[0.12, 8, 8]} />
+            <meshBasicMaterial color="#0b0810" />
+          </mesh>
+          {/* Wide cheeky grin */}
+          <mesh position={[0, 1.48, 0.72]} scale={[1.1, 0.35, 0.3]}>
+            <sphereGeometry args={[0.28, 10, 8]} />
+            <meshBasicMaterial color="#1a0408" />
+          </mesh>
+        </group>
+      )}
+
+      {/* === DREAM II: KAPPA STALKER (Mossy river yokai with water-dish head, turtle shell & gangly arms!) === */}
+      {spawn.type === 'kappa_stalker' && (
+        <group>
+          {/* Hunched mossy-jade body + dark turtle carapace on back */}
+          <mesh position={[0, 1.15, 0]} scale={[0.95, 1.15, 0.85]}>
+            <sphereGeometry args={[0.56, 12, 10]} />
+            <meshStandardMaterial color="#3c6e58" roughness={0.55} />
+          </mesh>
+          <mesh position={[0, 1.2, -0.34]} scale={[0.92, 1.05, 0.55]}>
+            <sphereGeometry args={[0.56, 10, 10]} />
+            <meshStandardMaterial color="#274034" roughness={0.75} />
+          </mesh>
+          {/* Long gangly reaching cartoon arms */}
+          {[-0.64, 0.64].map((ax, i) => (
+            <mesh key={i} position={[ax, 1.15, 0.36]} rotation={[0.85, 0, ax < 0 ? 0.18 : -0.18]}>
+              <capsuleGeometry args={[0.1, 0.95, 5, 8]} />
+              <meshStandardMaterial color="#36634f" roughness={0.55} />
+            </mesh>
+          ))}
+          {/* Oversized tilted head with glowing water dish on top & yellow beak */}
+          <group position={[0, 1.98, 0.16]} rotation={[0.12, 0, 0.05]}>
+            <mesh>
+              <sphereGeometry args={[0.42, 12, 10]} />
+              <meshStandardMaterial color="#467d65" roughness={0.5} />
+            </mesh>
+            {/* Glowing water-dish crown */}
+            <mesh position={[0, 0.38, 0]}>
+              <cylinderGeometry args={[0.26, 0.3, 0.08, 12]} />
+              <meshStandardMaterial color="#6bf0e8" emissive="#2ab8b0" emissiveIntensity={0.85} roughness={0.15} />
+            </mesh>
+            {/* Big staring yellow-rimmed eyes */}
+            {[-0.16, 0.16].map((ex, i) => (
+              <group key={i} position={[ex, 0.08, 0.35]}>
+                <mesh>
+                  <sphereGeometry args={[0.095, 8, 8]} />
+                  <meshBasicMaterial color="#fff3b0" />
+                </mesh>
+                <mesh position={[0, 0, 0.08]}>
+                  <sphereGeometry args={[0.042, 6, 6]} />
+                  <meshBasicMaterial color="#09070d" />
+                </mesh>
+              </group>
+            ))}
+            {/* Wide yellow cartoon beak */}
+            <mesh position={[0, -0.08, 0.44]} rotation={[Math.PI / 2, 0, 0]}>
+              <coneGeometry args={[0.16, 0.32, 6]} />
+              <meshStandardMaterial color="#d9b64c" roughness={0.45} />
+            </mesh>
+          </group>
+        </group>
+      )}
     </group>
   );
 }
@@ -700,7 +847,7 @@ export function EntitySystem() {
     return buildDreamColliders(dream).walls;
   }, [dream]);
 
-  if (scene !== 'dream1' || !dream) return null;
+  if ((scene !== 'dream1' && scene !== 'dream2') || !dream) return null;
 
   return (
     <group>

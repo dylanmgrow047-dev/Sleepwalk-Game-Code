@@ -5,6 +5,7 @@ import { GameHUD, TerrorOverlays, QUICK_ITEMS } from '@/components/hud/GameHUD';
 import { TitleOverlay } from '@/components/hud/TitleOverlay';
 import { InventoryModal } from '@/components/hud/InventoryModal';
 import { SymbolDoorModal } from '@/components/hud/SymbolDoorModal';
+import { DreamSelectModal } from '@/components/hud/DreamSelectModal';
 import { TransitionOverlay } from '@/components/hud/TransitionOverlay';
 import { PauseOverlay } from '@/components/hud/PauseOverlay';
 
@@ -23,7 +24,7 @@ function useGlobalKeys() {
         return;
       }
       if (e.code === 'Escape') {
-        if (s.phase === 'paused' || s.phase === 'inventory') s.setPhase('playing');
+        if (s.phase === 'paused' || s.phase === 'inventory' || s.phase === 'dream_select') s.setPhase('playing');
         else if (s.phase === 'symbol_puzzle') s.setPhase('playing');
         else if (s.phase === 'playing' && !document.pointerLockElement && !s.pointerLocked) s.setPhase('paused');
         return;
@@ -57,6 +58,7 @@ function App() {
       <GameHUD />
       <InventoryModal />
       <SymbolDoorModal />
+      <DreamSelectModal />
       <PauseOverlay />
       <TitleOverlay />
       <TransitionOverlay />

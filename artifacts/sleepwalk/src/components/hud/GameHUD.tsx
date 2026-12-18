@@ -66,9 +66,10 @@ export function GameHUD() {
   const now = useNow(s.phase === 'playing');
   if (s.phase !== 'playing') return null;
 
-  const inDream = s.scene === 'dream1';
+  const inDream = s.scene === 'dream1' || s.scene === 'dream2';
+  const isDream2 = s.scene === 'dream2';
   const prompt = s.interactPrompt;
-  const eggsCarried = s.inventory.find((i) => i.id === 'egg')?.count ?? 0;
+  const eggsCarried = s.inventory.find((i) => i.id === (isDream2 ? 'spirit_bell' : 'egg'))?.count ?? 0;
   const showTerror = inDream || s.terror > 0;
   const quick = QUICK_ITEMS.filter((id) => id !== 'crown_of_eyes' && s.inventory.some((i) => i.id === id));
   const hasCrown = s.inventory.some((i) => i.id === 'crown_of_eyes') || s.save.unlockedCrownOfEyes;
@@ -107,18 +108,28 @@ export function GameHUD() {
       <div className="absolute top-5 left-5 md:top-7 md:left-7">
         {inDream ? (
           <div className="space-y-3">
-            <div className="font-display text-[10px] tracking-[.4em] text-[#d8b86a]/70">DREAM I — CLOUD MONASTERY</div>
+            <div className="font-display text-[10px] tracking-[.4em] text-[#d8b86a]/70">
+              {isDream2 ? 'DREAM II — SUNKEN ZEN GARDEN' : 'DREAM I — CLOUD MONASTERY'}
+            </div>
             <div className="flex items-center gap-3" data-testid="status-eggs">
-              <span className="text-[9px] tracking-[.3em] text-[#e9e1cf]/40 w-12">EGGS</span>
+              <span className="text-[9px] tracking-[.3em] text-[#e9e1cf]/40 w-14">
+                {isDream2 ? 'BELLS' : 'EGGS'}
+              </span>
               {[0, 1, 2].map((i) => <EggIcon key={i} filled={i < s.eggsFed + eggsCarried} />)}
               <span className="text-[10px] text-[#e9e1cf]/50">{eggsCarried} held</span>
             </div>
             <div className="flex items-center gap-3" data-testid="status-mouths">
-              <span className="text-[9px] tracking-[.3em] text-[#e9e1cf]/40 w-12">MOUTHS</span>
+              <span className="text-[9px] tracking-[.3em] text-[#e9e1cf]/40 w-14">
+                {isDream2 ? 'SHRINES' : 'MOUTHS'}
+              </span>
               {[0, 1, 2].map((i) => <MouthIcon key={i} fed={i < s.eggsFed} />)}
               <span className="text-[10px] text-[#e9e1cf]/50">{s.eggsFed}/3</span>
             </div>
-            {s.exitUnlocked && <div className="font-display text-xs tracking-[.35em] shimmer-gold pt-1" data-testid="status-exit">WOODEN EXIT UNLOCKED</div>}
+            {s.exitUnlocked && (
+              <div className="font-display text-xs tracking-[.35em] shimmer-gold pt-1" data-testid="status-exit">
+                {isDream2 ? 'CRIMSON TORII UNLOCKED' : 'WOODEN EXIT UNLOCKED'}
+              </div>
+            )}
           </div>
         ) : (
           <div>
