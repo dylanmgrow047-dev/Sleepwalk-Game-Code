@@ -81,10 +81,12 @@ export function GameHUD() {
   const prompt = s.interactPrompt;
   const eggsCarried = s.inventory.find((i) => i.id === 'egg')?.count ?? 0;
   const showTerror = inDream || s.terror > 0;
-  const quick = QUICK_ITEMS.filter((id) => id !== 'crown_of_eyes' && id !== 'black_skull' && s.inventory.some((i) => i.id === id));
+  const quick = QUICK_ITEMS.filter((id) => id !== 'crown_of_eyes' && id !== 'black_skull' && id !== 'legged_fish' && s.inventory.some((i) => i.id === id));
   const hasCrown = s.save.unlockedCrownOfEyes;
   const hasSkullCharm = s.save.equippedCharms.includes('charm_black_skull');
   const skullCd = s.blackSkullCooldownUntil > now ? Math.ceil((s.blackSkullCooldownUntil - now) / 1000) : 0;
+  const hasFishCharm = s.save.equippedCharms.includes('charm_legged_fish');
+  const fishCd = s.leggedFishCooldownUntil > now ? Math.ceil((s.leggedFishCooldownUntil - now) / 1000) : 0;
   const meadowLeft = inMeadow && s.meadowExpiresAt > now ? Math.ceil((s.meadowExpiresAt - now) / 1000) : 0;
   const crownCd = s.invisibilityCooldownUntil > now && s.invisibleUntil <= now ? Math.ceil((s.invisibilityCooldownUntil - now) / 1000) : 0;
   const crownActive = s.invisibleUntil > now;
@@ -213,6 +215,15 @@ export function GameHUD() {
               Black Skull {skullCd ? `· ${skullCd}s` : '· ready'}
             </span>
             <kbd className="sw-kbd text-[9px]">Q</kbd>
+          </button>
+        )}
+        {hasFishCharm && inDream && (
+          <button data-testid="button-fish-charm" onClick={() => s.activateLeggedFishCharm()}
+            className="pointer-events-auto flex flex-col items-center gap-1 px-3 py-2 bg-[#0b0a0e]/50 border border-[#7ae3f5]/40 hover:border-[#7ae3f5] transition-colors">
+            <span className="text-[10px] tracking-wider uppercase text-[#9cecf8]">
+              Legged Fish {fishCd ? `· ${fishCd}s` : '· ready'}
+            </span>
+            <kbd className="sw-kbd text-[9px]">F</kbd>
           </button>
         )}
         <button data-testid="button-open-inventory" onClick={() => s.setPhase('inventory')}

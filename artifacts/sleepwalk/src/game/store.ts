@@ -55,6 +55,14 @@ export const CHARM_CATALOG: Record<CharmId, CharmDefinition> = {
     color: '#7a5c32',
     accent: '#f5d47a',
   },
+  charm_legged_fish: {
+    id: 'charm_legged_fish',
+    name: 'Legged Fish Charm',
+    description: 'Press F to summon the Legged Fish — it scurries ahead toward the nearest uncollected Egg or hungry Mouth (22s cooldown).',
+    cost: 3,
+    color: '#205060',
+    accent: '#7ae3f5',
+  },
 };
 
 export const CHARM_ORDER: CharmId[] = [
@@ -63,6 +71,7 @@ export const CHARM_ORDER: CharmId[] = [
   'charm_windstep',
   'charm_third_eye',
   'charm_whisper_bell',
+  'charm_legged_fish',
 ];
 
 export function getCrownShopCost(unlocked: boolean, level: number): number {
@@ -304,6 +313,7 @@ export interface GameState {
   discoveredSymbols: number[];
   fishGuideTarget: Vec3 | null;
   fishGuideUntil: number;
+  leggedFishCooldownUntil: number;
   glassEyeUntil: number;
   decoyPos: { x: number; z: number } | null;
   decoyUntil: number;
@@ -338,6 +348,8 @@ export interface GameState {
   useItem: (itemId: ItemId) => void;
   activateCrownOfEyes: () => void;
   activateBlackSkullCharm: () => void;
+  activateLeggedFishCharm: () => void;
+  interactNeutralCreature: (creatureId: string) => void;
   hasCharmEquipped: (charmId: CharmId) => boolean;
   buyCrownOfEyes: () => boolean;
   buyCharm: (charmId: CharmId) => boolean;
@@ -402,6 +414,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   discoveredSymbols: [],
   fishGuideTarget: null,
   fishGuideUntil: 0,
+  leggedFishCooldownUntil: 0,
   glassEyeUntil: 0,
   decoyPos: null,
   decoyUntil: 0,
@@ -696,6 +709,56 @@ export const useGameStore = create<GameState>((set, get) => ({
     });
     state.addTerror(15, 'black_skull');
     state.pushToast('Black Skull Charm pulses — all entities banished for 16s! (+15% Terror)', 'warning');
+  },
+
+  activateLeggedFishCharm: () => {
+    const state = get();
+    if ((state.scene !== 'dream1' && state.scene !== 'dream2') || state.phase !== 'playing' || !state.dream) return;
+    if (!state.hasCharmEquipped('charm_legged_fish')) {
+      state.pushToast('Equip the Legged Fish Charm in your Apartment Closet first.', 'normal');
+      return;
+    }
+    const now = performance.now();
+    if (now < state.leggedFishCooldownUntil) {
+      const left = Math.ceil((state.leggedFishCooldownUntil - now) / 1000);
+      state.pushToast(`Legged Fish Charm recharging (${left}s)...`, 'normal');
+      return;
+    }
+    const nextEgg = state.dream.pickups.find((p) => p.itemId === 'egg' && !p.collected);
+    const nextMouth = state.dream.mouths.find((m) => !m.fed);
+    const target = nextEgg ? nextEgg.position : nextMouth ? nextMouth.position : null;
+    if (!target) {
+      state.pushToast('All Eggs and Mouths are complete — seek the Exit Gate!', 'discovery');
+      return;
+    }
+    set({
+      fishGuideTarget: target,
+      fishGuideUntil: now + 15000,
+      leggedFishCooldownUntil: now + 22000,
+    });
+    state.pushToast(
+      nextEgg
+        ? 'The Legged Fish scurries ahead toward an uncollected Dream Egg!'
+        : 'The Legged Fish scurries ahead toward a hungry Floor Mouth!',
+      'discovery',
+    );
+  },
+
+  interactNeutralCreature: (creatureId: string) => {
+    const state = get();
+    if (!state.dream?.neutralCreatures) return;
+    const creature = state.dream.neutralCreatures.find((c) => c.id === creatureId);
+    if (!creature || creature.interacted) return;
+    const updated = state.dream.neutralCreatures.map((c) =>
+      c.id === creatureId ? { ...c, interacted: true } : c,
+    );
+    set({
+      dream: { ...state.dream, neutralCreatures: updated },
+      terror: Math.max(0, state.terror - 12),
+    });
+    state.addItem(creature.giftItemId, 1);
+    const giftName = ITEM_CATALOG[creature.giftItemId]?.name ?? creature.giftItemId;
+    state.pushToast(`${creature.name} hums softly and gifts you a ${giftName}. (-12% Terror)`, 'discovery');
   },
 
   hasCharmEquipped: (charmId) => get().save.equippedCharms.includes(charmId),

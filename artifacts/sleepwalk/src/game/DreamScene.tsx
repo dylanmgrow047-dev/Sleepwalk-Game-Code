@@ -6,7 +6,15 @@ import { FloorMouthMesh, GlassEyeBeacons, ActiveUtilityProps } from './FloorMout
 import { CastleChunkMesh, createCastleMaterials, type CastleMaterials } from './CastleAssets';
 import { CELL_SIZE, DOORWAY_WIDTH, WALL_HEIGHT, WALL_THICKNESS } from './proceduralGenerator';
 import { createMonasteryStoneTexture } from './textures';
-import type { DreamChest, DreamDoor, DreamMouth, DreamPickup, DreamRoom, SymbolClue } from './types';
+import type {
+  DreamChest,
+  DreamDoor,
+  DreamMouth,
+  DreamNeutralCreature,
+  DreamPickup,
+  DreamRoom,
+  SymbolClue,
+} from './types';
 
 function lerpColorTo(target: THREE.Color, a: string, b: string, t: number) {
   target.set(a).lerp(new THREE.Color(b), Math.max(0, Math.min(1, t)));
@@ -244,27 +252,47 @@ function CloudSeaAndSpireHorizon({
         </mesh>
       ))}
 
-      {/* Distant floating monastery towers & bell spires */}
+      {/* Distant multi-tier gothic castle spires & belfry towers */}
       {spires.map((s, i) => (
         <group key={i} position={[s.x, s.y, s.z]} rotation={[0, s.rot, 0]}>
-          {/* Main tower shaft */}
+          {/* Main gothic tower shaft + 4 corner buttresses */}
           <mesh material={mats.distantTower}>
             <boxGeometry args={[s.w, s.h, s.w]} />
           </mesh>
-          {/* Pointed monastery spire roof */}
-          <mesh position={[0, s.h / 2 + 4.5, 0]} material={mats.stoneTrim}>
-            <coneGeometry args={[s.w * 0.72, 9, 4]} />
+          {[
+            [-s.w * 0.48, -s.w * 0.48],
+            [s.w * 0.48, -s.w * 0.48],
+            [-s.w * 0.48, s.w * 0.48],
+            [s.w * 0.48, s.w * 0.48],
+          ].map(([bx, bz], bi) => (
+            <mesh key={bi} position={[bx, -s.h * 0.1, bz]} material={mats.stoneTrim}>
+              <boxGeometry args={[s.w * 0.22, s.h * 0.85, s.w * 0.22]} />
+            </mesh>
+          ))}
+          {/* Upper belfry cornice & recessed lantern tier */}
+          <mesh position={[0, s.h / 2 + 1.1, 0]} material={mats.stoneTrim}>
+            <boxGeometry args={[s.w * 1.14, 0.8, s.w * 1.14]} />
+          </mesh>
+          <mesh position={[0, s.h / 2 + 3.2, 0]} material={mats.distantTower}>
+            <boxGeometry args={[s.w * 0.78, 3.6, s.w * 0.78]} />
+          </mesh>
+          {/* Tall pointed gothic steeple spire */}
+          <mesh position={[0, s.h / 2 + 9.2, 0]} material={mats.stoneTrim}>
+            <coneGeometry args={[s.w * 0.58, 9.5, 4]} />
           </mesh>
           {/* Floating broken base beneath tower */}
           <mesh position={[0, -s.h / 2 - 2.2, 0]} material={mats.cloud}>
             <dodecahedronGeometry args={[s.w * 0.9, 0]} />
           </mesh>
-          {/* Glowing high belfry window */}
-          <mesh position={[0, s.h * 0.25, s.w / 2 + 0.08]} material={mats.stainedGlass}>
-            <planeGeometry args={[s.w * 0.35, s.h * 0.28]} />
+          {/* Glowing high belfry lancet window */}
+          <mesh position={[0, s.h / 2 + 3.2, s.w * 0.4]} material={mats.stainedGlass}>
+            <planeGeometry args={[s.w * 0.28, 2.4]} />
           </mesh>
         </group>
       ))}
+
+      {/* Surreal Floating Exterior Cloud Beings (Lantern Sky-Whales & Haloed Bell-Jellyfish drifting peacefully outside!) */}
+      <SurrealCloudDrifters rooms={rooms} mats={mats} />
 
       {/* Colossal surreal crooked cartoon-horror silhouette in the sky above 55% Terror */}
       <group ref={loomingRef} position={loomingPos} visible={false}>
@@ -1854,6 +1882,219 @@ function LeggedFishTrail() {
   );
 }
 
+/**
+ * Surreal, dreamy neutral creatures inside quiet castle halls (Porcelain Bell-Keeper,
+ * Lunar Moth Oracle, and Cloud-Antlered Stag) — interact with E to receive a gift & calm Terror!
+ */
+function NeutralDreamCreatureMesh({ creature }: { creature: DreamNeutralCreature }) {
+  const rootRef = useRef<THREE.Group>(null);
+  const haloRef = useRef<THREE.Group>(null);
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    if (rootRef.current) {
+      rootRef.current.position.y = creature.position.y + 0.12 + Math.sin(t * 1.4 + creature.position.x) * 0.14;
+    }
+    if (haloRef.current) {
+      haloRef.current.rotation.y = t * 0.65;
+      haloRef.current.rotation.z = Math.sin(t * 0.9) * 0.18;
+    }
+  });
+
+  const glowIntensity = creature.interacted ? 0.18 : 0.72;
+
+  return (
+    <group
+      ref={rootRef}
+      position={[creature.position.x, creature.position.y, creature.position.z]}
+      rotation={[0, creature.rotationY, 0]}
+    >
+      {/* Porcelain Bell-Keeper: floating headless porcelain robed sage with glowing brass bell-head & golden halo */}
+      {creature.type === 'porcelain_monk' && (
+        <group>
+          <mesh position={[0, 1.05, 0]}>
+            <cylinderGeometry args={[0.24, 0.56, 1.75, 12]} />
+            <meshStandardMaterial color="#ece5d8" roughness={0.35} metalness={0.08} />
+          </mesh>
+          <mesh position={[0, 1.82, 0]} scale={[1.1, 0.55, 0.9]}>
+            <sphereGeometry args={[0.34, 10, 10]} />
+            <meshStandardMaterial color="#dfd6c5" roughness={0.4} />
+          </mesh>
+          {/* Floating glowing brass cathedral bell hovering where the head should be */}
+          <mesh position={[0, 2.38, 0]}>
+            <coneGeometry args={[0.28, 0.48, 12]} />
+            <meshStandardMaterial color="#e0be6d" emissive="#d8a848" emissiveIntensity={glowIntensity} roughness={0.28} metalness={0.75} />
+          </mesh>
+          <mesh position={[0, 2.1, 0]}>
+            <sphereGeometry args={[0.08, 8, 8]} />
+            <meshBasicMaterial color="#fff3cc" />
+          </mesh>
+          <group ref={haloRef} position={[0, 2.38, 0]}>
+            <mesh rotation={[Math.PI / 3, 0, 0]}>
+              <torusGeometry args={[0.52, 0.025, 6, 18]} />
+              <meshBasicMaterial color="#f5dc93" />
+            </mesh>
+          </group>
+        </group>
+      )}
+
+      {/* Lunar Moth Oracle: hovering luminous cream-and-gold sage with 4 translucent shimmering wings */}
+      {creature.type === 'moth_oracle' && (
+        <group>
+          <mesh position={[0, 1.35, 0]}>
+            <capsuleGeometry args={[0.22, 0.95, 6, 10]} />
+            <meshStandardMaterial color="#f3ebd8" emissive="#d6c294" emissiveIntensity={glowIntensity * 0.55} roughness={0.45} />
+          </mesh>
+          {/* 4 Sculpted Luminous Moth Wings */}
+          {[-1, 1].map((side) => (
+            <group key={side}>
+              <mesh position={[side * 0.72, 1.65, -0.14]} rotation={[0.15, side * -0.35, side * 0.28]}>
+                <boxGeometry args={[1.15, 0.78, 0.04]} />
+                <meshStandardMaterial color="#f7f0de" emissive="#e8cf95" emissiveIntensity={glowIntensity * 0.65} transparent opacity={0.82} roughness={0.3} />
+              </mesh>
+              <mesh position={[side * 0.55, 1.05, -0.18]} rotation={[0.1, side * -0.28, side * -0.32]}>
+                <boxGeometry args={[0.82, 0.56, 0.04]} />
+                <meshStandardMaterial color="#e5dcc6" emissive="#cbb07c" emissiveIntensity={glowIntensity * 0.45} transparent opacity={0.76} roughness={0.35} />
+              </mesh>
+            </group>
+          ))}
+          <group ref={haloRef} position={[0, 2.25, 0]}>
+            <mesh>
+              <octahedronGeometry args={[0.22, 0]} />
+              <meshBasicMaterial color="#fff3cf" />
+            </mesh>
+            <mesh rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.42, 0.02, 6, 16]} />
+              <meshBasicMaterial color="#f0d184" />
+            </mesh>
+          </group>
+        </group>
+      )}
+
+      {/* Cloud-Antlered Stag: floating alabaster spirit deer with gilded celestial clock-ring antlers */}
+      {creature.type === 'clockwork_deer' && (
+        <group>
+          <mesh position={[0, 1.18, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <capsuleGeometry args={[0.3, 0.85, 6, 10]} />
+            <meshStandardMaterial color="#ebe6dc" emissive="#c4d6e8" emissiveIntensity={glowIntensity * 0.4} roughness={0.45} />
+          </mesh>
+          <mesh position={[0, 1.65, 0.48]} rotation={[-0.35, 0, 0]}>
+            <cylinderGeometry args={[0.14, 0.2, 0.68, 8]} />
+            <meshStandardMaterial color="#ebe6dc" roughness={0.45} />
+          </mesh>
+          <mesh position={[0, 2.02, 0.68]} scale={[0.75, 0.8, 1.25]}>
+            <sphereGeometry args={[0.2, 10, 8]} />
+            <meshStandardMaterial color="#f5f0e6" roughness={0.4} />
+          </mesh>
+          {/* Floating Gilded Antler Rings */}
+          <group ref={haloRef} position={[0, 2.48, 0.58]}>
+            <mesh position={[-0.34, 0, 0]} rotation={[0, 0.3, 0.45]}>
+              <torusGeometry args={[0.28, 0.025, 6, 14]} />
+              <meshStandardMaterial color="#e8c774" emissive="#d8b058" emissiveIntensity={glowIntensity} metalness={0.8} roughness={0.25} />
+            </mesh>
+            <mesh position={[0.34, 0, 0]} rotation={[0, -0.3, -0.45]}>
+              <torusGeometry args={[0.28, 0.025, 6, 14]} />
+              <meshStandardMaterial color="#e8c774" emissive="#d8b058" emissiveIntensity={glowIntensity} metalness={0.8} roughness={0.25} />
+            </mesh>
+          </group>
+        </group>
+      )}
+    </group>
+  );
+}
+
+/**
+ * Surreal Floating Exterior Cloud Creatures (Lantern Sky-Whales & Haloed Bell-Jellyfish)
+ * drifting peacefully outside the castle on the clouds — visible through open-sky windows & lookouts!
+ */
+function SurrealCloudDrifters({ rooms, mats }: { rooms: DreamRoom[]; mats: SharedDreamMaterials }) {
+  const groupRef = useRef<THREE.Group>(null);
+  const orbitData = useMemo(() => {
+    let minX = -20;
+    let maxX = 20;
+    let minZ = -20;
+    let maxZ = 20;
+    for (const r of rooms) {
+      const hx = (r.size?.x ?? 16) / 2;
+      const hz = (r.size?.z ?? 16) / 2;
+      minX = Math.min(minX, r.center.x - hx);
+      maxX = Math.max(maxX, r.center.x + hx);
+      minZ = Math.min(minZ, r.center.z - hz);
+      maxZ = Math.max(maxZ, r.center.z + hz);
+    }
+    return {
+      midX: (minX + maxX) / 2,
+      midZ: (minZ + maxZ) / 2,
+      outerR: Math.hypot((maxX - minX) / 2, (maxZ - minZ) / 2),
+    };
+  }, [rooms]);
+
+  useFrame(({ clock }) => {
+    if (!groupRef.current) return;
+    groupRef.current.rotation.y = clock.getElapsedTime() * 0.028;
+  });
+
+  return (
+    <group ref={groupRef} position={[orbitData.midX, 0, orbitData.midZ]}>
+      {/* 4 Giant Alabaster Lantern Sky-Whales swimming slowly through the outer clouds */}
+      {[0, 1, 2, 3].map((wi) => {
+        const a = (wi / 4) * Math.PI * 2 + 0.4;
+        const r = orbitData.outerR + 44 + (wi % 2) * 14;
+        const wy = 14 + (wi % 3) * 6;
+        return (
+          <group key={`whale_${wi}`} position={[Math.cos(a) * r, wy, Math.sin(a) * r]} rotation={[0, -a, 0]}>
+            {/* Streamlined alabaster dream-whale body */}
+            <mesh scale={[1.15, 0.85, 3.2]} material={mats.cloud}>
+              <sphereGeometry args={[2.2, 12, 10]} />
+            </mesh>
+            {/* Swept pectoral fins */}
+            <mesh position={[-3.2, -0.4, 0.8]} rotation={[0.1, 0.3, -0.25]} scale={[2.4, 0.2, 0.9]} material={mats.cloud}>
+              <sphereGeometry args={[1, 8, 8]} />
+            </mesh>
+            <mesh position={[3.2, -0.4, 0.8]} rotation={[0.1, -0.3, 0.25]} scale={[2.4, 0.2, 0.9]} material={mats.cloud}>
+              <sphereGeometry args={[1, 8, 8]} />
+            </mesh>
+            {/* Tail fluke */}
+            <mesh position={[0, 0.4, -7.2]} rotation={[0.2, 0, 0]} scale={[2.8, 0.25, 1.3]} material={mats.cloud}>
+              <sphereGeometry args={[1, 8, 8]} />
+            </mesh>
+            {/* Hanging glowing golden dream-lantern beneath chin */}
+            <mesh position={[0, -2.6, 5.2]}>
+              <octahedronGeometry args={[0.75, 0]} />
+              <meshBasicMaterial color="#ffe49e" />
+            </mesh>
+          </group>
+        );
+      })}
+
+      {/* 6 Opalescent Haloed Bell-Jellyfish floating serenely outside the windows */}
+      {[0, 1, 2, 3, 4, 5].map((ji) => {
+        const a = (ji / 6) * Math.PI * 2 + 0.15;
+        const r = orbitData.outerR + 34 + (ji % 2) * 10;
+        const jy = 8 + (ji % 3) * 5;
+        return (
+          <group key={`jelly_${ji}`} position={[Math.cos(a) * r, jy, Math.sin(a) * r]}>
+            <mesh scale={[1.2, 0.8, 1.2]}>
+              <sphereGeometry args={[1.6, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+              <meshStandardMaterial color="#e8eefc" emissive="#9cb8f0" emissiveIntensity={0.45} transparent opacity={0.78} roughness={0.25} />
+            </mesh>
+            <mesh position={[0, 1.8, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[1.1, 0.08, 6, 16]} />
+              <meshBasicMaterial color="#f5dc93" />
+            </mesh>
+            {[-0.6, 0, 0.6].map((tx, ti) => (
+              <mesh key={ti} position={[tx, -2.4, (ti - 1) * 0.35]}>
+                <cylinderGeometry args={[0.06, 0.02, 4.8, 5]} />
+                <meshBasicMaterial color="#d8e6ff" transparent opacity={0.6} />
+              </mesh>
+            ))}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
 export function DreamScene() {
   const dream = useGameStore((s) => s.dream);
   const loomingRef = useRef<THREE.Group>(null);
@@ -2035,39 +2276,54 @@ export function DreamScene() {
         })}
       </group>
 
-      {/* Decorative Oddball Cartoon-Gothic Stone Statues (match the living Stone Statue entity!) */}
+      {/* Realistic Gothic Hooded Weeping-Angel Stone Statues (match the living Stone Statue entity 1:1!) */}
       {dream.statues.map((st) => (
         <group key={st.id} position={[st.position.x, st.position.y, st.position.z]} rotation={[0, st.rotationY, 0]}>
-          <mesh position={[0, 0.34, 0]} material={mats.stoneTrim}>
-            <cylinderGeometry args={[0.62, 0.78, 0.68, 8]} />
+          <mesh position={[0, 0.24, 0]} material={mats.stoneTrim}>
+            <cylinderGeometry args={[0.68, 0.78, 0.48, 8]} />
           </mesh>
-          <mesh position={[0, 0.7, 0]} material={mats.stoneTrim}>
-            <cylinderGeometry args={[0.68, 0.64, 0.12, 8]} />
+          <mesh position={[0, 0.54, 0]} material={mats.stoneTrim}>
+            <cylinderGeometry args={[0.62, 0.66, 0.14, 8]} />
           </mesh>
-          <mesh position={[0, 1.48, 0]} material={mats.stone}>
-            <cylinderGeometry args={[0.28, 0.56, 1.5, 9]} />
+          <mesh position={[0, 1.38, 0]} material={mats.stone}>
+            <cylinderGeometry args={[0.26, 0.54, 1.56, 12]} />
           </mesh>
-          <mesh position={[0, 2.08, 0]} scale={[1.22, 0.65, 0.9]} material={mats.stoneTrim}>
-            <sphereGeometry args={[0.42, 10, 8]} />
+          <mesh position={[0, 2.02, 0]} scale={[1.15, 0.52, 0.85]} material={mats.stoneTrim}>
+            <sphereGeometry args={[0.38, 12, 10]} />
           </mesh>
-          <mesh position={[-0.24, 1.65, 0.28]} rotation={[0.4, 0.3, -0.45]} material={mats.stone}>
-            <capsuleGeometry args={[0.11, 0.35, 5, 8]} />
-          </mesh>
-          <mesh position={[0.24, 1.65, 0.28]} rotation={[0.4, -0.3, 0.45]} material={mats.stone}>
-            <capsuleGeometry args={[0.11, 0.35, 5, 8]} />
-          </mesh>
-          <group position={[0, 2.52, 0.04]} rotation={[0.06, 0, 0.07]}>
-            <mesh scale={[0.95, 1.12, 0.98]} material={mats.stone}>
-              <sphereGeometry args={[0.34, 12, 10]} />
+          {[-0.42, 0.42].map((wx, i) => (
+            <group key={i} position={[wx, 1.92, -0.26]} rotation={[0.18, wx < 0 ? 0.42 : -0.42, wx < 0 ? 0.18 : -0.18]}>
+              <mesh scale={[0.18, 1.1, 0.48]} material={mats.stone}>
+                <boxGeometry args={[0.6, 1.15, 0.85]} />
+              </mesh>
+              <mesh position={[0, -0.68, -0.08]} rotation={[-0.15, 0, 0]} scale={[0.14, 0.75, 0.36]} material={mats.stoneTrim}>
+                <coneGeometry args={[0.5, 1.1, 5]} />
+              </mesh>
+            </group>
+          ))}
+          {[-0.3, 0.3].map((ax, i) => (
+            <mesh key={i} position={[ax, 1.78, 0.28]} rotation={[0.9, ax < 0 ? 0.25 : -0.25, ax < 0 ? -0.15 : 0.15]} material={mats.stone}>
+              <capsuleGeometry args={[0.085, 0.48, 6, 8]} />
             </mesh>
-            <mesh position={[0, -0.02, 0.34]} scale={[0.85, 1.15, 1.1]} material={mats.stone}>
-              <sphereGeometry args={[0.095, 8, 8]} />
+          ))}
+          <group position={[0, 2.38, 0.04]}>
+            <mesh position={[0, 0.05, -0.04]} scale={[1.0, 1.18, 1.08]} material={mats.stoneTrim}>
+              <sphereGeometry args={[0.31, 12, 10]} />
             </mesh>
-            <mesh position={[0, 0.14, 0.28]} rotation={[0, 0, -0.05]} material={mats.stoneTrim}>
-              <boxGeometry args={[0.46, 0.1, 0.14]} />
+            <mesh position={[0, -0.02, 0.14]} scale={[0.72, 0.92, 0.72]}>
+              <sphereGeometry args={[0.25, 10, 10]} />
+              <meshStandardMaterial color="#2b2724" roughness={0.95} />
+            </mesh>
+            <mesh position={[0, 0.0, 0.28]} material={mats.stone}>
+              <boxGeometry args={[0.06, 0.18, 0.08]} />
             </mesh>
           </group>
         </group>
+      ))}
+
+      {/* Surreal Neutral Dream Creatures inside quiet halls (commune with E for a gift & -12% Terror!) */}
+      {(dream.neutralCreatures ?? []).map((nc) => (
+        <NeutralDreamCreatureMesh key={nc.id} creature={nc} />
       ))}
 
       {dream.pickups.map((p) => (

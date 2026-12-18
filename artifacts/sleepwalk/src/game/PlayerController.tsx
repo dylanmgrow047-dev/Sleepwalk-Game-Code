@@ -210,6 +210,8 @@ export function PlayerController() {
         st.activateCrownOfEyes();
       } else if (e.code === 'KeyQ') {
         st.activateBlackSkullCharm();
+      } else if (e.code === 'KeyF') {
+        st.activateLeggedFishCharm();
       }
     };
 
@@ -603,6 +605,27 @@ export function PlayerController() {
             if (state.openChest(c.id)) {
               audioEngine.playDoorUnlock();
             }
+          },
+        );
+      }
+
+      // Surreal Neutral Dream Creatures (commune with E for a gift & -12% Terror!)
+      for (const nc of state.dream.neutralCreatures ?? []) {
+        if (nc.interacted) continue;
+        checkTarget(
+          nc.position.x,
+          nc.position.y + 1.4,
+          nc.position.z,
+          3.8,
+          {
+            label: `Commune with ${nc.name}`,
+            sublabel: 'Receive a dream gift & calm your Terror',
+            keyHint: 'E',
+            actionId: nc.id,
+          },
+          () => {
+            state.interactNeutralCreature(nc.id);
+            audioEngine.playPickup(false);
           },
         );
       }

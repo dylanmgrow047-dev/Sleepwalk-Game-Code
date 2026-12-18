@@ -552,29 +552,38 @@ function GothicBookshelf({
       <mesh position={[width / 2 - 0.08, height / 2, 0]} material={mats.oakWood}>
         <boxGeometry args={[0.16, height, 0.72]} />
       </mesh>
-      {/* 4 Physical 3D Shelves + Varied & Leaning 3D Book Clusters */}
-      {shelfYs.map((sy, si) => (
-        <group key={si} position={[0, sy, 0]}>
-          <mesh material={mats.oakWood}>
-            <boxGeometry args={[width - 0.24, 0.09, 0.68]} />
-          </mesh>
-          {[-width * 0.3, -width * 0.06, width * 0.18, width * 0.34].map((bx, bi) => {
-            const isTilted = (si + bi) % 4 === 3;
-            const bh = 0.34 + ((si * 3 + bi * 2) % 3) * 0.07;
-            const bw = isTilted ? 0.14 : width * (0.15 + ((si + bi) % 2) * 0.05);
-            return (
-              <mesh
-                key={bi}
-                position={[bx, bh / 2 + 0.04, 0.06]}
-                rotation={[0, 0, isTilted ? -0.28 : 0]}
-                material={bookMats[(si + bi) % bookMats.length]}
-              >
-                <boxGeometry args={[bw, bh, 0.36]} />
-              </mesh>
-            );
-          })}
-        </group>
-      ))}
+      {/* 4 Physical 3D Shelves + Thin Realistic Individual 3D Leather Books (0.055-0.085m thick!) */}
+      {shelfYs.map((sy, si) => {
+        const innerW = width - 0.36;
+        const bookCount = 12;
+        const slotW = innerW / bookCount;
+        return (
+          <group key={si} position={[0, sy, 0]}>
+            <mesh material={mats.oakWood}>
+              <boxGeometry args={[width - 0.24, 0.08, 0.68]} />
+            </mesh>
+            {Array.from({ length: bookCount }).map((_, bi) => {
+              const seed = si * 19 + bi * 7;
+              if (seed % 7 === 0) return null; // natural small gap on shelf
+              const isTilted = seed % 11 === 0;
+              const bw = 0.055 + (seed % 4) * 0.01;
+              const bh = 0.3 + (seed % 5) * 0.035;
+              const bd = 0.26 + (seed % 3) * 0.03;
+              const bx = -innerW / 2 + (bi + 0.5) * slotW;
+              return (
+                <mesh
+                  key={bi}
+                  position={[bx, bh / 2 + 0.04, 0.06]}
+                  rotation={[0, 0, isTilted ? -0.22 : 0]}
+                  material={bookMats[(si + bi) % bookMats.length]}
+                >
+                  <boxGeometry args={[bw, bh, bd]} />
+                </mesh>
+              );
+            })}
+          </group>
+        );
+      })}
     </group>
   );
 }
@@ -1184,14 +1193,14 @@ export function CastleChunkMesh({
         </group>
       )}
 
-      {/* 5. ARCHITECTURAL FLOOR ACCENTS (Carpets, Altars, Mouth Ring, Cistern, Start Pedestal) */}
+      {/* 5. ARCHITECTURAL FLOOR ACCENTS (Carpets, Altars, Mouth Ring, Cistern, Start Compass Mosaic) */}
       {room.type === 'start' && (
         <group>
-          <mesh position={[0, 0.1, 0]} material={mats.carvedTrim}>
-            <cylinderGeometry args={[3.8, 4.2, 0.2, 8]} />
+          <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.floorAccent}>
+            <ringGeometry args={[3.1, 3.8, 8]} />
           </mesh>
-          <mesh position={[0, 0.22, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.gildedBronze}>
-            <ringGeometry args={[2.7, 3.05, 8]} />
+          <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.gildedBronze}>
+            <ringGeometry args={[2.5, 2.75, 8]} />
           </mesh>
         </group>
       )}
@@ -1236,12 +1245,23 @@ export function CastleChunkMesh({
           ))}
           {[-6.5, 6.5].map((gx, gi) => (
             <group key={`cg_${gi}`} position={[gx, 4.4, 2.5]}>
-              <mesh position={[0, 1.2, 0]} material={mats.wroughtIron}>
-                <cylinderGeometry args={[0.04, 0.04, 2.4, 5]} />
+              <mesh position={[0, 1.35, 0]} material={mats.wroughtIron}>
+                <cylinderGeometry args={[0.04, 0.04, 2.3, 5]} />
               </mesh>
-              <mesh material={mats.wroughtIron}>
-                <cylinderGeometry args={[0.68, 0.68, 1.4, 8, 1, true]} />
+              <mesh position={[0, 0.65, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.wroughtIron}>
+                <torusGeometry args={[0.66, 0.055, 5, 10]} />
               </mesh>
+              <mesh position={[0, -0.65, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.wroughtIron}>
+                <torusGeometry args={[0.66, 0.055, 5, 10]} />
+              </mesh>
+              {[0, 1, 2, 3, 4, 5].map((bi) => {
+                const a = (bi / 6) * Math.PI * 2;
+                return (
+                  <mesh key={bi} position={[Math.cos(a) * 0.66, 0, Math.sin(a) * 0.66]} material={mats.wroughtIron}>
+                    <cylinderGeometry args={[0.035, 0.035, 1.32, 5]} />
+                  </mesh>
+                );
+              })}
             </group>
           ))}
         </group>
@@ -1374,9 +1394,21 @@ export function CastleChunkMesh({
         }
         if (prop.kind === 'crate') {
           return (
-            <mesh key={`ip_${idx}`} position={[prop.x, prop.y + 0.48, prop.z]} material={mats.oakWood}>
-              <boxGeometry args={[0.96, 0.96, 0.96]} />
-            </mesh>
+            <group key={`ip_${idx}`} position={[prop.x, prop.y + 0.48, prop.z]}>
+              <mesh material={mats.oakWood}>
+                <boxGeometry args={[0.9, 0.9, 0.9]} />
+              </mesh>
+              {/* Crafted timber frame slats & diagonal cross-brace */}
+              <mesh position={[0, 0.44, 0]} material={mats.carvedTrim}>
+                <boxGeometry args={[0.98, 0.09, 0.98]} />
+              </mesh>
+              <mesh position={[0, -0.44, 0]} material={mats.carvedTrim}>
+                <boxGeometry args={[0.98, 0.09, 0.98]} />
+              </mesh>
+              <mesh position={[0, 0, 0.46]} rotation={[0, 0, 0.78]} material={mats.wroughtIron}>
+                <boxGeometry args={[1.05, 0.08, 0.04]} />
+              </mesh>
+            </group>
           );
         }
         if (prop.kind === 'table') {
@@ -1385,6 +1417,21 @@ export function CastleChunkMesh({
               <mesh position={[0, 0.88, 0]} material={mats.oakWood}>
                 <boxGeometry args={[6.4, 0.16, 2.2]} />
               </mesh>
+              {/* Crimson linen banquet runner cloth */}
+              <mesh position={[0, 0.97, 0]} material={mats.crimsonTapestry}>
+                <boxGeometry args={[5.9, 0.02, 0.72]} />
+              </mesh>
+              {/* Pewter dinner plates & gilded chalices */}
+              {[-2.1, -0.9, 0.9, 2.1].map((px, pi) => (
+                <group key={pi} position={[px, 0.98, pi % 2 === 0 ? -0.68 : 0.68]}>
+                  <mesh material={mats.carvedTrim}>
+                    <cylinderGeometry args={[0.2, 0.16, 0.03, 8]} />
+                  </mesh>
+                  <mesh position={[0.28, 0.11, 0]} material={mats.gildedBronze}>
+                    <cylinderGeometry args={[0.06, 0.045, 0.2, 6]} />
+                  </mesh>
+                </group>
+              ))}
               <mesh position={[-2.4, 0.44, 0]} material={mats.oakWood}>
                 <boxGeometry args={[0.26, 0.88, 1.8]} />
               </mesh>

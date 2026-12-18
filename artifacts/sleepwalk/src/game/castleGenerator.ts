@@ -4,6 +4,7 @@ import type {
   DreamChest,
   DreamDoor,
   DreamMouth,
+  DreamNeutralCreature,
   DreamPickup,
   DreamRoom,
   DreamStatue,
@@ -11,6 +12,7 @@ import type {
   EntityType,
   GeneratedDream,
   ItemId,
+  NeutralCreatureType,
   RoomPortal,
   RoomType,
   SymbolClue,
@@ -360,13 +362,39 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
     }
   }
 
-  // Collect objective rooms
-  const eggRooms = rooms.filter((r) => r.type === 'egg_room').slice(0, 3);
-  const mouthRooms = rooms.filter((r) => r.type === 'mouth_room').slice(0, 3);
-  const statueRooms = rooms.filter((r) => r.type === 'statue_gallery');
-  let exitRoom = rooms.find((r) => r.type === 'exit_room');
+  // Collect objective rooms — NEVER convert startRoom into a special room, and GUARANTEE all 3 Egg & 3 Mouth rooms exist!
+  const nonStartNonCloud = rooms.filter((r) => r.id !== startRoom.id && !r.isCloud);
+  const eggRooms = nonStartNonCloud.filter((r) => r.type === 'egg_room').slice(0, 3);
+  if (eggRooms.length < 3) {
+    const candidates = rng.shuffle(
+      nonStartNonCloud.filter((r) => r.type !== 'egg_room' && r.type !== 'mouth_room' && r.type !== 'exit_room'),
+    );
+    while (eggRooms.length < 3 && candidates.length > 0) {
+      const promote = candidates.pop()!;
+      promote.type = 'egg_room';
+      promote.variant = 'reliquary_sanctuary';
+      eggRooms.push(promote);
+    }
+  }
+  const mouthRooms = nonStartNonCloud.filter((r) => r.type === 'mouth_room').slice(0, 3);
+  if (mouthRooms.length < 3) {
+    const candidates = rng.shuffle(
+      nonStartNonCloud.filter((r) => r.type !== 'egg_room' && r.type !== 'mouth_room' && r.type !== 'exit_room'),
+    );
+    while (mouthRooms.length < 3 && candidates.length > 0) {
+      const promote = candidates.pop()!;
+      promote.type = 'mouth_room';
+      promote.variant = 'sacrificial_hall';
+      mouthRooms.push(promote);
+    }
+  }
+  const statueRooms = nonStartNonCloud.filter((r) => r.type === 'statue_gallery');
+  let exitRoom = nonStartNonCloud.find((r) => r.type === 'exit_room');
   if (!exitRoom) {
-    exitRoom = [...rooms].sort((a, b) => b.depth - a.depth)[0];
+    exitRoom =
+      [...nonStartNonCloud]
+        .filter((r) => r.type !== 'egg_room' && r.type !== 'mouth_room')
+        .sort((a, b) => b.depth - a.depth)[0] ?? nonStartNonCloud[nonStartNonCloud.length - 1];
     exitRoom.type = 'exit_room';
     exitRoom.variant = 'sanctuary_apse';
   }
@@ -424,20 +452,72 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
     gatedRoomsInfo.push({ door, subtree: sub });
   }
 
-  const freeRooms = rooms.filter((r) => !lockedSubtrees.has(r.id) && r.id !== startRoom.id && !r.isCloud);
-  const safeFreeRooms = freeRooms.length > 0 ? freeRooms : [startRoom];
+  const freeRooms = rooms.filter(
+    (r) =>
+      !lockedSubtrees.has(r.id) &&
+      r.id !== startRoom.id &&
+      !r.isCloud &&
+      r.type !== 'egg_room' &&
+      r.type !== 'mouth_room' &&
+      r.type !== 'exit_room',
+  );
+  const safeFreeRooms = freeRooms.length > 0 ? freeRooms : rooms.filter((r) => r.id !== startRoom.id && !r.isCloud);
+
+  // Systematic Room-Anchor Item Placement:
+  // Every room has vetted, portal-clear, prop-clear anchor slots, and items distribute round-robin
+  // across ALL rooms so no wing is ever left bare and no item overlaps a doorway or bookshelf!
+  const roomSlotIndex = new Map<string, number>();
+  const roundRobinQueue = rng.shuffle([...safeFreeRooms]);
+  let rrCursor = 0;
+  const nextDistributedRoom = () => {
+    const r = roundRobinQueue[rrCursor % roundRobinQueue.length] ?? startRoom;
+    rrCursor++;
+    return r;
+  };
+
+  const getSafeItemAnchor = (room: DreamRoom, slotIdx: number): { x: number; z: number } => {
+    const halfX = room.size.x / 2;
+    const halfZ = room.size.z / 2;
+    const rx = Math.max(1.8, halfX - 3.0);
+    const rz = Math.max(1.8, halfZ - 3.0);
+    const candidates: [number, number][] = [
+      [-rx * 0.65, -rz * 0.55],
+      [rx * 0.65, rz * 0.55],
+      [-rx * 0.65, rz * 0.55],
+      [rx * 0.65, -rz * 0.55],
+      [0, -rz * 0.65],
+      [0, rz * 0.65],
+      [-rx * 0.7, 0],
+      [rx * 0.7, 0],
+    ];
+    const props = getRoomInteriorProps(room);
+    for (let attempt = 0; attempt < candidates.length; attempt++) {
+      const [ox, oz] = candidates[(slotIdx + attempt) % candidates.length];
+      const wx = room.center.x + ox;
+      const wz = room.center.z + oz;
+      const nearPortal = (room.portals ?? []).some(
+        (p) => p.floorOffset === 0 && Math.hypot(wx - p.worldX, wz - p.worldZ) < 3.6,
+      );
+      if (nearPortal) continue;
+      const nearProp = props.some(
+        (pr) => pr.y < 2 && Math.abs(ox - pr.x) < pr.w / 2 + 1.1 && Math.abs(oz - pr.z) < pr.d / 2 + 1.1,
+      );
+      if (nearProp) continue;
+      return { x: wx, z: wz };
+    }
+    return { x: room.center.x + (slotIdx % 2 === 0 ? 1.8 : -1.8), z: room.center.z };
+  };
 
   const placeItemOnProp = (itemId: ItemId, room: DreamRoom) => {
-    const propTypes: ('barrel' | 'crate' | 'pedestal' | 'table')[] = ['barrel', 'crate', 'pedestal', 'table'];
-    const chosenProp = propTypes[pickups.length % propTypes.length];
-    const maxOx = Math.max(1.8, room.size.x * 0.25);
-    const maxOz = Math.max(1.8, room.size.z * 0.25);
-    const ox = (rng.next() * 2 - 1) * maxOx;
-    const oz = (rng.next() * 2 - 1) * maxOz;
+    const propTypes: ('barrel' | 'crate' | 'pedestal' | 'table')[] = ['pedestal', 'table', 'barrel', 'crate'];
+    const slotIdx = roomSlotIndex.get(room.id) ?? 0;
+    roomSlotIndex.set(room.id, slotIdx + 1);
+    const chosenProp = propTypes[(pickups.length + slotIdx) % propTypes.length];
+    const anchor = getSafeItemAnchor(room, slotIdx);
     pickups.push({
       id: `pickup_${pickups.length}`,
       itemId,
-      position: { x: room.center.x + ox, y: room.elevation + 1.12, z: room.center.z + oz },
+      position: { x: anchor.x, y: room.elevation + 1.12, z: anchor.z },
       rotationY: rng.next() * Math.PI * 2,
       placement: 'prop',
       propSupport: chosenProp,
@@ -448,17 +528,17 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
 
   for (const { door } of gatedRoomsInfo) {
     if (door.type === 'dark_cloud') {
-      placeItemOnProp('thunderbolt', rng.pick(safeFreeRooms));
+      placeItemOnProp('thunderbolt', nextDistributedRoom());
     } else if (door.type === 'beetle_door') {
-      placeItemOnProp('golden_sword', rng.pick(safeFreeRooms));
+      placeItemOnProp('golden_sword', nextDistributedRoom());
     } else if (door.type === 'stone_wall') {
-      const freeSt = statueRooms.find((r) => !lockedSubtrees.has(r.id)) ?? rng.pick(safeFreeRooms);
+      const freeSt = statueRooms.find((r) => !lockedSubtrees.has(r.id)) ?? nextDistributedRoom();
       placeItemOnProp('small_angel_statue', freeSt);
     } else if (door.type === 'trap_door') {
-      for (let c = 0; c < 3; c++) placeItemOnProp('candle', rng.pick(safeFreeRooms));
+      for (let c = 0; c < 3; c++) placeItemOnProp('candle', nextDistributedRoom());
     } else if (door.type === 'symbol_door' && door.symbolCode) {
       for (let s = 0; s < 3; s++) {
-        const clueRoom = rng.pick(safeFreeRooms);
+        const clueRoom = nextDistributedRoom();
         symbolClues.push({
           id: `clue_${symbolClues.length}`,
           symbolIndex: door.symbolCode[s],
@@ -473,6 +553,20 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
         });
       }
     }
+  }
+
+  // Distribute normal exploration supplies across ALL remaining unused rooms so NO wing is empty!
+  const normalPool: ItemId[] = rng.shuffle([
+    'spirit_bell',
+    'painting',
+    'glass_eye',
+    'rusted_compass',
+    'distraction_bell',
+    'spirit_bell',
+    'painting',
+  ]);
+  for (const normalItem of normalPool) {
+    placeItemOnProp(normalItem, nextDistributedRoom());
   }
 
   // Place 3 Dream Eggs atop stepped altars in the 3 Reliquary Sanctuaries
@@ -509,9 +603,9 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
     toRoomId: exitRoom.id,
   });
 
-  // Place 2 Relic Chests + Matching Keys in free rooms
+  // Place 2 Relic Chests + Matching Keys in free rooms (Legged Fish is now a Charm, NOT a chest drop!)
   const chestColors: ('red' | 'blue' | 'gold' | 'emerald')[] = rng.shuffle(['red', 'blue', 'gold', 'emerald']);
-  const chestRewards: ItemId[] = rng.shuffle(['glass_eye', 'rusted_compass', 'distraction_bell', 'legged_fish']);
+  const chestRewards: ItemId[] = rng.shuffle(['glass_eye', 'rusted_compass', 'distraction_bell', 'spirit_bell']);
   const chests: DreamChest[] = [];
   const chestRooms = rng.shuffle(safeFreeRooms).slice(0, 2);
   for (let i = 0; i < chestRooms.length; i++) {
@@ -528,8 +622,30 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
       rewardItemId: chestRewards[i],
       roomId: cr.id,
     });
-    placeItemOnProp(reqKey, rng.pick(safeFreeRooms));
+    placeItemOnProp(reqKey, nextDistributedRoom());
   }
+
+  // Place 3 Surreal Neutral Dream Creatures in quiet halls (interact with E for a gift & calm Terror!)
+  const neutralTemplates: { type: NeutralCreatureType; name: string; gift: ItemId }[] = [
+    { type: 'porcelain_monk', name: 'Porcelain Bell-Keeper', gift: 'spirit_bell' },
+    { type: 'moth_oracle', name: 'Lunar Moth Oracle', gift: 'painting' },
+    { type: 'clockwork_deer', name: 'Cloud-Antlered Stag', gift: 'rusted_compass' },
+  ];
+  const neutralCandidates = rng.shuffle(safeFreeRooms).slice(0, 3);
+  const neutralCreatures: DreamNeutralCreature[] = neutralCandidates.map((nr, idx) => {
+    const tpl = neutralTemplates[idx % neutralTemplates.length];
+    const anchor = getSafeItemAnchor(nr, 4 + idx);
+    return {
+      id: `neutral_${idx}`,
+      type: tpl.type,
+      name: tpl.name,
+      position: { x: anchor.x, y: nr.elevation, z: anchor.z },
+      rotationY: rng.next() * Math.PI * 2,
+      roomId: nr.id,
+      giftItemId: tpl.gift,
+      interacted: false,
+    };
+  });
 
   // Place decorative statues in Weeping Cloister & Cathedrals
   const statues: DreamStatue[] = [];
@@ -608,6 +724,7 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
     statues,
     symbolClues,
     entitySpawns,
+    neutralCreatures,
     selectedEntityTypes,
     crouchEdges,
     spawnPoint: { x: startRoom.center.x, y: startRoom.elevation + 1.7, z: startRoom.center.z + 2 },

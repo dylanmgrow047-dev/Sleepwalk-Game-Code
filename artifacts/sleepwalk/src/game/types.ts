@@ -5,7 +5,8 @@ export type CharmId =
   | 'charm_calm_canvas'
   | 'charm_windstep'
   | 'charm_third_eye'
-  | 'charm_whisper_bell';
+  | 'charm_whisper_bell'
+  | 'charm_legged_fish';
 
 export interface CharmDefinition {
   id: CharmId;
@@ -231,6 +232,19 @@ export interface EntitySpawn {
   roomId: string;
 }
 
+export type NeutralCreatureType = 'porcelain_monk' | 'moth_oracle' | 'clockwork_deer';
+
+export interface DreamNeutralCreature {
+  id: string;
+  type: NeutralCreatureType;
+  name: string;
+  position: Vec3;
+  rotationY: number;
+  roomId: string;
+  giftItemId: ItemId;
+  interacted: boolean;
+}
+
 export interface GeneratedDream {
   seed: number;
   dreamLevel?: 1 | 2;
@@ -242,6 +256,7 @@ export interface GeneratedDream {
   statues: DreamStatue[];
   symbolClues: SymbolClue[];
   entitySpawns: EntitySpawn[];
+  neutralCreatures?: DreamNeutralCreature[];
   selectedEntityTypes: EntityType[];
   /** Edge keys (`"roomA|roomB"` sorted) with a low iron portcullis you crouch (C) under */
   crouchEdges?: string[];

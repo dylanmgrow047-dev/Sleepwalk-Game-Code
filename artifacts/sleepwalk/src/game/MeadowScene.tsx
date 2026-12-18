@@ -18,7 +18,8 @@ export const MEADOW_SHOP_STATIONS: MeadowShopStation[] = [
   { id: 'shop_calm_canvas', kind: 'charm', charmId: 'charm_calm_canvas', position: [6.8, 0, -7.8], rotationY: -0.42 },
   { id: 'shop_windstep', kind: 'charm', charmId: 'charm_windstep', position: [-11.5, 0, -3.0], rotationY: 0.85 },
   { id: 'shop_third_eye', kind: 'charm', charmId: 'charm_third_eye', position: [11.5, 0, -3.0], rotationY: -0.85 },
-  { id: 'shop_whisper_bell', kind: 'charm', charmId: 'charm_whisper_bell', position: [0, 0, -15.5], rotationY: 0 },
+  { id: 'shop_whisper_bell', kind: 'charm', charmId: 'charm_whisper_bell', position: [4.2, 0, -15.2], rotationY: -0.18 },
+  { id: 'shop_legged_fish', kind: 'charm', charmId: 'charm_legged_fish', position: [-4.2, 0, -15.2], rotationY: 0.18 },
 ];
 
 export function createShopPaintingTexture(kind: 'crown' | CharmId): THREE.CanvasTexture {
@@ -119,6 +120,31 @@ export function createShopPaintingTexture(kind: 'crown' | CharmId): THREE.Canvas
       ctx.fillStyle = '#090d14';
       ctx.beginPath();
       ctx.arc(128, 155, 12, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (kind === 'charm_legged_fish') {
+      // Surreal luminous Legged Fish swimming in starlight
+      ctx.fillStyle = '#7ae3f5';
+      ctx.beginPath();
+      ctx.ellipse(132, 148, 56, 30, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(78, 148);
+      ctx.lineTo(44, 118);
+      ctx.lineTo(44, 178);
+      ctx.closePath();
+      ctx.fill();
+      // Tiny alabaster legs underneath
+      ctx.strokeStyle = '#f2e4cc';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(118, 174);
+      ctx.lineTo(110, 214);
+      ctx.moveTo(148, 174);
+      ctx.lineTo(158, 214);
+      ctx.stroke();
+      ctx.fillStyle = '#090d14';
+      ctx.beginPath();
+      ctx.arc(166, 142, 7, 0, Math.PI * 2);
       ctx.fill();
     } else {
       // Whispering Bell
