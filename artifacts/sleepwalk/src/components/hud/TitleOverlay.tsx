@@ -21,17 +21,19 @@ export function TitleOverlay() {
         </button>
       </div>
 
-      <div className="max-w-2xl">
-        <p className="font-dream italic text-lg md:text-xl text-[#d8b86a]/80 animate-fadeup" style={{ animationDelay: '.2s' }}>
-          you are not awake. you have not been for some time.
-        </p>
-        <h1 className="font-display text-6xl md:text-8xl tracking-[.18em] mt-3 animate-fadeup" style={{ animationDelay: '.4s' }} data-testid="text-title">
+      <div className="max-w-3xl">
+        <h1
+          className="text-7xl md:text-9xl tracking-[.12em] text-[#f2ead8] animate-fadeup select-none"
+          style={{
+            fontFamily: "'Almendra Display', serif",
+            textShadow: '0 6px 36px rgba(0,0,0,0.85), 0 0 28px rgba(216,184,106,0.22)',
+            animationDelay: '.2s',
+          }}
+          data-testid="text-title"
+        >
           SLEEPWALK
         </h1>
-        <p className="font-dream text-xl md:text-2xl text-[#e9e1cf]/70 mt-4 max-w-lg leading-snug animate-fadeup" style={{ animationDelay: '.6s' }}>
-          The bed is still warm. Above the clouds, a monastery of alabaster and gold is waiting with three open mouths.
-        </p>
-        <div className="mt-10 flex flex-wrap gap-4 animate-fadeup" style={{ animationDelay: '.8s' }}>
+        <div className="mt-10 flex flex-wrap gap-4 animate-fadeup" style={{ animationDelay: '.5s' }}>
           <button data-testid="button-enter" className="sw-btn" onClick={() => setPhase('playing')}>
             {returning ? 'Continue' : 'Enter Apartment'}
           </button>

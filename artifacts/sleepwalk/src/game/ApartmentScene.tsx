@@ -269,6 +269,7 @@ export function ApartmentScene() {
   const tvChannel = useGameStore((s) => s.save.tvChannel);
   const anomalySeed = useGameStore((s) => s.apartmentAnomalySeed);
   const flickerLightRef = useRef<THREE.PointLight>(null);
+  const ceilingFanRef = useRef<THREE.Group>(null);
 
   // Exit 8-inspired subtlety: ~55% of visits are completely normal!
   // The other ~45% introduce ONE subtle, uncanny difference so you double-take.
@@ -319,7 +320,10 @@ export function ApartmentScene() {
     };
   }, [paintingTextures]);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
+    if (ceilingFanRef.current) {
+      ceilingFanRef.current.rotation.y += delta * 1.1;
+    }
     if (!flickerLightRef.current) return;
     if (!anomalies.flickeringHallLight) {
       flickerLightRef.current.intensity = 12;
@@ -355,17 +359,94 @@ export function ApartmentScene() {
       <color attach="background" args={['#090c14']} />
       <fog attach="fog" args={['#090c14', 18, 52]} />
 
-      {/* Warm apartment interior lighting */}
-      <ambientLight intensity={0.44} color="#b9c3d8" />
-      <pointLight position={[-4.5, 3.1, -0.5]} intensity={16} distance={15} color="#ffd7a3" decay={2} />
-      <pointLight ref={flickerLightRef} position={[2.2, 3.1, -3.5]} intensity={12} distance={13} color="#e8f0ff" decay={2} />
-      <pointLight
-        position={[6.2, 2.9, 5.2]}
-        intensity={apartmentStage >= 2 ? 7 : 4}
-        distance={10}
-        color={apartmentStage >= 2 ? '#c46a6a' : '#8fa0bd'}
-        decay={2}
-      />
+      {/* Warm apartment interior lighting — each room has a real visible light fixture! */}
+      <ambientLight intensity={0.34} color="#b9c3d8" />
+
+      {/* 1. Bedroom Ceiling Fan + Frosted Glass Dome Light */}
+      <group position={[-4.5, 3.8, -0.5]}>
+        <mesh position={[0, -0.06, 0]}>
+          <cylinderGeometry args={[0.24, 0.28, 0.12, 12]} />
+          <meshStandardMaterial color="#3b281c" roughness={0.6} />
+        </mesh>
+        <mesh position={[0, -0.28, 0]}>
+          <cylinderGeometry args={[0.045, 0.045, 0.42, 8]} />
+          <meshStandardMaterial color="#b09152" metalness={0.65} roughness={0.35} />
+        </mesh>
+        {/* Rotating fan hub & 4 wooden blades */}
+        <group ref={ceilingFanRef} position={[0, -0.46, 0]}>
+          <mesh>
+            <cylinderGeometry args={[0.22, 0.2, 0.14, 12]} />
+            <meshStandardMaterial color="#8f723e" metalness={0.55} roughness={0.4} />
+          </mesh>
+          {[0, 1, 2, 3].map((bi) => (
+            <group key={bi} rotation={[0, (bi * Math.PI) / 2, 0]}>
+              <mesh position={[0.78, 0, 0]} rotation={[0.14, 0, 0]}>
+                <boxGeometry args={[1.18, 0.035, 0.26]} />
+                <meshStandardMaterial color="#523724" roughness={0.75} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+        {/* Glowing frosted glass light bowl under fan */}
+        <mesh position={[0, -0.62, 0]} scale={[1, 0.68, 1]}>
+          <sphereGeometry args={[0.24, 12, 10]} />
+          <meshStandardMaterial color="#fff3d6" emissive="#ffd894" emissiveIntensity={1.4} roughness={0.3} />
+        </mesh>
+        <pointLight position={[0, -0.82, 0]} intensity={14} distance={14} color="#ffdba8" decay={2} />
+      </group>
+
+      {/* 2. Kitchen / Hallway Flush Ceiling Light Fixture */}
+      <group position={[2.2, 3.74, -3.5]}>
+        <mesh>
+          <cylinderGeometry args={[0.32, 0.34, 0.08, 12]} />
+          <meshStandardMaterial color="#423d38" metalness={0.4} roughness={0.5} />
+        </mesh>
+        <mesh position={[0, -0.1, 0]} scale={[1, 0.55, 1]}>
+          <sphereGeometry args={[0.26, 12, 10]} />
+          <meshStandardMaterial color="#f5f8ff" emissive="#d8e6ff" emissiveIntensity={1.25} roughness={0.25} />
+        </mesh>
+        <pointLight ref={flickerLightRef} position={[0, -0.35, 0]} intensity={12} distance={13} color="#e8f0ff" decay={2} />
+      </group>
+
+      {/* 3. Bathroom Ceiling Dome Light Fixture */}
+      <group position={[6.2, 3.74, -5.2]}>
+        <mesh>
+          <cylinderGeometry args={[0.26, 0.28, 0.08, 12]} />
+          <meshStandardMaterial color="#c4ccd4" metalness={0.5} roughness={0.35} />
+        </mesh>
+        <mesh position={[0, -0.09, 0]} scale={[1, 0.58, 1]}>
+          <sphereGeometry args={[0.22, 12, 10]} />
+          <meshStandardMaterial color="#f2faff" emissive="#d6f0ff" emissiveIntensity={1.3} roughness={0.2} />
+        </mesh>
+        <pointLight position={[0, -0.35, 0]} intensity={10} distance={10} color="#dcf2ff" decay={2} />
+      </group>
+
+      {/* 4. Empty Room Hanging Pendant Bulb Light Fixture */}
+      <group position={[6.2, 3.8, 5.2]}>
+        <mesh position={[0, -0.35, 0]}>
+          <cylinderGeometry args={[0.018, 0.018, 0.7, 6]} />
+          <meshStandardMaterial color="#232124" roughness={0.8} />
+        </mesh>
+        <mesh position={[0, -0.74, 0]}>
+          <cylinderGeometry args={[0.06, 0.18, 0.18, 10]} />
+          <meshStandardMaterial color="#3b322e" metalness={0.4} roughness={0.6} />
+        </mesh>
+        <mesh position={[0, -0.84, 0]}>
+          <sphereGeometry args={[0.09, 10, 10]} />
+          <meshStandardMaterial
+            color={apartmentStage >= 2 ? '#ff9c9c' : '#fff0d6'}
+            emissive={apartmentStage >= 2 ? '#d94848' : '#ffd296'}
+            emissiveIntensity={1.35}
+          />
+        </mesh>
+        <pointLight
+          position={[0, -1.0, 0]}
+          intensity={apartmentStage >= 2 ? 9 : 7}
+          distance={11}
+          color={apartmentStage >= 2 ? '#d46a6a' : '#ffdfb8'}
+          decay={2}
+        />
+      </group>
 
       {/* Apartment Floor & Ceiling */}
       <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -500,28 +581,47 @@ export function ApartmentScene() {
           <boxGeometry args={[3.05, 0.44, 3.65]} />
           <meshStandardMaterial color="#4a3020" roughness={0.72} />
         </mesh>
-        {/* Flared cartoon wooden headboard & rounded finials */}
+        {/* Flared cartoon wooden headboard & smaller brass finials */}
         <mesh position={[-1.48, 0.98, 0]} rotation={[0, 0, 0.05]}>
           <boxGeometry args={[0.2, 1.45, 3.72]} />
           <meshStandardMaterial color="#3d2618" roughness={0.75} />
         </mesh>
         {[-1.72, 1.72].map((pz, i) => (
-          <group key={i} position={[-1.5, 1.65, pz]}>
+          <group key={i} position={[-1.5, 1.68, pz]}>
             <mesh>
-              <cylinderGeometry args={[0.13, 0.1, 0.35, 8]} />
+              <cylinderGeometry args={[0.075, 0.065, 0.24, 8]} />
               <meshStandardMaterial color="#593a25" roughness={0.7} />
             </mesh>
-            <mesh position={[0, 0.2, 0]}>
-              <sphereGeometry args={[0.16, 10, 10]} />
+            <mesh position={[0, 0.14, 0]}>
+              <sphereGeometry args={[0.088, 10, 10]} />
               <meshStandardMaterial color="#c99b49" metalness={0.45} roughness={0.38} />
             </mesh>
           </group>
         ))}
-        {/* Footboard */}
-        <mesh position={[1.48, 0.62, 0]} rotation={[0, 0, -0.05]}>
-          <boxGeometry args={[0.18, 0.85, 3.68]} />
-          <meshStandardMaterial color="#3d2618" roughness={0.75} />
-        </mesh>
+        {/* Sculpted Arched Footboard with curved central crest & small corner finials */}
+        <group position={[1.48, 0, 0]} rotation={[0, 0, -0.04]}>
+          <mesh position={[0, 0.56, 0]}>
+            <boxGeometry args={[0.18, 0.72, 3.68]} />
+            <meshStandardMaterial color="#3d2618" roughness={0.75} />
+          </mesh>
+          {/* Gentle arched wooden crest across the top of the footboard */}
+          <mesh position={[0, 0.88, 0]} rotation={[0, Math.PI / 2, 0]} scale={[1.82, 0.34, 1]}>
+            <cylinderGeometry args={[0.98, 0.98, 0.18, 16, 1, false, 0, Math.PI]} />
+            <meshStandardMaterial color="#452b1c" roughness={0.74} />
+          </mesh>
+          {[-1.74, 1.74].map((pz, i) => (
+            <group key={i} position={[0, 1.0, pz]}>
+              <mesh>
+                <cylinderGeometry args={[0.065, 0.06, 0.18, 8]} />
+                <meshStandardMaterial color="#593a25" roughness={0.7} />
+              </mesh>
+              <mesh position={[0, 0.11, 0]}>
+                <sphereGeometry args={[0.075, 10, 10]} />
+                <meshStandardMaterial color="#c99b49" metalness={0.45} roughness={0.38} />
+              </mesh>
+            </group>
+          ))}
+        </group>
         {/* Plump rounded mattress */}
         <mesh position={[0, 0.64, 0]}>
           <boxGeometry args={[2.76, 0.34, 3.36]} />
@@ -536,16 +636,27 @@ export function ApartmentScene() {
           <cylinderGeometry args={[0.14, 0.14, 2.48, 10]} />
           <meshStandardMaterial color={apartmentStage >= 2 ? '#78414d' : '#4a6687'} roughness={0.85} />
         </mesh>
-        {/* Two plump, slightly crooked cartoon pillows */}
-        <mesh position={[-0.92, 0.96, -0.72]} rotation={[0.04, 0.12, -0.14]} scale={[0.9, 0.42, 1.25]}>
-          <sphereGeometry args={[0.46, 12, 10]} />
-          <meshStandardMaterial color="#f7f1e3" roughness={0.82} />
-        </mesh>
-        <mesh position={[-0.9, 0.96, 0.68]} rotation={[-0.05, -0.14, -0.12]} scale={[0.9, 0.42, 1.25]}>
-          <sphereGeometry args={[0.46, 12, 10]} />
-          <meshStandardMaterial color="#f7f1e3" roughness={0.82} />
-        </mesh>
-        {/* Quirky tapered nightstand + angled cartoon lamp */}
+        {/* Two soft rectangular bed pillows (boxy core + gentle rounded edge bolsters, slightly askew) */}
+        {[
+          { z: -0.72, rotY: 0.08, rotZ: -0.1 },
+          { z: 0.68, rotY: -0.09, rotZ: -0.08 },
+        ].map((p, i) => (
+          <group key={i} position={[-0.92, 0.91, p.z]} rotation={[0, p.rotY, p.rotZ]}>
+            <mesh>
+              <boxGeometry args={[0.64, 0.19, 1.02]} />
+              <meshStandardMaterial color="#f7f1e3" roughness={0.84} />
+            </mesh>
+            <mesh position={[-0.31, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.095, 0.095, 1.0, 8]} />
+              <meshStandardMaterial color="#f5eee0" roughness={0.84} />
+            </mesh>
+            <mesh position={[0.31, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.095, 0.095, 1.0, 8]} />
+              <meshStandardMaterial color="#f5eee0" roughness={0.84} />
+            </mesh>
+          </group>
+        ))}
+        {/* Quirky tapered nightstand + angled cartoon lamp WITH real warm lamp light! */}
         <group position={[-0.95, 0, -2.35]}>
           <mesh position={[0, 0.38, 0]}>
             <cylinderGeometry args={[0.44, 0.34, 0.68, 4]} />
@@ -560,11 +671,12 @@ export function ApartmentScene() {
             <cylinderGeometry args={[0.045, 0.085, 0.34, 8]} />
             <meshStandardMaterial color="#b89248" metalness={0.5} roughness={0.4} />
           </mesh>
-          {/* Slightly crooked flared lampshade */}
+          {/* Slightly crooked flared lampshade + real warm pointLight spilling from the shade */}
           <mesh position={[0, 1.15, 0]} rotation={[0.06, 0, -0.09]}>
             <cylinderGeometry args={[0.16, 0.32, 0.42, 12]} />
-            <meshStandardMaterial color="#ffe0a6" emissive="#ebba67" emissiveIntensity={0.68} roughness={0.65} />
+            <meshStandardMaterial color="#ffe4ad" emissive="#f2be66" emissiveIntensity={0.95} roughness={0.6} />
           </mesh>
+          <pointLight position={[0.1, 1.18, 0.1]} intensity={5.5} distance={7.5} color="#ffd085" decay={2} />
         </group>
       </group>
 
@@ -688,6 +800,23 @@ export function ApartmentScene() {
             <meshStandardMaterial color="#3d271b" roughness={0.8} />
           </mesh>
         ))}
+      </group>
+
+      {/* Quirky Tall Standing Floor Lamp beside the bedroom chair */}
+      <group position={[-1.15, 0, 5.75]}>
+        <mesh position={[0, 0.05, 0]}>
+          <cylinderGeometry args={[0.24, 0.28, 0.1, 12]} />
+          <meshStandardMaterial color="#3d2b20" roughness={0.68} />
+        </mesh>
+        <mesh position={[0, 1.05, 0]} rotation={[0.03, 0, -0.04]}>
+          <cylinderGeometry args={[0.032, 0.042, 2.0, 8]} />
+          <meshStandardMaterial color="#b8944c" metalness={0.62} roughness={0.35} />
+        </mesh>
+        <mesh position={[0.04, 2.12, -0.03]} rotation={[-0.08, 0, 0.07]}>
+          <cylinderGeometry args={[0.22, 0.38, 0.5, 12]} />
+          <meshStandardMaterial color="#ffe2b0" emissive="#f0bc68" emissiveIntensity={0.95} roughness={0.65} />
+        </mesh>
+        <pointLight position={[0.05, 2.05, -0.05]} intensity={6.5} distance={9} color="#ffd494" decay={2} />
       </group>
 
       {/* Chunky Framed Print on south bedroom wall — sometimes subtly crooked */}

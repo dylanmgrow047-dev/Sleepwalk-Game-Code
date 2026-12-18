@@ -123,7 +123,11 @@ export function GameHUD() {
         ) : (
           <div>
             <div className="text-[10px] tracking-[.4em] text-[#e9e1cf]/55">APT 14B — NEW YORK</div>
-            <div className="font-dream italic text-base text-[#e9e1cf]/50 mt-1">Look around. When you are ready, lie down in the bed.</div>
+            <div className="font-dream italic text-base text-[#e9e1cf]/55 mt-1">
+              {s.save.runsAttempted > 0
+                ? "You're still tired."
+                : "You're feeling tired... you should rest."}
+            </div>
           </div>
         )}
       </div>
