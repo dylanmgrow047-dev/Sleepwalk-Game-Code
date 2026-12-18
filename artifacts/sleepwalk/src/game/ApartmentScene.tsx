@@ -1318,6 +1318,41 @@ export function ApartmentScene() {
         </mesh>
       </group>
 
+      {/* Persistent Apartment Hub Unlocks — appear as you progress and can be picked up before sleeping! */}
+      {apartmentStage >= 1 && (
+        <group position={[5.6, 0.52, 5.4]}>
+          {/* Small wooden display stool in Empty Room holding unlocked Glass Eye */}
+          <mesh position={[0, -0.26, 0]}>
+            <cylinderGeometry args={[0.28, 0.34, 0.52, 10]} />
+            <meshStandardMaterial color="#4a3122" roughness={0.78} />
+          </mesh>
+          <mesh position={[0, 0.16, 0]}>
+            <sphereGeometry args={[0.18, 12, 10]} />
+            <meshStandardMaterial color="#e8f7fc" emissive="#4eb8d9" emissiveIntensity={0.65} roughness={0.15} />
+          </mesh>
+          <mesh position={[0, 0.16, 0.15]}>
+            <sphereGeometry args={[0.07, 8, 8]} />
+            <meshBasicMaterial color="#10364a" />
+          </mesh>
+        </group>
+      )}
+
+      {apartmentStage >= 2 && (
+        <group position={[-7.2, 0.88, -3.55]}>
+          {/* Unlocked Black Skull resting on the Bedroom nightstand */}
+          <mesh>
+            <sphereGeometry args={[0.16, 10, 10]} />
+            <meshStandardMaterial color="#1f1b24" emissive="#6e2230" emissiveIntensity={0.45} roughness={0.4} />
+          </mesh>
+          {[-0.06, 0.06].map((ex, i) => (
+            <mesh key={i} position={[ex, 0.03, 0.13]}>
+              <sphereGeometry args={[0.035, 6, 6]} />
+              <meshBasicMaterial color="#ff5964" />
+            </mesh>
+          ))}
+        </group>
+      )}
+
       {apartmentStage >= 2 && (
         <group position={[8.65, 1.5, 5.0]}>
           <mesh>

@@ -31,7 +31,10 @@ export type ItemId =
   | 'golden_sword'
   | 'jade_sickle'
   | 'ofuda_talisman'
-  | 'kitsune_mask';
+  | 'kitsune_mask'
+  | 'glass_eye'
+  | 'rusted_compass'
+  | 'distraction_bell';
 
 export interface InventoryItem {
   id: ItemId;
@@ -63,7 +66,9 @@ export type EntityType =
   | 'hollow_monk'
   | 'lantern_ghost'
   | 'umbrella_spirit'
-  | 'kappa_stalker';
+  | 'kappa_stalker'
+  | 'the_listener'
+  | 'long_man';
 
 export type RoomType =
   | 'start'

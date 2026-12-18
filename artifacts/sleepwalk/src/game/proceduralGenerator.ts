@@ -1094,7 +1094,10 @@ function buildDream2Attempt(seed: number): GeneratedDream {
       itemId === 'black_skull' ||
       itemId === 'crown_of_eyes' ||
       itemId === 'legged_fish' ||
-      itemId === 'golden_arrow';
+      itemId === 'golden_arrow' ||
+      itemId === 'glass_eye' ||
+      itemId === 'rusted_compass' ||
+      itemId === 'distraction_bell';
 
     if (isPowerup) {
       pickups.push({
@@ -1178,7 +1181,7 @@ function buildDream2Attempt(seed: number): GeneratedDream {
   for (const br of bellRooms) {
     pickups.push({
       id: `d2_pickup_${pickups.length}`,
-      itemId: 'spirit_bell',
+      itemId: 'egg',
       position: { x: br.center.x, y: 2.05, z: br.center.z },
       placement: 'hover',
       collected: false,
@@ -1187,9 +1190,9 @@ function buildDream2Attempt(seed: number): GeneratedDream {
   }
 
   const mouths: DreamMouth[] = shrineRooms.map((sr, index) => ({
-    id: `d2_shrine_${index}`,
+    id: `d2_mouth_${index}`,
     index,
-    position: { x: sr.center.x, y: 1.3, z: sr.center.z },
+    position: { x: sr.center.x, y: 0.25, z: sr.center.z },
     rotationY: rng.next() * Math.PI * 2,
     fed: false,
     roomId: sr.id,
@@ -1198,7 +1201,7 @@ function buildDream2Attempt(seed: number): GeneratedDream {
   const exitDoorId = 'd2_door_exit';
   doors.push({
     id: exitDoorId,
-    type: 'torii_exit',
+    type: 'wooden_exit',
     position: { x: exitRoom.center.x, y: 0, z: exitRoom.center.z },
     rotationY: 0,
     unlocked: false,
@@ -1213,10 +1216,10 @@ function buildDream2Attempt(seed: number): GeneratedDream {
     { color: 'emerald', key: 'key_emerald' },
   ];
   const chestRewards: ItemId[] = rng.shuffle([
+    'glass_eye',
+    'rusted_compass',
+    'distraction_bell',
     'crown_of_eyes',
-    'black_skull',
-    'legged_fish',
-    'golden_arrow',
   ]);
 
   const chests: DreamChest[] = chestColors.map((cc, idx) => {
@@ -1237,8 +1240,9 @@ function buildDream2Attempt(seed: number): GeneratedDream {
   });
 
   placeItemInRoom('painting', rng.pick(safeFreeRooms), -3.2, 2.5);
-  placeItemInRoom('painting', rng.pick(nonStart), 3.2, -2.5);
-  placeItemInRoom('legged_fish', startRoom, 3.2, -3.2);
+  placeItemInRoom('glass_eye', rng.pick(safeFreeRooms), 3.2, -2.5);
+  placeItemInRoom('distraction_bell', rng.pick(nonStart), -2.8, -2.8);
+  placeItemInRoom('rusted_compass', startRoom, 3.2, -3.2);
 
   const statues: DreamStatue[] = [];
   for (const lr of [...lanternRooms, ...bellRooms]) {
@@ -1255,7 +1259,16 @@ function buildDream2Attempt(seed: number): GeneratedDream {
     }
   }
 
-  const selectedEntityTypes: EntityType[] = ['lantern_ghost', 'umbrella_spirit', 'kappa_stalker'];
+  // Randomized 3-4 entity subset from Dream II's 5-entity horror pool!
+  const d2EntityPool: EntityType[] = [
+    'lantern_ghost',
+    'umbrella_spirit',
+    'kappa_stalker',
+    'the_listener',
+    'long_man',
+  ];
+  const entityCount = rng.next() < 0.5 ? 3 : 4;
+  const selectedEntityTypes = rng.shuffle(d2EntityPool).slice(0, entityCount);
   const entityRooms = rng.shuffle(nonStart.filter((r) => r.depth >= 2));
   const entitySpawns: EntitySpawn[] = selectedEntityTypes.map((type, idx) => {
     const room = entityRooms[idx % entityRooms.length] ?? nonStart[0];
@@ -1339,9 +1352,9 @@ export function validateDream2(dream: GeneratedDream): boolean {
     }
   }
 
-  const reachableBells = dream.pickups.filter((p) => p.itemId === 'spirit_bell' && visited.has(p.roomId)).length;
-  const reachableShrines = dream.mouths.filter((m) => visited.has(m.roomId)).length;
+  const reachableEggs = dream.pickups.filter((p) => p.itemId === 'egg' && visited.has(p.roomId)).length;
+  const reachableMouths = dream.mouths.filter((m) => visited.has(m.roomId)).length;
   const exitRoom = dream.rooms.find((r) => r.type === 'exit_room');
 
-  return reachableBells >= 3 && reachableShrines >= 3 && !!exitRoom && visited.has(exitRoom.id);
+  return reachableEggs >= 3 && reachableMouths >= 3 && !!exitRoom && visited.has(exitRoom.id);
 }

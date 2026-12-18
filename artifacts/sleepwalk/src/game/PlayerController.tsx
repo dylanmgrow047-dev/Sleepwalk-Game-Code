@@ -419,8 +419,46 @@ export function PlayerController() {
           );
         },
       );
+
+      // Unlocked Apartment Hub Boons (appear after your first Dream run / escape!)
+      if (state.save.apartmentStage >= 1 && !state.hasItem('glass_eye')) {
+        checkTarget(
+          5.6,
+          0.65,
+          5.4,
+          2.8,
+          {
+            label: 'Take Glass Eye',
+            sublabel: 'Start your next Dream run with X-Ray vision',
+            keyHint: 'E',
+            actionId: 'boon_glass_eye',
+          },
+          () => {
+            state.claimApartmentBoon('glass_eye');
+            audioEngine.playPickup(false);
+          },
+        );
+      }
+
+      if (state.save.apartmentStage >= 2 && !state.hasItem('black_skull')) {
+        checkTarget(
+          -7.2,
+          0.88,
+          -3.55,
+          2.8,
+          {
+            label: 'Take Black Skull',
+            sublabel: 'Start your next Dream run with entity banishment',
+            keyHint: 'E',
+            actionId: 'boon_black_skull',
+          },
+          () => {
+            state.claimApartmentBoon('black_skull');
+            audioEngine.playPickup(false);
+          },
+        );
+      }
     } else if ((state.scene === 'dream1' || state.scene === 'dream2') && state.dream) {
-      const isDream2 = state.scene === 'dream2';
       // Pickups
       for (const p of state.dream.pickups) {
         if (p.collected) continue;
@@ -434,16 +472,14 @@ export function PlayerController() {
             label: `Pick up ${def.name}`,
             sublabel:
               p.itemId === 'egg'
-                ? 'Feed to one of the three Mouths'
-                : p.itemId === 'spirit_bell'
-                  ? 'Offer at one of the three Sunken Torii Shrines'
-                  : undefined,
+                ? 'Feed to one of the three Floor Mouths'
+                : undefined,
             keyHint: 'E',
             actionId: p.id,
           },
           () => {
             state.collectPickup(p.id);
-            audioEngine.playPickup(p.itemId === 'egg' || p.itemId === 'spirit_bell');
+            audioEngine.playPickup(p.itemId === 'egg');
           },
         );
       }
@@ -471,30 +507,18 @@ export function PlayerController() {
         );
       }
 
-      // Mouths (Dream I) / Sunken Torii Shrines (Dream II)
+      // Floor Mouths (shared across ALL Dreams!)
       for (const m of state.dream.mouths) {
         if (m.fed) continue;
-        const hasCore = state.hasItem(isDream2 ? 'spirit_bell' : 'egg');
+        const hasEgg = state.hasItem('egg');
         checkTarget(
           m.position.x,
-          m.position.y,
+          0.45,
           m.position.z,
-          3.2,
+          3.4,
           {
-            label: isDream2
-              ? hasCore
-                ? 'Offer Spirit Bell at Shrine'
-                : 'Sunken Torii Shrine'
-              : hasCore
-                ? 'Feed Dream Egg to Mouth'
-                : 'Stone Mouth',
-            sublabel: isDream2
-              ? hasCore
-                ? `Shrines awakened: ${state.eggsFed}/3`
-                : 'Requires a Spirit Bell'
-              : hasCore
-                ? `Mouths fed: ${state.eggsFed}/3`
-                : 'Requires a Dream Egg',
+            label: hasEgg ? 'Feed Dream Egg to Floor Mouth' : 'Floor Mouth',
+            sublabel: hasEgg ? `Mouths fed: ${state.eggsFed}/3` : 'Requires a Dream Egg',
             keyHint: 'E',
             actionId: m.id,
           },

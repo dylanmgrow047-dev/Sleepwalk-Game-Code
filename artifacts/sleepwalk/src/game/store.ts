@@ -145,6 +145,30 @@ export const ITEM_CATALOG: Record<ItemId, Omit<InventoryItem, 'count'>> = {
     category: 'puzzle',
     color: '#f2ece4',
   },
+  glass_eye: {
+    id: 'glass_eye',
+    name: 'Glass Eye',
+    description: 'Briefly reveals Dream Eggs, Floor Mouths, and the Exit Door through walls.',
+    category: 'special',
+    usable: true,
+    color: '#7cd8f0',
+  },
+  rusted_compass: {
+    id: 'rusted_compass',
+    name: 'Rusted Compass',
+    description: 'Points toward the nearest unexplored Dream Egg, Floor Mouth, or Exit.',
+    category: 'special',
+    usable: true,
+    color: '#c98a5b',
+  },
+  distraction_bell: {
+    id: 'distraction_bell',
+    name: 'Distraction Bell',
+    description: 'Throws a loud ringing bell to lure nearby entities away for 10 seconds.',
+    category: 'special',
+    usable: true,
+    color: '#f5cc62',
+  },
 };
 
 const DEFAULT_SAVE: PersistentSave = {
@@ -217,6 +241,10 @@ export interface GameState {
   discoveredSymbols: number[];
   fishGuideTarget: Vec3 | null;
   fishGuideUntil: number;
+  glassEyeUntil: number;
+  decoyPos: { x: number; z: number } | null;
+  decoyUntil: number;
+  carryOverItems: InventoryItem[];
 
   // UI state
   interactPrompt: InteractPrompt | null;
@@ -249,8 +277,9 @@ export interface GameState {
 
   // World interactions
   enterDream1: (dream: GeneratedDream) => void;
-  enterDream2: (dream: GeneratedDream) => void;
+  enterDream2: (dream: GeneratedDream, carryOver?: boolean) => void;
   returnToApartment: (reason: 'terror' | 'escape' | 'manual') => void;
+  claimApartmentBoon: (itemId: ItemId) => void;
   collectPickup: (pickupId: string) => void;
   openChest: (chestId: string) => boolean;
   feedMouth: (mouthId: string) => boolean;
@@ -301,6 +330,10 @@ export const useGameStore = create<GameState>((set, get) => ({
   discoveredSymbols: [],
   fishGuideTarget: null,
   fishGuideUntil: 0,
+  glassEyeUntil: 0,
+  decoyPos: null,
+  decoyUntil: 0,
+  carryOverItems: [],
 
   interactPrompt: null,
   toasts: [],
@@ -501,6 +534,40 @@ export const useGameStore = create<GameState>((set, get) => ({
       }
       return;
     }
+    if (itemId === 'glass_eye') {
+      if (!state.consumeItem('glass_eye', 1)) return;
+      set({ glassEyeUntil: performance.now() + 12000 });
+      state.pushToast('Glass Eye opened! Eggs, Floor Mouths, and the Exit glow through walls (12s).', 'discovery');
+      return;
+    }
+    if (itemId === 'rusted_compass') {
+      if (!state.dream) return;
+      if (!state.consumeItem('rusted_compass', 1)) return;
+      const uncollectedEgg = state.dream.pickups.find((p) => !p.collected && p.itemId === 'egg');
+      const unfedMouth = state.dream.mouths.find((m) => !m.fed);
+      const exitDoor = state.dream.doors.find((d) => d.id === state.dream?.exitDoorId);
+      const target = uncollectedEgg?.position ?? unfedMouth?.position ?? exitDoor?.position;
+      if (target) {
+        const dirZ = target.z < -2 ? 'North' : target.z > 2 ? 'South' : '';
+        const dirX = target.x > 2 ? 'East' : target.x < -2 ? 'West' : '';
+        const label = uncollectedEgg ? 'Dream Egg' : unfedMouth ? 'Floor Mouth' : 'Wooden Exit Door';
+        const dir = [dirZ, dirX].filter(Boolean).join('-') || 'nearby';
+        state.pushToast(`Rusted Compass needle locks ${dir} toward a ${label}!`, 'discovery');
+      }
+      return;
+    }
+    if (itemId === 'distraction_bell') {
+      if (!state.dream) return;
+      if (!state.consumeItem('distraction_bell', 1)) return;
+      const rooms = state.dream.rooms;
+      const pick = rooms[Math.floor(Math.random() * rooms.length)];
+      set({
+        decoyPos: pick ? { x: pick.center.x, z: pick.center.z } : { x: 8, z: 0 },
+        decoyUntil: performance.now() + 11000,
+      });
+      state.pushToast('Distraction Bell rings loudly in another room — entities are lured away (11s)!', 'discovery');
+      return;
+    }
   },
 
   activateCrownOfEyes: () => {
@@ -528,14 +595,16 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   enterDream1: (dream) => {
     const save = get().save;
+    const prevInv = get().inventory;
     const nextSave: PersistentSave = {
       ...save,
       runsAttempted: save.runsAttempted + 1,
     };
     persistSave(nextSave);
 
-    const startInv: InventoryItem[] = [];
-    if (nextSave.unlockedCrownOfEyes) {
+    // Carry any special items claimed from the Apartment lobby!
+    const startInv: InventoryItem[] = prevInv.filter((i) => i.category === 'special');
+    if (nextSave.unlockedCrownOfEyes && !startInv.some((i) => i.id === 'crown_of_eyes')) {
       startInv.push({ ...ITEM_CATALOG.crown_of_eyes, count: 1 });
     }
 
@@ -549,10 +618,14 @@ export const useGameStore = create<GameState>((set, get) => ({
       eggsFed: 0,
       exitUnlocked: false,
       inventory: startInv,
+      carryOverItems: [],
       discoveredSymbols: [],
       activeSymbolDoorId: null,
       fishGuideTarget: null,
       fishGuideUntil: 0,
+      glassEyeUntil: 0,
+      decoyPos: null,
+      decoyUntil: 0,
       invisibleUntil: 0,
       invisibilityCooldownUntil: 0,
       speedBoostUntil: 0,
@@ -567,20 +640,21 @@ export const useGameStore = create<GameState>((set, get) => ({
         runStartTime: performance.now(),
         transitionText: '',
       });
-      get().pushToast('Find 3 Eggs. Feed them to 3 Mouths. Escape through the Wooden Door.', 'normal');
+      get().pushToast('Find 3 Dream Eggs. Feed them to 3 Floor Mouths. Escape through the Wooden Door.', 'normal');
     }, 1800);
   },
 
-  enterDream2: (dream) => {
+  enterDream2: (dream, carryOver = false) => {
     const save = get().save;
+    const carried = carryOver ? get().carryOverItems : get().inventory.filter((i) => i.category === 'special');
     const nextSave: PersistentSave = {
       ...save,
-      runsAttempted: save.runsAttempted + 1,
+      runsAttempted: carryOver ? save.runsAttempted : save.runsAttempted + 1,
     };
     persistSave(nextSave);
 
-    const startInv: InventoryItem[] = [];
-    if (nextSave.unlockedCrownOfEyes) {
+    const startInv: InventoryItem[] = [...carried];
+    if (nextSave.unlockedCrownOfEyes && !startInv.some((i) => i.id === 'crown_of_eyes')) {
       startInv.push({ ...ITEM_CATALOG.crown_of_eyes, count: 1 });
     }
 
@@ -594,10 +668,14 @@ export const useGameStore = create<GameState>((set, get) => ({
       eggsFed: 0,
       exitUnlocked: false,
       inventory: startInv,
+      carryOverItems: [],
       discoveredSymbols: [],
       activeSymbolDoorId: null,
       fishGuideTarget: null,
       fishGuideUntil: 0,
+      glassEyeUntil: 0,
+      decoyPos: null,
+      decoyUntil: 0,
       invisibleUntil: 0,
       invisibilityCooldownUntil: 0,
       speedBoostUntil: 0,
@@ -612,8 +690,19 @@ export const useGameStore = create<GameState>((set, get) => ({
         runStartTime: performance.now(),
         transitionText: '',
       });
-      get().pushToast('Find 3 Spirit Bells. Offer them at 3 Sunken Torii Shrines. Escape through the Crimson Gate.', 'normal');
+      get().pushToast('Find 3 Dream Eggs. Feed them to 3 Floor Mouths. Escape through the Wooden Door.', 'normal');
     }, 1800);
+  },
+
+  claimApartmentBoon: (itemId) => {
+    const def = ITEM_CATALOG[itemId];
+    if (!def) return;
+    if (get().hasItem(itemId)) {
+      get().pushToast(`You already picked up ${def.name} for your next dream.`, 'normal');
+      return;
+    }
+    get().addItem(itemId, 1);
+    get().pushToast(`Collected ${def.name} from the apartment for your next dream run!`, 'discovery');
   },
 
   returnToApartment: (reason) => {
@@ -643,9 +732,14 @@ export const useGameStore = create<GameState>((set, get) => ({
     };
     persistSave(nextSave);
 
+    // Preserve persistent special items so escaping Dream I can carry them directly into Dream II!
+    const carryOverItems =
+      reason === 'escape' ? state.inventory.filter((i) => i.category === 'special') : [];
+
     set({
       save: nextSave,
       lastCompletedDream: completedLevel,
+      carryOverItems,
       apartmentAnomalySeed: Math.floor(Math.random() * 10000),
       scene: 'apartment',
       phase: reason === 'escape' ? 'dream_complete' : 'playing',
@@ -663,6 +757,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       activeSymbolDoorId: null,
       discoveredSymbols: [],
       fishGuideTarget: null,
+      glassEyeUntil: 0,
+      decoyPos: null,
+      decoyUntil: 0,
       interactPrompt: null,
     });
 
@@ -716,15 +813,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (!state.dream) return false;
     const mouth = state.dream.mouths.find((m) => m.id === mouthId);
     if (!mouth || mouth.fed) return false;
-    const isDream2 = state.scene === 'dream2';
-    const requiredId: ItemId = isDream2 ? 'spirit_bell' : 'egg';
-    if (!state.consumeItem(requiredId, 1)) {
-      state.pushToast(
-        isDream2
-          ? 'The Sunken Shrine sits silent. Offer a Spirit Bell.'
-          : 'The Mouth waits silently. It wants a Dream Egg.',
-        'warning',
-      );
+    if (!state.consumeItem('egg', 1)) {
+      state.pushToast('The Floor Mouth yawns hungrily. It wants a Dream Egg.', 'warning');
       return false;
     }
 
@@ -756,16 +846,12 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     if (unlockExit) {
       state.pushToast(
-        isDream2
-          ? 'All 3 Shrines ring out! The Crimson Torii Exit Gate has opened!'
-          : 'All 3 Mouths are sated! The Wooden Exit Door has unlocked!',
+        'All 3 Floor Mouths are sated! The Wooden Exit Door has unlocked!',
         'discovery',
       );
     } else {
       state.pushToast(
-        isDream2
-          ? `Spirit Bell offered (${nextFed}/3). A chime ripples across the water...`
-          : `Mouth fed (${nextFed}/3). A distant latch echoes...`,
+        `Floor Mouth fed (${nextFed}/3). A distant latch echoes...`,
         'discovery',
       );
     }

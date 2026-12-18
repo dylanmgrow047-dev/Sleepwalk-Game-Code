@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameStore, ITEM_CATALOG } from './store';
+import { FloorMouthMesh, GlassEyeBeacons, ActiveUtilityProps } from './FloorMouthMesh';
 import { CELL_SIZE, DOORWAY_WIDTH, WALL_HEIGHT, WALL_THICKNESS } from './proceduralGenerator';
 import { createMonasteryStoneTexture } from './textures';
 import type { DreamChest, DreamDoor, DreamMouth, DreamPickup, DreamRoom, SymbolClue } from './types';
@@ -1604,7 +1605,7 @@ export function DreamScene() {
       ))}
 
       {dream.mouths.map((m) => (
-        <MouthMesh key={m.id} mouth={m} mats={mats} />
+        <FloorMouthMesh key={m.id} mouth={m} />
       ))}
 
       {dream.chests.map((c) => (
@@ -1619,6 +1620,8 @@ export function DreamScene() {
         <SymbolClueMesh key={cl.id} clue={cl} />
       ))}
 
+      <GlassEyeBeacons />
+      <ActiveUtilityProps />
       <LeggedFishTrail />
     </group>
   );

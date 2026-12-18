@@ -39,15 +39,17 @@ export function TransitionOverlay() {
       <div className="absolute inset-0 z-50 bg-[#0b0a0e]/92 grain flex items-center justify-center p-6 text-[#e9e1cf]">
         <div className="max-w-xl w-full animate-fadeup">
           <p className="font-dream italic text-xl text-[#d8b86a]/80">
-            {isDream2 ? 'the crimson torii fades beneath the tide' : 'the wooden door closes behind you'}
+            {isDream2
+              ? 'you stepped through the final wooden door — the nightmare breaks'
+              : 'the wooden door closes behind you — deeper sleep beckons'}
           </p>
           <h2 className="font-display text-4xl md:text-5xl tracking-[.2em] mt-2">
-            {isDream2 ? 'DREAM II ESCAPED' : 'DREAM I ESCAPED'}
+            {isDream2 ? 'SLEEPWALK RUN COMPLETE' : 'DREAM I ESCAPED'}
           </h2>
           <div className="grid grid-cols-3 gap-6 mt-10 border-y border-[#e9e1cf]/12 py-6 font-hud">
             {[
               ['Best Time', formatTime(save.bestTimeSec)],
-              [isDream2 ? 'Shrines Rung' : 'Mouths Fed', '3 / 3'],
+              ['Mouths Fed', '3 / 3'],
               ['Dreams Escaped', String(save.dreamsCompleted)],
             ].map(([l, v]) => (
               <div key={l}>
@@ -57,18 +59,18 @@ export function TransitionOverlay() {
             ))}
           </div>
           <div className="mt-6 space-y-2 font-hud text-[11px] text-[#e9e1cf]/60">
-            <div>Lifetime offerings completed — {save.totalEggsFed}</div>
+            <div>Lifetime eggs fed — {save.totalEggsFed}</div>
             {save.unlockedCrownOfEyes && <div className="shimmer-gold">Crown of Eyes bound to you — Level {save.crownLevel}</div>}
-            <div>The apartment will not be quite the same. (Stage {save.apartmentStage})</div>
+            <div>The apartment has changed — check the Empty Room & Bedroom for unlocked items. (Stage {save.apartmentStage})</div>
           </div>
           <div className="mt-10 flex flex-wrap gap-4">
             {!isDream2 && (
               <button
                 data-testid="button-enter-dream2"
                 className="sw-btn"
-                onClick={() => enterDream2(generateDream2())}
+                onClick={() => enterDream2(generateDream2(), true)}
               >
-                Descend to Dream II
+                Continue to Dream II (Keep Items)
               </button>
             )}
             <button data-testid="button-wake" className="sw-btn" onClick={() => setPhase('playing')}>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameStore, ITEM_CATALOG } from './store';
+import { FloorMouthMesh, GlassEyeBeacons, ActiveUtilityProps } from './FloorMouthMesh';
 import { CELL_SIZE, DOORWAY_WIDTH, WALL_HEIGHT, WALL_THICKNESS } from './proceduralGenerator';
 import { createFurnitureWoodTexture, createZenSandTexture } from './textures';
 import type { DreamChest, DreamDoor, DreamMouth, DreamPickup, DreamRoom } from './types';
@@ -561,7 +562,7 @@ function SunkenShrineMesh({ shrine, mats }: { shrine: DreamMouth; mats: SharedZe
 function ZenPickupMesh({ pickup }: { pickup: DreamPickup }) {
   const itemRef = useRef<THREE.Group>(null);
   const def = ITEM_CATALOG[pickup.itemId];
-  const isHover = pickup.itemId === 'spirit_bell' || pickup.placement === 'hover';
+  const isHover = pickup.itemId === 'egg' || pickup.itemId === 'spirit_bell' || pickup.placement === 'hover';
   const isShelf = pickup.placement === 'shelf';
 
   useFrame(({ clock }) => {
@@ -604,6 +605,20 @@ function ZenPickupMesh({ pickup }: { pickup: DreamPickup }) {
       )}
 
       <group ref={itemRef}>
+        {/* === DREAM EGG (core objective across all dreams!) === */}
+        {id === 'egg' && (
+          <group>
+            <mesh scale={[0.85, 1.28, 0.85]}>
+              <sphereGeometry args={[0.34, 14, 12]} />
+              <meshStandardMaterial color="#f5e6ba" emissive="#c4942b" emissiveIntensity={0.72} roughness={0.22} />
+            </mesh>
+            <mesh rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.68, 0.03, 6, 20]} />
+              <meshBasicMaterial color="#ffe49e" transparent opacity={0.75} />
+            </mesh>
+          </group>
+        )}
+
         {/* === SPIRIT BELL (SUZU) === */}
         {id === 'spirit_bell' && (
           <group>
@@ -694,12 +709,37 @@ function ZenPickupMesh({ pickup }: { pickup: DreamPickup }) {
           </group>
         )}
 
-        {(id === 'painting' || id === 'black_skull' || id === 'crown_of_eyes' || id === 'legged_fish' || id === 'golden_arrow') && (
+        {(id === 'painting' ||
+          id === 'black_skull' ||
+          id === 'crown_of_eyes' ||
+          id === 'legged_fish' ||
+          id === 'golden_arrow' ||
+          id === 'glass_eye' ||
+          id === 'rusted_compass' ||
+          id === 'distraction_bell') && (
           <group>
-            <mesh>
-              <octahedronGeometry args={[0.3, 0]} />
-              <meshStandardMaterial color={c} emissive={c} emissiveIntensity={0.55} roughness={0.28} />
-            </mesh>
+            {id === 'glass_eye' ? (
+              <>
+                <mesh>
+                  <sphereGeometry args={[0.26, 12, 10]} />
+                  <meshStandardMaterial color="#e8f7fc" emissive="#4eb8d9" emissiveIntensity={0.65} roughness={0.12} />
+                </mesh>
+                <mesh position={[0, 0, 0.22]}>
+                  <sphereGeometry args={[0.1, 8, 8]} />
+                  <meshBasicMaterial color="#10364a" />
+                </mesh>
+              </>
+            ) : id === 'distraction_bell' ? (
+              <mesh>
+                <coneGeometry args={[0.24, 0.36, 10]} />
+                <meshStandardMaterial color="#f5cc62" emissive="#c48a1c" emissiveIntensity={0.6} metalness={0.7} roughness={0.25} />
+              </mesh>
+            ) : (
+              <mesh>
+                <octahedronGeometry args={[0.3, 0]} />
+                <meshStandardMaterial color={c} emissive={c} emissiveIntensity={0.55} roughness={0.28} />
+              </mesh>
+            )}
             <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.35, 0]}>
               <torusGeometry args={[0.48, 0.024, 6, 16]} />
               <meshBasicMaterial color={c} transparent opacity={0.52} />
@@ -712,9 +752,9 @@ function ZenPickupMesh({ pickup }: { pickup: DreamPickup }) {
 }
 
 function ZenDoorMesh({ door }: { door: DreamDoor }) {
-  if (door.unlocked && door.type !== 'torii_exit') return null;
+  if (door.unlocked && door.type !== 'torii_exit' && door.type !== 'wooden_exit') return null;
 
-  const isExit = door.type === 'torii_exit';
+  const isExit = door.type === 'torii_exit' || door.type === 'wooden_exit';
 
   return (
     <group position={[door.position.x, door.position.y, door.position.z]} rotation={[0, door.rotationY, 0]}>
@@ -782,34 +822,39 @@ function ZenDoorMesh({ door }: { door: DreamDoor }) {
 
       {isExit && (
         <group>
-          {[-1.5, 1.5].map((px, i) => (
+          {/* Crimson Torii frame surrounding the Wooden Exit Door */}
+          {[-1.55, 1.55].map((px, i) => (
             <mesh key={i} position={[px, 2.2, 0]}>
               <cylinderGeometry args={[0.24, 0.28, 4.4, 8]} />
               <meshStandardMaterial
                 color={door.unlocked ? '#d93226' : '#5e1d1a'}
                 emissive={door.unlocked ? '#ff5938' : '#000000'}
-                emissiveIntensity={door.unlocked ? 0.65 : 0}
+                emissiveIntensity={door.unlocked ? 0.55 : 0}
                 roughness={0.5}
               />
             </mesh>
           ))}
-          <mesh position={[0, 4.3, 0]}>
+          <mesh position={[0, 4.35, 0]}>
             <boxGeometry args={[4.4, 0.4, 0.56]} />
             <meshStandardMaterial
               color={door.unlocked ? '#e33b2e' : '#5e1d1a'}
               emissive={door.unlocked ? '#ff6942' : '#000000'}
-              emissiveIntensity={door.unlocked ? 0.65 : 0}
+              emissiveIntensity={door.unlocked ? 0.55 : 0}
             />
           </mesh>
-          {/* Glowing spirit veil inside the exit Torii once unlocked! */}
-          <mesh position={[0, 2.1, 0]}>
-            <planeGeometry args={[2.6, 3.8]} />
-            <meshBasicMaterial
-              color={door.unlocked ? '#ffd98a' : '#1b1621'}
-              transparent
-              opacity={door.unlocked ? 0.72 : 0.9}
-              side={THREE.DoubleSide}
+          {/* Chunky Wooden Exit Door nestled inside the Torii arch */}
+          <mesh position={[0, 1.9, 0]}>
+            <boxGeometry args={[2.25, 3.8, 0.34]} />
+            <meshStandardMaterial
+              color={door.unlocked ? '#8a552a' : '#4a2e1b'}
+              emissive={door.unlocked ? '#c98838' : '#000000'}
+              emissiveIntensity={door.unlocked ? 0.32 : 0}
+              roughness={0.78}
             />
+          </mesh>
+          <mesh position={[0.75, 1.85, 0.24]}>
+            <sphereGeometry args={[0.13, 10, 10]} />
+            <meshStandardMaterial color="#f0c959" emissive="#e8c55a" emissiveIntensity={0.65} metalness={0.7} roughness={0.25} />
           </mesh>
         </group>
       )}
@@ -940,7 +985,7 @@ export function Dream2Scene() {
       ))}
 
       {dream.mouths.map((m) => (
-        <SunkenShrineMesh key={m.id} shrine={m} mats={mats} />
+        <FloorMouthMesh key={m.id} mouth={m} />
       ))}
 
       {dream.chests.map((c) => (
@@ -950,6 +995,9 @@ export function Dream2Scene() {
       {dream.doors.map((d) => (
         <ZenDoorMesh key={d.id} door={d} />
       ))}
+
+      <GlassEyeBeacons />
+      <ActiveUtilityProps />
     </group>
   );
 }

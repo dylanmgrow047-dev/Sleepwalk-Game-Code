@@ -47,7 +47,7 @@ export function DreamSelectModal() {
               THE SUNKEN ZEN GARDEN
             </div>
             <p className="font-dream text-base text-[#e9e1cf]/60 mt-2 leading-snug">
-              A twilight Japanese Zen garden drowning into flooded ghostly ruins. Offer 3 Spirit Bells at the Torii Shrines.
+              A twilight Japanese Zen garden drowning into flooded ghostly ruins. Find 3 Dream Eggs and feed the 3 Floor Mouths.
             </p>
           </button>
         </div>

@@ -29,7 +29,7 @@ function useGlobalKeys() {
         else if (s.phase === 'playing' && !document.pointerLockElement && !s.pointerLocked) s.setPhase('paused');
         return;
       }
-      if (s.phase === 'playing' && /^Digit[1-4]$/.test(e.code)) {
+      if (s.phase === 'playing' && /^Digit[1-6]$/.test(e.code)) {
         const owned = QUICK_ITEMS.filter((id) => id !== 'crown_of_eyes' && s.inventory.some((i) => i.id === id));
         const id = owned[Number(e.code.slice(5)) - 1];
         if (id) s.useItem(id);

@@ -326,13 +326,43 @@ function EntityInstance({
           const inFlood = playerOnCloud || (playerRoom && playerRoom.depth >= 3);
           speed = inFlood ? 4.35 : 2.35;
         }
+      } else if (spawn.type === 'the_listener') {
+        // Blind sound-hunter: reacts strongly to running/jumping/noise, ignores quiet crouching!
+        const hearsLoud =
+          (state.noiseLevel > 0.28 && dist < 28) || (state.noiseLevel > 0.14 && dist < 11) || dist < 2.6;
+        if (hearsLoud && !playerOnCloud) {
+          shouldChase = true;
+          speed = 4.9;
+        }
+      } else if (spawn.type === 'long_man') {
+        // Towering thin watcher with enormous detection range over walls, slow steady stride
+        if (dist < 40) {
+          shouldChase = true;
+          speed = 2.65;
+        }
+      }
+    }
+
+    // Distraction Bell decoy overrides chase target and lures entities away!
+    const decoyActive = now < state.decoyUntil && !!state.decoyPos;
+    if (decoyActive && state.decoyPos && entityRoom) {
+      const decoyRoom = findRoomAt(state.dream.rooms, state.decoyPos.x, state.decoyPos.z);
+      if (decoyRoom) {
+        shouldChase = true;
+        speed = Math.max(speed, 4.2);
       }
     }
 
     rt.isChasing = shouldChase;
 
     if (shouldChase && entityRoom && playerRoom) {
-      const target = getNextPathTarget(state.dream, entityRoom, playerRoom, playerPos.x, playerPos.z);
+      const goalRoom =
+        decoyActive && state.decoyPos
+          ? findRoomAt(state.dream.rooms, state.decoyPos.x, state.decoyPos.z) ?? playerRoom
+          : playerRoom;
+      const goalX = decoyActive && state.decoyPos ? state.decoyPos.x : playerPos.x;
+      const goalZ = decoyActive && state.decoyPos ? state.decoyPos.z : playerPos.z;
+      const target = getNextPathTarget(state.dream, entityRoom, goalRoom, goalX, goalZ);
       if (target) {
         const tx = target.x - rt.pos.x;
         const tz = target.z - rt.pos.z;
@@ -831,6 +861,77 @@ function EntityInstance({
               <coneGeometry args={[0.16, 0.32, 6]} />
               <meshStandardMaterial color="#d9b64c" roughness={0.45} />
             </mesh>
+          </group>
+        </group>
+      )}
+
+      {/* === DREAM II: THE LISTENER (Blind sound-hunter with giant flared cartoon ears & stitched face!) === */}
+      {spawn.type === 'the_listener' && (
+        <group>
+          <mesh position={[0, 1.25, 0]} scale={[0.78, 1.25, 0.72]}>
+            <capsuleGeometry args={[0.42, 1.15, 6, 10]} />
+            <meshStandardMaterial color="#36323d" roughness={0.82} />
+          </mesh>
+          {[-0.52, 0.52].map((ax, i) => (
+            <mesh key={i} position={[ax, 1.2, 0.25]} rotation={[0.55, 0, ax < 0 ? 0.15 : -0.15]}>
+              <capsuleGeometry args={[0.09, 1.0, 5, 8]} />
+              <meshStandardMaterial color="#453f4f" roughness={0.8} />
+            </mesh>
+          ))}
+          <group position={[0, 2.28, 0.12]}>
+            <mesh scale={[0.85, 1.15, 0.9]}>
+              <sphereGeometry args={[0.38, 12, 10]} />
+              <meshStandardMaterial color="#cfc4b6" roughness={0.75} />
+            </mesh>
+            {/* Oversized flared radar-like ears */}
+            {[-0.48, 0.48].map((ex, i) => (
+              <mesh key={i} position={[ex, 0.08, 0]} rotation={[0, ex < 0 ? -0.35 : 0.35, ex < 0 ? 0.25 : -0.25]} scale={[0.55, 1.25, 0.4]}>
+                <sphereGeometry args={[0.34, 10, 8]} />
+                <meshStandardMaterial color="#bfb0a1" roughness={0.75} />
+              </mesh>
+            ))}
+            {/* Smooth blindface with dark stitched-shut eye band */}
+            <mesh position={[0, 0.06, 0.34]}>
+              <boxGeometry args={[0.46, 0.08, 0.04]} />
+              <meshBasicMaterial color="#1a1218" />
+            </mesh>
+          </group>
+        </group>
+      )}
+
+      {/* === DREAM II: LONG MAN (Towering 4.4m lanky shadow visible over garden walls!) === */}
+      {spawn.type === 'long_man' && (
+        <group>
+          {/* Ultra-long spindly legs & torso */}
+          {[-0.22, 0.22].map((lx, i) => (
+            <mesh key={i} position={[lx, 1.15, 0]}>
+              <cylinderGeometry args={[0.075, 0.06, 2.3, 7]} />
+              <meshStandardMaterial color="#15141c" roughness={0.85} />
+            </mesh>
+          ))}
+          <mesh position={[0, 2.85, 0]}>
+            <cylinderGeometry args={[0.24, 0.16, 1.45, 8]} />
+            <meshStandardMaterial color="#1b1924" roughness={0.85} />
+          </mesh>
+          {/* Hanging elongated arms */}
+          {[-0.34, 0.34].map((ax, i) => (
+            <mesh key={i} position={[ax, 2.35, 0.12]} rotation={[0.15, 0, ax < 0 ? 0.08 : -0.08]}>
+              <cylinderGeometry args={[0.055, 0.045, 1.95, 6]} />
+              <meshStandardMaterial color="#15141c" roughness={0.85} />
+            </mesh>
+          ))}
+          {/* High pale narrow head peering over walls */}
+          <group position={[0, 3.88, 0.06]}>
+            <mesh scale={[0.72, 1.35, 0.78]}>
+              <sphereGeometry args={[0.32, 12, 10]} />
+              <meshStandardMaterial color="#ddd6c8" roughness={0.65} />
+            </mesh>
+            {[-0.1, 0.1].map((ex, i) => (
+              <mesh key={i} position={[ex, 0.08, 0.24]}>
+                <sphereGeometry args={[0.055, 8, 8]} />
+                <meshBasicMaterial color="#09070d" />
+              </mesh>
+            ))}
           </group>
         </group>
       )}
