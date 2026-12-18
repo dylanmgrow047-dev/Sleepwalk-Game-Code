@@ -11,13 +11,47 @@ import { FLOOR_HEIGHT, GRID_UNIT } from '@/game/castleGenerator';
 export function CastleMinimap() {
   const dream = useGameStore((s) => s.dream);
   const [playerPos, setPlayerPos] = useState({ x: 0, y: 0, z: 0 });
+  const [exploredIds, setExploredIds] = useState<Set<string>>(() => new Set());
+
+  // Reset explored rooms whenever a fresh Dream run starts (start room begins explored)
+  useEffect(() => {
+    if (!dream) {
+      setExploredIds(new Set());
+      return;
+    }
+    const start = dream.rooms.find((r) => r.type === 'start');
+    setExploredIds(new Set(start ? [start.id] : []));
+  }, [dream?.seed]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      setPlayerPos({ x: playerLivePos.x, y: playerLivePos.y, z: playerLivePos.z });
+      const px = playerLivePos.x;
+      const py = playerLivePos.y;
+      const pz = playerLivePos.z;
+      setPlayerPos({ x: px, y: py, z: pz });
+
+      if (dream) {
+        const hit = dream.rooms.find((r) => {
+          const minX = r.gridX * GRID_UNIT;
+          const maxX = minX + (r.spanX ?? 1) * GRID_UNIT;
+          const minZ = r.gridZ * GRID_UNIT;
+          const maxZ = minZ + (r.spanZ ?? 1) * GRID_UNIT;
+          const minY = r.elevation - 1.5;
+          const maxY = r.elevation + (r.spanY ?? 1) * FLOOR_HEIGHT + 1.5;
+          return px >= minX && px <= maxX && pz >= minZ && pz <= maxZ && py >= minY && py <= maxY;
+        });
+        if (hit) {
+          setExploredIds((prev) => {
+            if (prev.has(hit.id)) return prev;
+            const next = new Set(prev);
+            next.add(hit.id);
+            return next;
+          });
+        }
+      }
     }, 100);
     return () => window.clearInterval(id);
-  }, []);
+  }, [dream]);
 
   const bounds = useMemo(() => {
     if (!dream || dream.rooms.length === 0) {
@@ -83,8 +117,9 @@ export function CastleMinimap() {
       </div>
 
       <svg width={mapW} height={mapH} className="block mx-auto bg-[#07060a]/80 border border-[#e9e1cf]/10">
-        {/* 1. Ghost rooms on the OTHER floor */}
+        {/* 1. Ghost explored rooms on the OTHER floor */}
         {dream.rooms.map((r) => {
+          if (!exploredIds.has(r.id)) return null;
           const gy = r.gridY ?? 0;
           const sy = r.spanY ?? 1;
           const onCurrent = currentFloor >= gy && currentFloor < gy + sy;
@@ -108,8 +143,9 @@ export function CastleMinimap() {
           );
         })}
 
-        {/* 2. Active rooms on the CURRENT floor (drawn at exact multi-cell footprints!) */}
+        {/* 2. Explored rooms on the CURRENT floor (drawn at exact multi-cell footprints!) */}
         {dream.rooms.map((r) => {
+          if (!exploredIds.has(r.id)) return null;
           const gy = r.gridY ?? 0;
           const sy = r.spanY ?? 1;
           const onCurrent = currentFloor >= gy && currentFloor < gy + sy;
@@ -169,23 +205,25 @@ export function CastleMinimap() {
           );
         })}
 
-        {/* 3. Active Portals on current floor */}
+        {/* 3. Active Portals belonging to explored rooms on current floor */}
         {dream.rooms.map((r) =>
-          (r.portals ?? []).map((p, idx) => {
-            const pFloor = (r.gridY ?? 0) + p.floorOffset;
-            if (pFloor !== currentFloor) return null;
-            const wx = toMapX(p.worldX / GRID_UNIT);
-            const wz = toMapZ(p.worldZ / GRID_UNIT);
-            return (
-              <circle
-                key={`${r.id}_p_${idx}`}
-                cx={wx}
-                cy={wz}
-                r={1.4}
-                fill={p.isCrouch ? '#f59e56' : '#f0e2c2'}
-              />
-            );
-          }),
+          !exploredIds.has(r.id)
+            ? null
+            : (r.portals ?? []).map((p, idx) => {
+                const pFloor = (r.gridY ?? 0) + p.floorOffset;
+                if (pFloor !== currentFloor) return null;
+                const wx = toMapX(p.worldX / GRID_UNIT);
+                const wz = toMapZ(p.worldZ / GRID_UNIT);
+                return (
+                  <circle
+                    key={`${r.id}_p_${idx}`}
+                    cx={wx}
+                    cy={wz}
+                    r={1.4}
+                    fill={p.isCrouch ? '#f59e56' : '#f0e2c2'}
+                  />
+                );
+              }),
         )}
 
         {/* 4. Live Player Marker */}
