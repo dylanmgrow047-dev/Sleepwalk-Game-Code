@@ -273,6 +273,46 @@ function persistSave(save: PersistentSave) {
 
 let toastCounter = 1;
 
+export interface ApartmentInteractiveState {
+  light_bedroom: boolean;
+  light_kitchen: boolean;
+  light_bathroom: boolean;
+  light_empty: boolean;
+  lamp_bedside: boolean;
+  lamp_floor: boolean;
+  drawer_nightstand: boolean;
+  drawer_tv_left: boolean;
+  drawer_tv_right: boolean;
+  drawer_kitchen_left: boolean;
+  drawer_kitchen_mid: boolean;
+  drawer_kitchen_right: boolean;
+  drawer_bath_left: boolean;
+  drawer_bath_right: boolean;
+  faucet_kitchen: boolean;
+  faucet_bathroom: boolean;
+  fridge_open: boolean;
+}
+
+export const DEFAULT_APARTMENT_STATE: ApartmentInteractiveState = {
+  light_bedroom: true,
+  light_kitchen: true,
+  light_bathroom: true,
+  light_empty: true,
+  lamp_bedside: true,
+  lamp_floor: true,
+  drawer_nightstand: false,
+  drawer_tv_left: false,
+  drawer_tv_right: false,
+  drawer_kitchen_left: false,
+  drawer_kitchen_mid: false,
+  drawer_kitchen_right: false,
+  drawer_bath_left: false,
+  drawer_bath_right: false,
+  faucet_kitchen: false,
+  faucet_bathroom: false,
+  fridge_open: false,
+};
+
 export interface GameState {
   scene: GameScene;
   phase: GamePhase;
@@ -326,6 +366,8 @@ export interface GameState {
   // Persistent progression
   save: PersistentSave;
   apartmentAnomalySeed: number;
+  apartmentState: ApartmentInteractiveState;
+  toggleApartmentProp: (key: keyof ApartmentInteractiveState) => boolean;
 
   // Actions
   setPhase: (phase: GamePhase) => void;
@@ -425,6 +467,14 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   save: loadSave(),
   apartmentAnomalySeed: Math.floor(Math.random() * 10000),
+  apartmentState: { ...DEFAULT_APARTMENT_STATE },
+  toggleApartmentProp: (key) => {
+    const next = !get().apartmentState[key];
+    set((s) => ({
+      apartmentState: { ...s.apartmentState, [key]: next },
+    }));
+    return next;
+  },
 
   setPhase: (phase) => set({ phase }),
   setPointerLocked: (pointerLocked) => set({ pointerLocked }),

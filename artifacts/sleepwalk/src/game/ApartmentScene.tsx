@@ -325,11 +325,103 @@ type ApartmentAnomaly =
   | 'extra_tv_channel'
   | 'monastery_pebble';
 
+/**
+ * Real 3D Wall Light Switch plate + animated brass toggle rocker.
+ */
+function WallLightSwitch({
+  position,
+  rotationY = 0,
+  isOn,
+}: {
+  position: [number, number, number];
+  rotationY?: number;
+  isOn: boolean;
+}) {
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      {/* Ivory wall switch faceplate */}
+      <mesh>
+        <boxGeometry args={[0.14, 0.22, 0.025]} />
+        <meshStandardMaterial color="#e6dfd0" roughness={0.5} />
+      </mesh>
+      {/* Brass toggle switch lever — flips up when ON, down when OFF */}
+      <mesh position={[0, 0, 0.028]} rotation={[isOn ? -0.45 : 0.45, 0, 0]}>
+        <boxGeometry args={[0.032, 0.065, 0.045]} />
+        <meshStandardMaterial color="#d4b05c" metalness={0.65} roughness={0.3} />
+      </mesh>
+      {/* Tiny status indicator dot */}
+      <mesh position={[0, -0.07, 0.015]}>
+        <sphereGeometry args={[0.01, 6, 6]} />
+        <meshBasicMaterial color={isOn ? '#ffd97a' : '#3a3836'} />
+      </mesh>
+    </group>
+  );
+}
+
+/**
+ * Smoothly animated 3D sliding wooden drawer with recessed hollow interior & brass knob.
+ */
+function SlidingDrawer({
+  position,
+  size,
+  slideAxis,
+  slideDistance = 0.42,
+  isOpen,
+  color = '#4a382c',
+}: {
+  position: [number, number, number];
+  size: [number, number, number];
+  slideAxis: 'x' | 'z';
+  slideDistance?: number;
+  isOpen: boolean;
+  color?: string;
+}) {
+  const ref = useRef<THREE.Group>(null);
+  const progressRef = useRef(0);
+
+  useFrame((_, delta) => {
+    const target = isOpen ? 1 : 0;
+    progressRef.current = THREE.MathUtils.lerp(progressRef.current, target, Math.min(1, delta * 9));
+    if (ref.current) {
+      ref.current.position.set(
+        position[0] + (slideAxis === 'x' ? progressRef.current * slideDistance : 0),
+        position[1],
+        position[2] + (slideAxis === 'z' ? progressRef.current * slideDistance : 0),
+      );
+    }
+  });
+
+  const [w, h, d] = size;
+  const knobPos: [number, number, number] =
+    slideAxis === 'z' ? [0, 0, d / 2 + 0.045] : [w / 2 + 0.045, 0, 0];
+
+  return (
+    <group ref={ref} position={position}>
+      {/* Front panel & drawer box */}
+      <mesh>
+        <boxGeometry args={[w, h, d]} />
+        <meshStandardMaterial color={color} roughness={0.78} />
+      </mesh>
+      {/* Dark hollow interior tray visible when pulled open */}
+      <mesh position={[0, h * 0.25, 0]}>
+        <boxGeometry args={[Math.max(0.08, w - 0.1), h * 0.52, Math.max(0.08, d - 0.1)]} />
+        <meshStandardMaterial color="#1f1712" roughness={0.95} />
+      </mesh>
+      {/* Brass pull knob */}
+      <mesh position={knobPos}>
+        <sphereGeometry args={[0.048, 8, 8]} />
+        <meshStandardMaterial color="#d4aa52" metalness={0.68} roughness={0.28} />
+      </mesh>
+    </group>
+  );
+}
+
 export function ApartmentScene() {
   const apartmentStage = useGameStore((s) => s.save.apartmentStage);
   const ownedCharms = useGameStore((s) => s.save.ownedCharms);
   const equippedCharms = useGameStore((s) => s.save.equippedCharms);
   const tvChannel = useGameStore((s) => s.save.tvChannel);
+  const apt = useGameStore((s) => s.apartmentState);
   const closetOpen = ownedCharms.length > 0;
   const anomalySeed = useGameStore((s) => s.apartmentAnomalySeed);
   const flickerLightRef = useRef<THREE.PointLight>(null);
@@ -434,6 +526,10 @@ export function ApartmentScene() {
       ceilingFanRef.current.rotation.y += delta * 1.1;
     }
     if (!flickerLightRef.current) return;
+    if (!apt.light_kitchen) {
+      flickerLightRef.current.intensity = 0;
+      return;
+    }
     if (!anomalies.flickeringHallLight) {
       flickerLightRef.current.intensity = 12;
       return;
@@ -499,9 +595,20 @@ export function ApartmentScene() {
         {/* Glowing frosted glass light bowl under fan */}
         <mesh position={[0, -0.62, 0]} scale={[1, 0.68, 1]}>
           <sphereGeometry args={[0.24, 12, 10]} />
-          <meshStandardMaterial color="#fff3d6" emissive="#ffd894" emissiveIntensity={1.4} roughness={0.3} />
+          <meshStandardMaterial
+            color={apt.light_bedroom ? '#fff3d6' : '#7a756b'}
+            emissive="#ffd894"
+            emissiveIntensity={apt.light_bedroom ? 1.4 : 0}
+            roughness={0.3}
+          />
         </mesh>
-        <pointLight position={[0, -0.82, 0]} intensity={14} distance={14} color="#ffdba8" decay={2} />
+        <pointLight
+          position={[0, -0.82, 0]}
+          intensity={apt.light_bedroom ? 14 : 0}
+          distance={14}
+          color="#ffdba8"
+          decay={2}
+        />
       </group>
 
       {/* 2. Kitchen / Hallway Flush Ceiling Light Fixture */}
@@ -512,9 +619,21 @@ export function ApartmentScene() {
         </mesh>
         <mesh position={[0, -0.1, 0]} scale={[1, 0.55, 1]}>
           <sphereGeometry args={[0.26, 12, 10]} />
-          <meshStandardMaterial color="#f5f8ff" emissive="#d8e6ff" emissiveIntensity={1.25} roughness={0.25} />
+          <meshStandardMaterial
+            color={apt.light_kitchen ? '#f5f8ff' : '#72757c'}
+            emissive="#d8e6ff"
+            emissiveIntensity={apt.light_kitchen ? 1.25 : 0}
+            roughness={0.25}
+          />
         </mesh>
-        <pointLight ref={flickerLightRef} position={[0, -0.35, 0]} intensity={12} distance={13} color="#e8f0ff" decay={2} />
+        <pointLight
+          ref={flickerLightRef}
+          position={[0, -0.35, 0]}
+          intensity={apt.light_kitchen ? 12 : 0}
+          distance={13}
+          color="#e8f0ff"
+          decay={2}
+        />
       </group>
 
       {/* 3. Bathroom Ceiling Dome Light Fixture */}
@@ -525,9 +644,20 @@ export function ApartmentScene() {
         </mesh>
         <mesh position={[0, -0.09, 0]} scale={[1, 0.58, 1]}>
           <sphereGeometry args={[0.22, 12, 10]} />
-          <meshStandardMaterial color="#f2faff" emissive="#d6f0ff" emissiveIntensity={1.3} roughness={0.2} />
+          <meshStandardMaterial
+            color={apt.light_bathroom ? '#f2faff' : '#767d84'}
+            emissive="#d6f0ff"
+            emissiveIntensity={apt.light_bathroom ? 1.3 : 0}
+            roughness={0.2}
+          />
         </mesh>
-        <pointLight position={[0, -0.35, 0]} intensity={10} distance={10} color="#dcf2ff" decay={2} />
+        <pointLight
+          position={[0, -0.35, 0]}
+          intensity={apt.light_bathroom ? 10 : 0}
+          distance={10}
+          color="#dcf2ff"
+          decay={2}
+        />
       </group>
 
       {/* 4. Empty Room Hanging Pendant Bulb Light Fixture */}
@@ -543,19 +673,25 @@ export function ApartmentScene() {
         <mesh position={[0, -0.84, 0]}>
           <sphereGeometry args={[0.09, 10, 10]} />
           <meshStandardMaterial
-            color={apartmentStage >= 2 ? '#ff9c9c' : '#fff0d6'}
+            color={apt.light_empty ? (apartmentStage >= 2 ? '#ff9c9c' : '#fff0d6') : '#5e5a54'}
             emissive={apartmentStage >= 2 ? '#d94848' : '#ffd296'}
-            emissiveIntensity={1.35}
+            emissiveIntensity={apt.light_empty ? 1.35 : 0}
           />
         </mesh>
         <pointLight
           position={[0, -1.0, 0]}
-          intensity={apartmentStage >= 2 ? 9 : 7}
+          intensity={apt.light_empty ? (apartmentStage >= 2 ? 9 : 7) : 0}
           distance={11}
           color={apartmentStage >= 2 ? '#d46a6a' : '#ffdfb8'}
           decay={2}
         />
       </group>
+
+      {/* 4 Interactive Wall Light Switches — one right beside every room doorway! */}
+      <WallLightSwitch position={[-0.17, 1.38, -2.0]} rotationY={-Math.PI / 2} isOn={apt.light_bedroom} />
+      <WallLightSwitch position={[0.17, 1.38, -2.0]} rotationY={Math.PI / 2} isOn={apt.light_kitchen} />
+      <WallLightSwitch position={[4.17, 1.38, -3.1]} rotationY={Math.PI / 2} isOn={apt.light_bathroom} />
+      <WallLightSwitch position={[3.67, 1.38, 3.1]} rotationY={Math.PI / 2} isOn={apt.light_empty} />
 
       {/* Apartment Floor & Ceiling */}
       <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -828,27 +964,42 @@ export function ApartmentScene() {
             </mesh>
           </group>
         ))}
-        {/* Quirky tapered nightstand + angled cartoon lamp WITH real warm lamp light! */}
+        {/* Quirky tapered nightstand + sliding drawer + toggleable lamp! */}
         <group position={[-0.95, 0, -2.35]}>
           <mesh position={[0, 0.38, 0]}>
             <cylinderGeometry args={[0.44, 0.34, 0.68, 4]} />
             <meshStandardMaterial color="#4f3422" roughness={0.75} />
           </mesh>
-          <mesh position={[0.25, 0.42, 0]}>
-            <sphereGeometry args={[0.055, 8, 8]} />
-            <meshStandardMaterial color="#d4a950" metalness={0.6} roughness={0.35} />
-          </mesh>
+          <SlidingDrawer
+            position={[0.12, 0.42, 0]}
+            size={[0.38, 0.24, 0.44]}
+            slideAxis="x"
+            slideDistance={0.32}
+            isOpen={apt.drawer_nightstand}
+            color="#422a1b"
+          />
           {/* Lamp stem */}
           <mesh position={[0, 0.86, 0]}>
             <cylinderGeometry args={[0.045, 0.085, 0.34, 8]} />
             <meshStandardMaterial color="#b89248" metalness={0.5} roughness={0.4} />
           </mesh>
-          {/* Slightly crooked flared lampshade + real warm pointLight spilling from the shade */}
+          {/* Toggleable lampshade + warm pointLight */}
           <mesh position={[0, 1.15, 0]} rotation={[0.06, 0, -0.09]}>
             <cylinderGeometry args={[0.16, 0.32, 0.42, 12]} />
-            <meshStandardMaterial color="#ffe4ad" emissive="#f2be66" emissiveIntensity={0.95} roughness={0.6} />
+            <meshStandardMaterial
+              color={apt.lamp_bedside ? '#ffe4ad' : '#9c8f78'}
+              emissive="#f2be66"
+              emissiveIntensity={apt.lamp_bedside ? 0.95 : 0}
+              roughness={0.6}
+            />
           </mesh>
-          <pointLight position={[0.1, 1.18, 0.1]} intensity={5.5} distance={7.5} color="#ffd085" decay={2} />
+          <pointLight
+            position={[0.1, 1.18, 0.1]}
+            intensity={apt.lamp_bedside ? 5.5 : 0}
+            distance={7.5}
+            color="#ffd085"
+            decay={2}
+          />
         </group>
       </group>
 
@@ -871,13 +1022,23 @@ export function ApartmentScene() {
             <meshStandardMaterial color="#2e1d13" roughness={0.75} />
           </mesh>
         ))}
-        {/* Chunky drawer knobs */}
-        {[-0.65, 0.65].map((kx, i) => (
-          <mesh key={i} position={[kx, 0.62, 0.49]}>
-            <sphereGeometry args={[0.065, 8, 8]} />
-            <meshStandardMaterial color="#d4aa52" metalness={0.65} roughness={0.3} />
-          </mesh>
-        ))}
+        {/* Sliding TV Console Drawers (Left & Right) */}
+        <SlidingDrawer
+          position={[-0.65, 0.62, 0.24]}
+          size={[1.14, 0.62, 0.5]}
+          slideAxis="z"
+          slideDistance={0.42}
+          isOpen={apt.drawer_tv_left}
+          color="#3f281a"
+        />
+        <SlidingDrawer
+          position={[0.65, 0.62, 0.24]}
+          size={[1.14, 0.62, 0.5]}
+          slideAxis="z"
+          slideDistance={0.42}
+          isOpen={apt.drawer_tv_right}
+          color="#3f281a"
+        />
         {/* Overhanging beveled top slab */}
         <mesh position={[0, 1.07, 0]}>
           <boxGeometry args={[3.0, 0.1, 1.02]} />
@@ -986,9 +1147,20 @@ export function ApartmentScene() {
         </mesh>
         <mesh position={[0.04, 2.12, -0.03]} rotation={[-0.08, 0, 0.07]}>
           <cylinderGeometry args={[0.22, 0.38, 0.5, 12]} />
-          <meshStandardMaterial color="#ffe2b0" emissive="#f0bc68" emissiveIntensity={0.95} roughness={0.65} />
+          <meshStandardMaterial
+            color={apt.lamp_floor ? '#ffe2b0' : '#968a76'}
+            emissive="#f0bc68"
+            emissiveIntensity={apt.lamp_floor ? 0.95 : 0}
+            roughness={0.65}
+          />
         </mesh>
-        <pointLight position={[0.05, 2.05, -0.05]} intensity={6.5} distance={9} color="#ffd494" decay={2} />
+        <pointLight
+          position={[0.05, 2.05, -0.05]}
+          intensity={apt.lamp_floor ? 6.5 : 0}
+          distance={9}
+          color="#ffd494"
+          decay={2}
+        />
       </group>
 
       {/* Chunky Framed Print on south bedroom wall — sometimes subtly crooked */}
@@ -1046,24 +1218,37 @@ export function ApartmentScene() {
           <boxGeometry args={[3.2, 1.0, 1.2]} />
           <meshStandardMaterial color="#594537" roughness={0.75} />
         </mesh>
-        {[-1.0, 0, 1.0].map((cx, i) => (
-          <group key={i} position={[cx, 0.5, 0.61]}>
-            <mesh>
-              <boxGeometry args={[0.88, 0.78, 0.05]} />
-              <meshStandardMaterial color="#4a382c" roughness={0.78} />
-            </mesh>
-            <mesh position={[0.3, 0.12, 0.05]}>
-              <sphereGeometry args={[0.045, 8, 8]} />
-              <meshStandardMaterial color="#d4aa52" metalness={0.65} roughness={0.3} />
-            </mesh>
-          </group>
-        ))}
+        {/* 3 Sliding Kitchen Drawers */}
+        <SlidingDrawer
+          position={[-1.0, 0.52, 0.36]}
+          size={[0.88, 0.68, 0.56]}
+          slideAxis="z"
+          slideDistance={0.44}
+          isOpen={apt.drawer_kitchen_left}
+          color="#4a382c"
+        />
+        <SlidingDrawer
+          position={[0, 0.52, 0.36]}
+          size={[0.88, 0.68, 0.56]}
+          slideAxis="z"
+          slideDistance={0.44}
+          isOpen={apt.drawer_kitchen_mid}
+          color="#4a382c"
+        />
+        <SlidingDrawer
+          position={[1.0, 0.52, 0.36]}
+          size={[0.88, 0.68, 0.56]}
+          slideAxis="z"
+          slideDistance={0.44}
+          isOpen={apt.drawer_kitchen_right}
+          color="#4a382c"
+        />
         {/* Thick overhanging countertop */}
         <mesh position={[0, 1.04, 0.03]}>
           <boxGeometry args={[3.32, 0.1, 1.3]} />
           <meshStandardMaterial color="#ded8ce" roughness={0.38} />
         </mesh>
-        {/* Chunky retro faucet & sink basin */}
+        {/* Chunky retro faucet & sink basin + toggleable running water stream */}
         <mesh position={[0.5, 1.1, 0]}>
           <boxGeometry args={[0.9, 0.04, 0.68]} />
           <meshStandardMaterial color="#8d97a3" metalness={0.6} roughness={0.3} />
@@ -1076,7 +1261,13 @@ export function ApartmentScene() {
           <cylinderGeometry args={[0.032, 0.032, 0.28, 8]} />
           <meshStandardMaterial color="#bfc8d4" metalness={0.75} roughness={0.22} />
         </mesh>
-        {/* Chunky retro pastel-steel fridge with rounded cap & oversized chrome handles */}
+        {apt.faucet_kitchen && (
+          <mesh position={[0.5, 1.3, -0.09]}>
+            <cylinderGeometry args={[0.018, 0.024, 0.4, 8]} />
+            <meshStandardMaterial color="#9cd8ff" emissive="#6cb8f0" emissiveIntensity={0.45} transparent opacity={0.75} />
+          </mesh>
+        )}
+        {/* Chunky retro pastel-steel fridge with openable door & cool glowing interior! */}
         <group position={[-1.4, 1.25, 1.4]}>
           <mesh>
             <boxGeometry args={[0.96, 2.42, 1.04]} />
@@ -1086,20 +1277,37 @@ export function ApartmentScene() {
             <cylinderGeometry args={[0.5, 0.54, 0.4, 8]} />
             <meshStandardMaterial color="#b4c5cb" roughness={0.35} metalness={0.22} />
           </mesh>
-          {/* Freezer split seam */}
-          <mesh position={[0.49, 0.48, 0]}>
-            <boxGeometry args={[0.03, 0.04, 1.0]} />
-            <meshStandardMaterial color="#6e7c82" />
-          </mesh>
-          {/* Oversized chrome door handles */}
-          <mesh position={[0.54, 0.8, 0.32]}>
-            <capsuleGeometry args={[0.035, 0.34, 5, 8]} />
-            <meshStandardMaterial color="#dce4eb" metalness={0.85} roughness={0.2} />
-          </mesh>
-          <mesh position={[0.54, 0.05, 0.32]}>
-            <capsuleGeometry args={[0.035, 0.52, 5, 8]} />
-            <meshStandardMaterial color="#dce4eb" metalness={0.85} roughness={0.2} />
-          </mesh>
+          {/* Cool lit fridge interior visible when opened */}
+          {apt.fridge_open && (
+            <group position={[0.45, -0.1, 0]}>
+              <mesh>
+                <boxGeometry args={[0.1, 1.65, 0.86]} />
+                <meshStandardMaterial color="#dff4ff" emissive="#b5e3ff" emissiveIntensity={0.8} />
+              </mesh>
+              <pointLight position={[0.35, 0.2, 0]} intensity={4.5} distance={5} color="#cdeeff" decay={2} />
+            </group>
+          )}
+          {/* Swinging Fridge Door */}
+          <group position={[0.48, 0, -0.5]} rotation={[0, apt.fridge_open ? 1.35 : 0, 0]}>
+            <group position={[0, 0, 0.5]}>
+              <mesh>
+                <boxGeometry args={[0.08, 2.34, 1.02]} />
+                <meshStandardMaterial color="#c2d1d6" roughness={0.35} metalness={0.22} />
+              </mesh>
+              <mesh position={[0.05, 0.48, 0]}>
+                <boxGeometry args={[0.03, 0.04, 1.0]} />
+                <meshStandardMaterial color="#6e7c82" />
+              </mesh>
+              <mesh position={[0.09, 0.8, 0.32]}>
+                <capsuleGeometry args={[0.035, 0.34, 5, 8]} />
+                <meshStandardMaterial color="#dce4eb" metalness={0.85} roughness={0.2} />
+              </mesh>
+              <mesh position={[0.09, 0.05, 0.32]}>
+                <capsuleGeometry args={[0.035, 0.52, 5, 8]} />
+                <meshStandardMaterial color="#dce4eb" metalness={0.85} roughness={0.2} />
+              </mesh>
+            </group>
+          </group>
         </group>
       </group>
 
@@ -1271,18 +1479,23 @@ export function ApartmentScene() {
           <boxGeometry args={[0.82, 0.88, 1.65]} />
           <meshStandardMaterial color="#4e5d69" roughness={0.75} />
         </mesh>
-        {[-0.38, 0.38].map((dz, i) => (
-          <group key={i} position={[0.42, 0.44, dz]}>
-            <mesh>
-              <boxGeometry args={[0.04, 0.68, 0.64]} />
-              <meshStandardMaterial color="#3e4b56" roughness={0.78} />
-            </mesh>
-            <mesh position={[0.05, 0.1, 0]}>
-              <sphereGeometry args={[0.045, 8, 8]} />
-              <meshStandardMaterial color="#d4b05c" metalness={0.7} roughness={0.3} />
-            </mesh>
-          </group>
-        ))}
+        {/* 2 Sliding Bathroom Vanity Drawers */}
+        <SlidingDrawer
+          position={[0.22, 0.44, -0.38]}
+          size={[0.48, 0.62, 0.64]}
+          slideAxis="x"
+          slideDistance={0.38}
+          isOpen={apt.drawer_bath_left}
+          color="#3e4b56"
+        />
+        <SlidingDrawer
+          position={[0.22, 0.44, 0.38]}
+          size={[0.48, 0.62, 0.64]}
+          slideAxis="x"
+          slideDistance={0.38}
+          isOpen={apt.drawer_bath_right}
+          color="#3e4b56"
+        />
         {/* Porcelain countertop & sunken oval sink basin */}
         <mesh position={[0.02, 0.91, 0]}>
           <boxGeometry args={[0.9, 0.08, 1.74]} />
@@ -1292,7 +1505,7 @@ export function ApartmentScene() {
           <cylinderGeometry args={[0.28, 0.22, 0.12, 12]} />
           <meshStandardMaterial color="#cad7e0" roughness={0.22} />
         </mesh>
-        {/* Curved Brass Faucet */}
+        {/* Curved Brass Faucet + toggleable running water stream */}
         <mesh position={[-0.24, 1.12, 0]}>
           <cylinderGeometry args={[0.03, 0.038, 0.34, 8]} />
           <meshStandardMaterial color="#d4b05c" metalness={0.78} roughness={0.24} />
@@ -1301,6 +1514,12 @@ export function ApartmentScene() {
           <cylinderGeometry args={[0.028, 0.028, 0.24, 8]} />
           <meshStandardMaterial color="#d4b05c" metalness={0.78} roughness={0.24} />
         </mesh>
+        {apt.faucet_bathroom && (
+          <mesh position={[-0.01, 1.11, 0]}>
+            <cylinderGeometry args={[0.015, 0.022, 0.3, 8]} />
+            <meshStandardMaterial color="#9cd8ff" emissive="#6cb8f0" emissiveIntensity={0.45} transparent opacity={0.78} />
+          </mesh>
+        )}
         {/* Quirky blue toothbrush cup on vanity */}
         <mesh position={[0.05, 1.04, 0.58]}>
           <cylinderGeometry args={[0.065, 0.055, 0.18, 10]} />

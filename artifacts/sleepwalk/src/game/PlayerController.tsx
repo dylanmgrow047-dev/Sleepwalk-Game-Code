@@ -464,6 +464,183 @@ export function PlayerController() {
         },
       );
 
+      // === APARTMENT LIGHT SWITCHES (one per room!) ===
+      const apt = state.apartmentState;
+      const roomSwitches: {
+        key: 'light_bedroom' | 'light_kitchen' | 'light_bathroom' | 'light_empty';
+        label: string;
+        pos: [number, number, number];
+      }[] = [
+        { key: 'light_bedroom', label: 'Bedroom Light', pos: [-0.2, 1.38, -2.0] },
+        { key: 'light_kitchen', label: 'Kitchen / Hall Light', pos: [0.2, 1.38, -2.0] },
+        { key: 'light_bathroom', label: 'Bathroom Light', pos: [4.2, 1.38, -3.1] },
+        { key: 'light_empty', label: 'Spare Room Light', pos: [3.7, 1.38, 3.1] },
+      ];
+      for (const sw of roomSwitches) {
+        const isOn = apt[sw.key];
+        checkTarget(
+          sw.pos[0],
+          sw.pos[1],
+          sw.pos[2],
+          2.6,
+          {
+            label: isOn ? `Turn Off ${sw.label}` : `Turn On ${sw.label}`,
+            sublabel: 'Wall Light Switch',
+            keyHint: 'E',
+            actionId: `apt_${sw.key}`,
+          },
+          () => {
+            state.toggleApartmentProp(sw.key);
+            audioEngine.playPickup(false);
+          },
+        );
+      }
+
+      // === APARTMENT LAMPS ===
+      checkTarget(
+        -7.85,
+        1.1,
+        -2.85,
+        2.8,
+        {
+          label: apt.lamp_bedside ? 'Turn Off Bedside Lamp' : 'Turn On Bedside Lamp',
+          sublabel: 'Nightstand Lamp',
+          keyHint: 'E',
+          actionId: 'apt_lamp_bedside',
+        },
+        () => {
+          state.toggleApartmentProp('lamp_bedside');
+          audioEngine.playPickup(false);
+        },
+      );
+      checkTarget(
+        -1.15,
+        1.8,
+        5.75,
+        2.8,
+        {
+          label: apt.lamp_floor ? 'Turn Off Floor Lamp' : 'Turn On Floor Lamp',
+          sublabel: 'Standing Lamp',
+          keyHint: 'E',
+          actionId: 'apt_lamp_floor',
+        },
+        () => {
+          state.toggleApartmentProp('lamp_floor');
+          audioEngine.playPickup(false);
+        },
+      );
+
+      // === ALL APARTMENT DRAWERS (open & close smoothly!) ===
+      const drawers: {
+        key:
+          | 'drawer_nightstand'
+          | 'drawer_tv_left'
+          | 'drawer_tv_right'
+          | 'drawer_kitchen_left'
+          | 'drawer_kitchen_mid'
+          | 'drawer_kitchen_right'
+          | 'drawer_bath_left'
+          | 'drawer_bath_right';
+        name: string;
+        pos: [number, number, number];
+      }[] = [
+        { key: 'drawer_nightstand', name: 'Nightstand Drawer', pos: [-7.55, 0.45, -2.85] },
+        { key: 'drawer_tv_left', name: 'Left TV Console Drawer', pos: [-5.25, 0.62, -6.72] },
+        { key: 'drawer_tv_right', name: 'Right TV Console Drawer', pos: [-3.95, 0.62, -6.72] },
+        { key: 'drawer_kitchen_left', name: 'Left Kitchen Drawer', pos: [0.9, 0.52, -6.35] },
+        { key: 'drawer_kitchen_mid', name: 'Middle Kitchen Drawer', pos: [1.9, 0.52, -6.35] },
+        { key: 'drawer_kitchen_right', name: 'Right Kitchen Drawer', pos: [2.9, 0.52, -6.35] },
+        { key: 'drawer_bath_left', name: 'Left Vanity Drawer', pos: [5.05, 0.46, -6.68] },
+        { key: 'drawer_bath_right', name: 'Right Vanity Drawer', pos: [5.05, 0.46, -5.92] },
+      ];
+      for (const dr of drawers) {
+        const isOpen = apt[dr.key];
+        checkTarget(
+          dr.pos[0],
+          dr.pos[1],
+          dr.pos[2],
+          2.35,
+          {
+            label: isOpen ? `Close ${dr.name}` : `Open ${dr.name}`,
+            sublabel: isOpen ? 'Empty — smells faintly of cedar' : 'Check inside',
+            keyHint: 'E',
+            actionId: `apt_${dr.key}`,
+          },
+          () => {
+            state.toggleApartmentProp(dr.key);
+            audioEngine.playPickup(false);
+          },
+        );
+      }
+
+      // === EXTRA INTERACTIVE APARTMENT DETAILS: Kitchen/Bathroom Faucets, Retro Fridge, Toilet Flush ===
+      checkTarget(
+        2.4,
+        1.25,
+        -7.0,
+        2.6,
+        {
+          label: apt.faucet_kitchen ? 'Turn Off Kitchen Sink' : 'Turn On Kitchen Sink',
+          sublabel: apt.faucet_kitchen ? 'Cold water running' : 'Run tap water',
+          keyHint: 'E',
+          actionId: 'apt_faucet_kitchen',
+        },
+        () => {
+          state.toggleApartmentProp('faucet_kitchen');
+          audioEngine.playPickup(false);
+        },
+      );
+      checkTarget(
+        4.6,
+        1.18,
+        -6.3,
+        2.6,
+        {
+          label: apt.faucet_bathroom ? 'Turn Off Bathroom Sink' : 'Turn On Bathroom Sink',
+          sublabel: apt.faucet_bathroom ? 'Water running into basin' : 'Splash cold water on your face',
+          keyHint: 'E',
+          actionId: 'apt_faucet_bathroom',
+        },
+        () => {
+          const on = state.toggleApartmentProp('faucet_bathroom');
+          audioEngine.playPickup(false);
+          if (on) state.pushToast('Cold water runs from the brass tap.', 'normal');
+        },
+      );
+      checkTarget(
+        0.55,
+        1.25,
+        -5.6,
+        2.7,
+        {
+          label: apt.fridge_open ? 'Close Refrigerator' : 'Open Refrigerator',
+          sublabel: apt.fridge_open ? 'Cold pale light hums softly' : 'Check inside the fridge',
+          keyHint: 'E',
+          actionId: 'apt_fridge',
+        },
+        () => {
+          const open = state.toggleApartmentProp('fridge_open');
+          audioEngine.playDoorUnlock();
+          if (open) state.pushToast('A carton of milk, a jar of pickles, and a faint chill.', 'normal');
+        },
+      );
+      checkTarget(
+        6.15,
+        0.85,
+        -7.25,
+        2.4,
+        {
+          label: 'Flush Toilet',
+          sublabel: 'Brass tank lever',
+          keyHint: 'E',
+          actionId: 'apt_toilet',
+        },
+        () => {
+          audioEngine.playPickup(false);
+          state.pushToast('The pipes rattle deep inside the building.', 'normal');
+        },
+      );
+
       // Open Apartment Charm Closet Paintings — equip/unequip up to 3 Charms!
       if (state.save.ownedCharms.length > 0) {
         const closetSlots: [number, number, number][] = [
