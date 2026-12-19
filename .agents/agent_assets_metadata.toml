@@ -42,3 +42,31 @@ mtime_ms = 1797646333848
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e7329831-c2fc-45cf-b3df-6417296d2edf/e72acfca-5475-45d8-bbbe-7fcb25031476/54681c6c-2045-4553-abe4-7199fb047ac5"
 storage_version_token = "1797646339611878"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "KCudeFjbpiPf_DEdIs2_B"
+uri = "file://generated-artifacts/Sleepwalk-macOS.zip"
+type = "unspecified"
+title = "Sleepwalk — Ready-to-Run macOS App (Apple Silicon .zip)"
+description = "Standalone Sleepwalk.app for Apple Silicon Macs (M1–M4) plus OPEN_SLEEPWALK_FIRST_TIME.command to clear Apple's Unknown Developer warning in one click. Auto-creates Desktop/Sleepwalk/models/ for live .glb editing."
+logical_id = "20724bca-80fa-4f33-8b0f-23b66bdc12ac"
+content_hash = "sha256:5aa91bd508972d020b7b72c7fd3e0412216d15cd1b5a6925b6c5f5be046d769b"
+size = 94980325
+mtime_ms = 1797646870804
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e7329831-c2fc-45cf-b3df-6417296d2edf/20724bca-80fa-4f33-8b0f-23b66bdc12ac/6a922a71-8064-465d-8748-61a2a02d446d"
+storage_version_token = "1797646987698012"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "hyhh6Tt4WpzZDKf0BFNUT"
+uri = "file://generated-artifacts/Sleepwalk-Windows.zip"
+type = "unspecified"
+title = "Sleepwalk — Ready-to-Run Windows Executable (64-bit .zip)"
+description = "Standalone Sleepwalk.exe for 64-bit Windows PCs — unzip and double-click Sleepwalk.exe to play. Auto-creates Desktop/Sleepwalk/models/ for live .glb editing."
+logical_id = "430fdfd4-1ecd-46df-abd4-68df2802fb57"
+content_hash = "sha256:851faea1ae9631e29f60df5fcfd2bb79762dce833c215b7df8f9cf9c9f548c76"
+size = 100948471
+mtime_ms = 1797646980961
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e7329831-c2fc-45cf-b3df-6417296d2edf/430fdfd4-1ecd-46df-abd4-68df2802fb57/586e3b9c-b69b-47c2-83ef-6bbcfdcc1a4a"
+storage_version_token = "1797646988984090"
+content_type = "application/octet-stream"
