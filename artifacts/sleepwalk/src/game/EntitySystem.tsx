@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { useGameStore } from './store';
 import { audioEngine } from './audio';
 import { buildDreamColliders, CELL_SIZE } from './proceduralGenerator';
+import { CustomModel } from './CustomModels';
 import type { AABB, DreamRoom, EntitySpawn, EntityType, GeneratedDream } from './types';
 
 // Staggered spawn schedule (seconds into Dream 1): brief peaceful opening, then real tension!
@@ -537,73 +538,16 @@ function EntityInstance({
         </group>
       )}
 
-      {/* === STONE STATUE: Realistic Gothic Hooded Weeping-Angel Stone Statue (matches decorative statues!) === */}
+      {/* === STONE STATUE: Uses the user's sculpted Blender Decorative Statue 1:1 with faint eerie eye glints! === */}
       {spawn.type === 'stone_statue' && (
         <group>
-          {/* Stepped carved stone octagonal plinth */}
-          <mesh position={[0, 0.24, 0]}>
-            <cylinderGeometry args={[0.68, 0.78, 0.48, 8]} />
-            <meshStandardMaterial color="#8f8980" roughness={0.92} />
-          </mesh>
-          <mesh position={[0, 0.54, 0]}>
-            <cylinderGeometry args={[0.62, 0.66, 0.14, 8]} />
-            <meshStandardMaterial color="#a19a90" roughness={0.9} />
-          </mesh>
-          {/* Sculpted fluted stone monastery robe with drapery pleats */}
-          <mesh position={[0, 1.38, 0]}>
-            <cylinderGeometry args={[0.26, 0.54, 1.56, 12]} />
-            <meshStandardMaterial color="#aba499" roughness={0.89} />
-          </mesh>
-          {/* Draped stone mantle & shoulders */}
-          <mesh position={[0, 2.02, 0]} scale={[1.15, 0.52, 0.85]}>
-            <sphereGeometry args={[0.38, 12, 10]} />
-            <meshStandardMaterial color="#9e978c" roughness={0.9} />
-          </mesh>
-          {/* Carved Stone Angel Wings folded behind shoulders */}
-          {[-0.42, 0.42].map((wx, i) => (
-            <group key={i} position={[wx, 1.92, -0.26]} rotation={[0.18, wx < 0 ? 0.42 : -0.42, wx < 0 ? 0.18 : -0.18]}>
-              <mesh scale={[0.18, 1.1, 0.48]}>
-                <boxGeometry args={[0.6, 1.15, 0.85]} />
-                <meshStandardMaterial color="#9b9489" roughness={0.92} />
-              </mesh>
-              <mesh position={[0, -0.68, -0.08]} rotation={[-0.15, 0, 0]} scale={[0.14, 0.75, 0.36]}>
-                <coneGeometry args={[0.5, 1.1, 5]} />
-                <meshStandardMaterial color="#8f887d" roughness={0.92} />
-              </mesh>
-            </group>
-          ))}
-          {/* Outstretched sculpted stone arms & hands */}
-          {[-0.3, 0.3].map((ax, i) => (
-            <mesh key={i} position={[ax, 1.78, 0.28]} rotation={[0.9, ax < 0 ? 0.25 : -0.25, ax < 0 ? -0.15 : 0.15]}>
-              <capsuleGeometry args={[0.085, 0.48, 6, 8]} />
-              <meshStandardMaterial color="#a69f94" roughness={0.9} />
+          <CustomModel name="decorative_statue" targetHeight={2.85} anchor="bottom" />
+          {[-0.085, 0.085].map((ex, i) => (
+            <mesh key={i} position={[ex, 2.42, 0.28]}>
+              <sphereGeometry args={[0.03, 8, 8]} />
+              <meshBasicMaterial color="#ffe8b0" />
             </mesh>
           ))}
-          {/* Deep Gothic Hooded Cowl & Realistic Hollow Cracked Stone Face */}
-          <group position={[0, 2.38, 0.04]}>
-            {/* Pointed gothic stone cowl */}
-            <mesh position={[0, 0.05, -0.04]} scale={[1.0, 1.18, 1.08]}>
-              <sphereGeometry args={[0.31, 12, 10]} />
-              <meshStandardMaterial color="#9c958a" roughness={0.9} />
-            </mesh>
-            {/* Dark recessed face cavity under hood */}
-            <mesh position={[0, -0.02, 0.14]} scale={[0.72, 0.92, 0.72]}>
-              <sphereGeometry args={[0.25, 10, 10]} />
-              <meshStandardMaterial color="#2b2724" roughness={0.95} />
-            </mesh>
-            {/* Sculpted marble brow, nose bridge & gaunt cheekbones */}
-            <mesh position={[0, 0.0, 0.28]}>
-              <boxGeometry args={[0.06, 0.18, 0.08]} />
-              <meshStandardMaterial color="#aba499" roughness={0.88} />
-            </mesh>
-            {/* Faint eerie pale-gold cracks in the hollow eye sockets */}
-            {[-0.085, 0.085].map((ex, i) => (
-              <mesh key={i} position={[ex, 0.04, 0.28]}>
-                <sphereGeometry args={[0.032, 8, 8]} />
-                <meshBasicMaterial color="#ffe8b0" />
-              </mesh>
-            ))}
-          </group>
         </group>
       )}
 

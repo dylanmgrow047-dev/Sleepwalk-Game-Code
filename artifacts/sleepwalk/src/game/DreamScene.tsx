@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { useGameStore, ITEM_CATALOG } from './store';
 import { FloorMouthMesh, GlassEyeBeacons, ActiveUtilityProps } from './FloorMouthMesh';
 import { CastleChunkMesh, createCastleMaterials, type CastleMaterials } from './CastleAssets';
+import { CustomModel } from './CustomModels';
 import { CELL_SIZE, DOORWAY_WIDTH, WALL_HEIGHT, WALL_THICKNESS } from './proceduralGenerator';
 import { createMonasteryStoneTexture } from './textures';
 import type {
@@ -252,41 +253,16 @@ function CloudSeaAndSpireHorizon({
         </mesh>
       ))}
 
-      {/* Distant multi-tier gothic castle spires & belfry towers */}
+      {/* Distant multi-tier gothic castle spires (User's Custom Blender .glb!) */}
       {spires.map((s, i) => (
         <group key={i} position={[s.x, s.y, s.z]} rotation={[0, s.rot, 0]}>
-          {/* Main gothic tower shaft + 4 corner buttresses */}
-          <mesh material={mats.distantTower}>
-            <boxGeometry args={[s.w, s.h, s.w]} />
-          </mesh>
-          {[
-            [-s.w * 0.48, -s.w * 0.48],
-            [s.w * 0.48, -s.w * 0.48],
-            [-s.w * 0.48, s.w * 0.48],
-            [s.w * 0.48, s.w * 0.48],
-          ].map(([bx, bz], bi) => (
-            <mesh key={bi} position={[bx, -s.h * 0.1, bz]} material={mats.stoneTrim}>
-              <boxGeometry args={[s.w * 0.22, s.h * 0.85, s.w * 0.22]} />
-            </mesh>
-          ))}
-          {/* Upper belfry cornice & recessed lantern tier */}
-          <mesh position={[0, s.h / 2 + 1.1, 0]} material={mats.stoneTrim}>
-            <boxGeometry args={[s.w * 1.14, 0.8, s.w * 1.14]} />
-          </mesh>
-          <mesh position={[0, s.h / 2 + 3.2, 0]} material={mats.distantTower}>
-            <boxGeometry args={[s.w * 0.78, 3.6, s.w * 0.78]} />
-          </mesh>
-          {/* Tall pointed gothic steeple spire */}
-          <mesh position={[0, s.h / 2 + 9.2, 0]} material={mats.stoneTrim}>
-            <coneGeometry args={[s.w * 0.58, 9.5, 4]} />
-          </mesh>
-          {/* Floating broken base beneath tower */}
+          <CustomModel
+            name="distant_gothic_spire"
+            targetHeight={s.h + 10}
+            anchor="center"
+          />
           <mesh position={[0, -s.h / 2 - 2.2, 0]} material={mats.cloud}>
             <dodecahedronGeometry args={[s.w * 0.9, 0]} />
-          </mesh>
-          {/* Glowing high belfry lancet window */}
-          <mesh position={[0, s.h / 2 + 3.2, s.w * 0.4]} material={mats.stainedGlass}>
-            <planeGeometry args={[s.w * 0.28, 2.4]} />
           </mesh>
         </group>
       ))}
@@ -2269,49 +2245,16 @@ export function DreamScene() {
         })}
       </group>
 
-      {/* Realistic Gothic Hooded Weeping-Angel Stone Statues (match the living Stone Statue entity 1:1!) */}
+      {/* User's Custom Sculpted Blender Decorative Statues (matches the living Stone Statue monster 1:1!) */}
       {dream.statues.map((st) => (
-        <group key={st.id} position={[st.position.x, st.position.y, st.position.z]} rotation={[0, st.rotationY, 0]}>
-          <mesh position={[0, 0.24, 0]} material={mats.stoneTrim}>
-            <cylinderGeometry args={[0.68, 0.78, 0.48, 8]} />
-          </mesh>
-          <mesh position={[0, 0.54, 0]} material={mats.stoneTrim}>
-            <cylinderGeometry args={[0.62, 0.66, 0.14, 8]} />
-          </mesh>
-          <mesh position={[0, 1.38, 0]} material={mats.stone}>
-            <cylinderGeometry args={[0.26, 0.54, 1.56, 12]} />
-          </mesh>
-          <mesh position={[0, 2.02, 0]} scale={[1.15, 0.52, 0.85]} material={mats.stoneTrim}>
-            <sphereGeometry args={[0.38, 12, 10]} />
-          </mesh>
-          {[-0.42, 0.42].map((wx, i) => (
-            <group key={i} position={[wx, 1.92, -0.26]} rotation={[0.18, wx < 0 ? 0.42 : -0.42, wx < 0 ? 0.18 : -0.18]}>
-              <mesh scale={[0.18, 1.1, 0.48]} material={mats.stone}>
-                <boxGeometry args={[0.6, 1.15, 0.85]} />
-              </mesh>
-              <mesh position={[0, -0.68, -0.08]} rotation={[-0.15, 0, 0]} scale={[0.14, 0.75, 0.36]} material={mats.stoneTrim}>
-                <coneGeometry args={[0.5, 1.1, 5]} />
-              </mesh>
-            </group>
-          ))}
-          {[-0.3, 0.3].map((ax, i) => (
-            <mesh key={i} position={[ax, 1.78, 0.28]} rotation={[0.9, ax < 0 ? 0.25 : -0.25, ax < 0 ? -0.15 : 0.15]} material={mats.stone}>
-              <capsuleGeometry args={[0.085, 0.48, 6, 8]} />
-            </mesh>
-          ))}
-          <group position={[0, 2.38, 0.04]}>
-            <mesh position={[0, 0.05, -0.04]} scale={[1.0, 1.18, 1.08]} material={mats.stoneTrim}>
-              <sphereGeometry args={[0.31, 12, 10]} />
-            </mesh>
-            <mesh position={[0, -0.02, 0.14]} scale={[0.72, 0.92, 0.72]}>
-              <sphereGeometry args={[0.25, 10, 10]} />
-              <meshStandardMaterial color="#2b2724" roughness={0.95} />
-            </mesh>
-            <mesh position={[0, 0.0, 0.28]} material={mats.stone}>
-              <boxGeometry args={[0.06, 0.18, 0.08]} />
-            </mesh>
-          </group>
-        </group>
+        <CustomModel
+          key={st.id}
+          name="decorative_statue"
+          position={[st.position.x, st.position.y, st.position.z]}
+          rotation={[0, st.rotationY, 0]}
+          targetHeight={2.85}
+          anchor="bottom"
+        />
       ))}
 
       {/* Surreal Neutral Dream Creatures inside quiet halls (commune with E for a gift & -12% Terror!) */}

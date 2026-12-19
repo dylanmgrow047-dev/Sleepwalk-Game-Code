@@ -2,6 +2,7 @@ import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getRoomInteriorProps, type RoomInteriorProp } from './castleGenerator';
+import { CustomModel } from './CustomModels';
 import type { DreamRoom } from './types';
 
 export interface CastleMaterials {
@@ -460,59 +461,47 @@ function IronWallTorch({
 }) {
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
-      <mesh position={[0, -0.05, 0.05]} material={mats.wroughtIron}>
-        <boxGeometry args={[0.16, 0.48, 0.08]} />
+      <mesh position={[0, -0.05, 0.04]} material={mats.wroughtIron}>
+        <boxGeometry args={[0.18, 0.56, 0.06]} />
       </mesh>
-      <mesh position={[0, 0.02, 0.22]} rotation={[0.38, 0, 0]} material={mats.wroughtIron}>
-        <cylinderGeometry args={[0.1, 0.04, 0.5, 5]} />
+      <mesh position={[0, 0.28, 0.05]} material={mats.wroughtIron}>
+        <coneGeometry args={[0.09, 0.16, 4]} />
       </mesh>
-      <mesh position={[0, 0.34, 0.32]} material={mats.flameGlow}>
-        <dodecahedronGeometry args={[0.15, 0]} />
+      <mesh position={[0, -0.38, 0.05]} rotation={[Math.PI, 0, 0]} material={mats.wroughtIron}>
+        <coneGeometry args={[0.09, 0.16, 4]} />
+      </mesh>
+      <mesh position={[0, -0.02, 0.16]} rotation={[Math.PI / 2, 0, 0]} material={mats.gildedBronze}>
+        <torusGeometry args={[0.08, 0.018, 5, 10]} />
+      </mesh>
+      <mesh position={[0, 0.04, 0.22]} rotation={[0.36, 0, 0]} material={mats.wroughtIron}>
+        <cylinderGeometry args={[0.12, 0.038, 0.54, 6]} />
+      </mesh>
+      <mesh position={[0, 0.26, 0.31]} rotation={[0.36, 0, 0]} material={mats.gildedBronze}>
+        <torusGeometry args={[0.11, 0.02, 5, 10]} />
+      </mesh>
+      <mesh position={[0, 0.36, 0.33]} material={mats.flameGlow}>
+        <dodecahedronGeometry args={[0.13, 0]} />
       </mesh>
     </group>
   );
 }
 
 /**
- * Sculpted Forged-Iron Cathedral Ring Chandelier with iron cross-spokes & 6 candle tapers.
+ * User's Custom Sculpted Blender Iron Chandelier (.glb)
  */
 function CathedralChandelier({
   y,
-  mats,
 }: {
   y: number;
   mats: CastleMaterials;
 }) {
   return (
-    <group position={[0, y, 0]}>
-      <mesh position={[0, 1.35, 0]} material={mats.wroughtIron}>
-        <cylinderGeometry args={[0.045, 0.045, 2.7, 5]} />
-      </mesh>
-      <mesh rotation={[Math.PI / 2, 0, 0]} material={mats.wroughtIron}>
-        <torusGeometry args={[1.48, 0.085, 5, 14]} />
-      </mesh>
-      <mesh material={mats.wroughtIron}>
-        <boxGeometry args={[2.95, 0.07, 0.09]} />
-      </mesh>
-      <mesh material={mats.wroughtIron}>
-        <boxGeometry args={[0.09, 0.07, 2.95]} />
-      </mesh>
-      {[0, 1, 2, 3, 4, 5].map((i) => {
-        const a = (i / 6) * Math.PI * 2;
-        const cx = Math.cos(a) * 1.48;
-        const cz = Math.sin(a) * 1.48;
-        return (
-          <group key={i} position={[cx, 0.18, cz]}>
-            <mesh material={mats.parchment}>
-              <cylinderGeometry args={[0.045, 0.05, 0.28, 5]} />
-            </mesh>
-            <mesh position={[0, 0.2, 0]} material={mats.flameGlow}>
-              <sphereGeometry args={[0.075, 5, 5]} />
-            </mesh>
-          </group>
-        );
-      })}
-    </group>
+    <CustomModel
+      name="iron_chandelier"
+      position={[0, y + 1.4, 0]}
+      targetHeight={2.8}
+      anchor="top"
+    />
   );
 }
 
@@ -1244,25 +1233,13 @@ export function CastleChunkMesh({
             </group>
           ))}
           {[-6.5, 6.5].map((gx, gi) => (
-            <group key={`cg_${gi}`} position={[gx, 4.4, 2.5]}>
-              <mesh position={[0, 1.35, 0]} material={mats.wroughtIron}>
-                <cylinderGeometry args={[0.04, 0.04, 2.3, 5]} />
-              </mesh>
-              <mesh position={[0, 0.65, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.wroughtIron}>
-                <torusGeometry args={[0.66, 0.055, 5, 10]} />
-              </mesh>
-              <mesh position={[0, -0.65, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.wroughtIron}>
-                <torusGeometry args={[0.66, 0.055, 5, 10]} />
-              </mesh>
-              {[0, 1, 2, 3, 4, 5].map((bi) => {
-                const a = (bi / 6) * Math.PI * 2;
-                return (
-                  <mesh key={bi} position={[Math.cos(a) * 0.66, 0, Math.sin(a) * 0.66]} material={mats.wroughtIron}>
-                    <cylinderGeometry args={[0.035, 0.035, 1.32, 5]} />
-                  </mesh>
-                );
-              })}
-            </group>
+            <CustomModel
+              key={`cg_${gi}`}
+              name="gibbet_cage"
+              position={[gx, 6.2, 2.5]}
+              targetHeight={2.6}
+              anchor="top"
+            />
           ))}
         </group>
       )}
@@ -1279,52 +1256,107 @@ export function CastleChunkMesh({
         </mesh>
       )}
 
-      {/* 6. COLLISION-SYNCED, PORTAL-CLEAR, NON-OVERLAPPING 3D INTERIOR PROPS */}
+      {/* 6. COLLISION-SYNCED, PORTAL-CLEAR, NON-OVERLAPPING 3D INTERIOR PROPS (Custom Blender .glb + Matched Gothic Craft!) */}
       {interiorProps.map((prop: RoomInteriorProp, idx: number) => {
         if (prop.kind === 'bookshelf') {
           return (
-            <GothicBookshelf
+            <CustomModel
               key={`ip_${idx}`}
+              name="gothic_bookshelf"
               position={[prop.x, prop.y, prop.z]}
-              rotationY={prop.rotY}
-              width={prop.w}
-              height={prop.h}
-              mats={mats}
+              rotation={[0, prop.rotY, 0]}
+              targetHeight={prop.h}
+              anchor="bottom"
             />
           );
         }
         if (prop.kind === 'pew') {
           return (
-            <CathedralPew
+            <CustomModel
               key={`ip_${idx}`}
+              name="cathedral_pew"
               position={[prop.x, prop.y, prop.z]}
-              rotationY={prop.rotY}
-              length={prop.w}
-              mats={mats}
+              rotation={[0, prop.rotY, 0]}
+              targetHeight={1.08}
+              anchor="bottom"
             />
           );
         }
         if (prop.kind === 'desk') {
           return (
-            <StudyDesk
-              key={`ip_${idx}`}
-              position={[prop.x, prop.y, prop.z]}
-              rotationY={prop.rotY}
-              mats={mats}
-            />
+            <group key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]} rotation={[0, prop.rotY, 0]}>
+              {/* Carved gothic scholar desk matching the user's dark-oak & brass intricacy */}
+              <mesh position={[0, 0.86, 0]} material={mats.oakWood}>
+                <boxGeometry args={[1.82, 0.1, 0.96]} />
+              </mesh>
+              <mesh position={[0, 0.92, 0]} material={mats.crimsonTapestry}>
+                <boxGeometry args={[1.1, 0.015, 0.64]} />
+              </mesh>
+              <mesh position={[-0.76, 0.42, 0]} material={mats.oakWood}>
+                <boxGeometry args={[0.16, 0.84, 0.82]} />
+              </mesh>
+              <mesh position={[0.76, 0.42, 0]} material={mats.oakWood}>
+                <boxGeometry args={[0.16, 0.84, 0.82]} />
+              </mesh>
+              <mesh position={[0, 0.22, -0.25]} material={mats.oakWood}>
+                <boxGeometry args={[1.5, 0.08, 0.08]} />
+              </mesh>
+              {/* Brass corner brackets + inkwell + stacked tomes + open parchment scroll + candle */}
+              <mesh position={[-0.18, 0.94, 0.05]} rotation={[0, 0.14, 0]} material={mats.parchment}>
+                <boxGeometry args={[0.52, 0.025, 0.36]} />
+              </mesh>
+              <mesh position={[-0.62, 0.96, -0.18]} rotation={[0, 0.18, 0]} material={mats.crimsonTapestry}>
+                <boxGeometry args={[0.28, 0.08, 0.36]} />
+              </mesh>
+              <mesh position={[-0.6, 1.03, -0.17]} rotation={[0, -0.1, 0]} material={mats.bookcaseFront}>
+                <boxGeometry args={[0.24, 0.06, 0.32]} />
+              </mesh>
+              <mesh position={[0.28, 0.96, -0.2]} material={mats.wroughtIron}>
+                <cylinderGeometry args={[0.04, 0.05, 0.09, 6]} />
+              </mesh>
+              <mesh position={[0.58, 1.04, -0.18]} material={mats.gildedBronze}>
+                <cylinderGeometry args={[0.06, 0.09, 0.08, 8]} />
+              </mesh>
+              <mesh position={[0.58, 1.18, -0.18]} material={mats.parchment}>
+                <cylinderGeometry args={[0.035, 0.042, 0.22, 6]} />
+              </mesh>
+              <mesh position={[0.58, 1.32, -0.18]} material={mats.flameGlow}>
+                <sphereGeometry args={[0.055, 5, 5]} />
+              </mesh>
+              <mesh position={[0, 0.25, 0.68]} material={mats.oakWood}>
+                <cylinderGeometry args={[0.24, 0.2, 0.48, 8]} />
+              </mesh>
+            </group>
           );
         }
         if (prop.kind === 'candelabra') {
-          return <FloorCandelabra key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]} mats={mats} />;
+          return (
+            <CustomModel
+              key={`ip_${idx}`}
+              name="floor_candelabra"
+              position={[prop.x, prop.y, prop.z]}
+              targetHeight={2.3}
+              anchor="bottom"
+            />
+          );
         }
         if (prop.kind === 'pulpit') {
           return (
             <group key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]} rotation={[0, prop.rotY, 0]}>
-              <mesh position={[0, 0.72, 0]} material={mats.oakWood}>
-                <boxGeometry args={[0.9, 1.44, 0.75]} />
+              <mesh position={[0, 0.1, 0]} material={mats.carvedTrim}>
+                <boxGeometry args={[1.06, 0.2, 0.92]} />
               </mesh>
-              <mesh position={[0, 1.5, 0]} rotation={[0.25, 0, 0]} material={mats.parchment}>
-                <boxGeometry args={[0.65, 0.08, 0.48]} />
+              <mesh position={[0, 0.78, 0]} material={mats.oakWood}>
+                <boxGeometry args={[0.84, 1.24, 0.72]} />
+              </mesh>
+              <mesh position={[0, 1.44, 0]} rotation={[0.26, 0, 0]} material={mats.oakWood}>
+                <boxGeometry args={[1.02, 0.1, 0.78]} />
+              </mesh>
+              <mesh position={[0, 1.52, 0]} rotation={[0.26, 0, 0]} material={mats.crimsonTapestry}>
+                <boxGeometry args={[0.76, 0.03, 0.56]} />
+              </mesh>
+              <mesh position={[0, 1.56, 0]} rotation={[0.26, 0, 0]} material={mats.parchment}>
+                <boxGeometry args={[0.62, 0.07, 0.44]} />
               </mesh>
             </group>
           );
@@ -1343,51 +1375,42 @@ export function CastleChunkMesh({
         }
         if (prop.kind === 'astrolabe') {
           return (
-            <group key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]}>
-              <mesh position={[0, 0.14, 0]} material={mats.carvedTrim}>
-                <cylinderGeometry args={[0.82, 0.92, 0.28, 8]} />
-              </mesh>
-              <mesh position={[0, 0.72, 0]} material={mats.carvedTrim}>
-                <cylinderGeometry args={[0.48, 0.62, 1.05, 8]} />
-              </mesh>
-              <mesh position={[0, 1.68, 0]} rotation={[0.45, 0.3, 0]} material={mats.gildedBronze}>
-                <torusGeometry args={[0.64, 0.055, 6, 16]} />
-              </mesh>
-              <mesh position={[0, 1.68, 0]} rotation={[-0.5, 1.4, 0.3]} material={mats.gildedBronze}>
-                <torusGeometry args={[0.48, 0.045, 6, 14]} />
-              </mesh>
-              <mesh position={[0, 1.68, 0]} material={mats.darkBasalt}>
-                <sphereGeometry args={[0.16, 8, 8]} />
-              </mesh>
-            </group>
+            <CustomModel
+              key={`ip_${idx}`}
+              name="astrolabe"
+              position={[prop.x, prop.y, prop.z]}
+              targetHeight={2.35}
+              anchor="bottom"
+            />
           );
         }
         if (prop.kind === 'brazier') {
           return (
-            <group key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]}>
-              <mesh position={[0, 0.56, 0]} material={mats.carvedTrim}>
-                <cylinderGeometry args={[0.38, 0.54, 1.12, 8]} />
-              </mesh>
-              <mesh position={[0, 1.24, 0]} material={mats.wroughtIron}>
-                <cylinderGeometry args={[0.6, 0.34, 0.34, 8]} />
-              </mesh>
-              <mesh position={[0, 1.48, 0]} material={mats.flameGlow}>
-                <dodecahedronGeometry args={[0.28, 0]} />
-              </mesh>
-            </group>
+            <CustomModel
+              key={`ip_${idx}`}
+              name="brazier"
+              position={[prop.x, prop.y, prop.z]}
+              targetHeight={1.68}
+              anchor="bottom"
+            />
           );
         }
         if (prop.kind === 'barrel') {
           return (
             <group key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]}>
               <mesh position={[0, 0.56, 0]} material={mats.oakWood}>
-                <cylinderGeometry args={[0.44, 0.48, 1.12, 10]} />
+                <cylinderGeometry args={[0.42, 0.46, 1.12, 12]} />
               </mesh>
-              <mesh position={[0, 0.25, 0]} material={mats.wroughtIron}>
-                <cylinderGeometry args={[0.48, 0.49, 0.08, 10]} />
+              <mesh position={[0, 0.56, 0]} scale={[1.06, 0.55, 1.06]} material={mats.oakWood}>
+                <sphereGeometry args={[0.45, 12, 8]} />
               </mesh>
-              <mesh position={[0, 0.86, 0]} material={mats.wroughtIron}>
-                <cylinderGeometry args={[0.46, 0.47, 0.08, 10]} />
+              {[0.18, 0.42, 0.72, 0.94].map((by, bi) => (
+                <mesh key={bi} position={[0, by, 0]} material={mats.wroughtIron}>
+                  <cylinderGeometry args={[0.47, 0.47, 0.055, 12]} />
+                </mesh>
+              ))}
+              <mesh position={[0, 1.12, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.wroughtIron}>
+                <torusGeometry args={[0.41, 0.025, 5, 12]} />
               </mesh>
             </group>
           );
@@ -1396,58 +1419,42 @@ export function CastleChunkMesh({
           return (
             <group key={`ip_${idx}`} position={[prop.x, prop.y + 0.48, prop.z]}>
               <mesh material={mats.oakWood}>
-                <boxGeometry args={[0.9, 0.9, 0.9]} />
+                <boxGeometry args={[0.88, 0.88, 0.88]} />
               </mesh>
-              <mesh position={[0, 0.44, 0]} material={mats.carvedTrim}>
+              <mesh position={[0, 0.44, 0]} material={mats.oakWood}>
                 <boxGeometry args={[0.98, 0.09, 0.98]} />
               </mesh>
-              <mesh position={[0, -0.44, 0]} material={mats.carvedTrim}>
+              <mesh position={[0, -0.44, 0]} material={mats.oakWood}>
                 <boxGeometry args={[0.98, 0.09, 0.98]} />
               </mesh>
+              {[
+                [-0.45, -0.45],
+                [0.45, -0.45],
+                [-0.45, 0.45],
+                [0.45, 0.45],
+              ].map(([cx, cz], ci) => (
+                <mesh key={ci} position={[cx, 0, cz]} material={mats.wroughtIron}>
+                  <boxGeometry args={[0.09, 0.96, 0.09]} />
+                </mesh>
+              ))}
               <mesh position={[0, 0, 0.46]} rotation={[0, 0, 0.78]} material={mats.wroughtIron}>
-                <boxGeometry args={[1.05, 0.08, 0.04]} />
+                <boxGeometry args={[1.05, 0.07, 0.035]} />
+              </mesh>
+              <mesh position={[0, 0, -0.46]} rotation={[0, 0, -0.78]} material={mats.wroughtIron}>
+                <boxGeometry args={[1.05, 0.07, 0.035]} />
               </mesh>
             </group>
           );
         }
         if (prop.kind === 'table') {
           return (
-            <group key={`ip_${idx}`} position={[prop.x, prop.y, prop.z]}>
-              <mesh position={[0, 0.88, 0]} material={mats.oakWood}>
-                <boxGeometry args={[6.4, 0.16, 2.2]} />
-              </mesh>
-              <mesh position={[0, 0.97, 0]} material={mats.crimsonTapestry}>
-                <boxGeometry args={[5.9, 0.02, 0.72]} />
-              </mesh>
-              {[-2.1, -0.9, 0.9, 2.1].map((px, pi) => (
-                <group key={pi} position={[px, 0.98, pi % 2 === 0 ? -0.68 : 0.68]}>
-                  <mesh material={mats.carvedTrim}>
-                    <cylinderGeometry args={[0.2, 0.16, 0.03, 8]} />
-                  </mesh>
-                  <mesh position={[0.28, 0.11, 0]} material={mats.gildedBronze}>
-                    <cylinderGeometry args={[0.06, 0.045, 0.2, 6]} />
-                  </mesh>
-                </group>
-              ))}
-              <mesh position={[-2.4, 0.44, 0]} material={mats.oakWood}>
-                <boxGeometry args={[0.26, 0.88, 1.8]} />
-              </mesh>
-              <mesh position={[2.4, 0.44, 0]} material={mats.oakWood}>
-                <boxGeometry args={[0.26, 0.88, 1.8]} />
-              </mesh>
-              <mesh position={[0, 0.45, -1.6]} material={mats.oakWood}>
-                <boxGeometry args={[5.8, 0.12, 0.5]} />
-              </mesh>
-              <mesh position={[0, 0.45, 1.6]} material={mats.oakWood}>
-                <boxGeometry args={[5.8, 0.12, 0.5]} />
-              </mesh>
-              <mesh position={[0, 1.12, 0]} material={mats.gildedBronze}>
-                <cylinderGeometry args={[0.07, 0.12, 0.34, 6]} />
-              </mesh>
-              <mesh position={[0, 1.35, 0]} material={mats.flameGlow}>
-                <sphereGeometry args={[0.09, 6, 6]} />
-              </mesh>
-            </group>
+            <CustomModel
+              key={`ip_${idx}`}
+              name="banquet_table"
+              position={[prop.x, prop.y, prop.z]}
+              targetHeight={1.42}
+              anchor="bottom"
+            />
           );
         }
         return null;

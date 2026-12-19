@@ -392,20 +392,35 @@ function SlidingDrawer({
   });
 
   const [w, h, d] = size;
+  const wallT = 0.045;
   const knobPos: [number, number, number] =
     slideAxis === 'z' ? [0, 0, d / 2 + 0.045] : [w / 2 + 0.045, 0, 0];
 
   return (
     <group ref={ref} position={position}>
-      {/* Front panel & drawer box */}
-      <mesh>
-        <boxGeometry args={[w, h, d]} />
-        <meshStandardMaterial color={color} roughness={0.78} />
+      {/* True 5-sided open-top hollow wooden drawer box so you look DOWN inside real depth! */}
+      {/* Bottom floor plate */}
+      <mesh position={[0, -h / 2 + wallT / 2, 0]}>
+        <boxGeometry args={[w, wallT, d]} />
+        <meshStandardMaterial color="#2a1e16" roughness={0.9} />
       </mesh>
-      {/* Dark hollow interior tray visible when pulled open */}
-      <mesh position={[0, h * 0.25, 0]}>
-        <boxGeometry args={[Math.max(0.08, w - 0.1), h * 0.52, Math.max(0.08, d - 0.1)]} />
-        <meshStandardMaterial color="#1f1712" roughness={0.95} />
+      {/* Front & Back walls */}
+      <mesh position={[0, 0, d / 2 - wallT / 2]}>
+        <boxGeometry args={[w, h, wallT]} />
+        <meshStandardMaterial color={color} roughness={0.76} />
+      </mesh>
+      <mesh position={[0, -0.02, -d / 2 + wallT / 2]}>
+        <boxGeometry args={[w, h - 0.04, wallT]} />
+        <meshStandardMaterial color="#33251b" roughness={0.86} />
+      </mesh>
+      {/* Left & Right side walls */}
+      <mesh position={[-w / 2 + wallT / 2, -0.02, 0]}>
+        <boxGeometry args={[wallT, h - 0.04, d]} />
+        <meshStandardMaterial color={slideAxis === 'x' ? '#33251b' : '#3a2b20'} roughness={0.84} />
+      </mesh>
+      <mesh position={[w / 2 - wallT / 2, -0.02, 0]}>
+        <boxGeometry args={[wallT, h - 0.04, d]} />
+        <meshStandardMaterial color={slideAxis === 'x' ? color : '#3a2b20'} roughness={0.76} />
       </mesh>
       {/* Brass pull knob */}
       <mesh position={knobPos}>
@@ -1267,28 +1282,67 @@ export function ApartmentScene() {
             <meshStandardMaterial color="#9cd8ff" emissive="#6cb8f0" emissiveIntensity={0.45} transparent opacity={0.75} />
           </mesh>
         )}
-        {/* Chunky retro pastel-steel fridge with openable door & cool glowing interior! */}
-        <group position={[-1.4, 1.25, 1.4]}>
-          <mesh>
-            <boxGeometry args={[0.96, 2.42, 1.04]} />
+        {/* Hollowed 5-sided Retro Pastel-Steel Fridge — moved clear of kitchen drawers to world [0.68, 1.25, -4.2]! */}
+        <group position={[-1.22, 1.25, 2.8]}>
+          {/* Hollow cabinet shell: back, top, bottom, north & south walls (open on +X front!) */}
+          <mesh position={[-0.44, 0, 0]}>
+            <boxGeometry args={[0.08, 2.42, 1.04]} />
             <meshStandardMaterial color="#c2d1d6" roughness={0.35} metalness={0.22} />
           </mesh>
+          <mesh position={[0, 1.17, 0]}>
+            <boxGeometry args={[0.96, 0.08, 1.04]} />
+            <meshStandardMaterial color="#c2d1d6" roughness={0.35} metalness={0.22} />
+          </mesh>
+          <mesh position={[0, -1.17, 0]}>
+            <boxGeometry args={[0.96, 0.08, 1.04]} />
+            <meshStandardMaterial color="#c2d1d6" roughness={0.35} metalness={0.22} />
+          </mesh>
+          <mesh position={[0, 0, -0.48]}>
+            <boxGeometry args={[0.96, 2.42, 0.08]} />
+            <meshStandardMaterial color="#c2d1d6" roughness={0.35} metalness={0.22} />
+          </mesh>
+          <mesh position={[0, 0, 0.48]}>
+            <boxGeometry args={[0.96, 2.42, 0.08]} />
+            <meshStandardMaterial color="#c2d1d6" roughness={0.35} metalness={0.22} />
+          </mesh>
+          {/* Rounded retro cap */}
           <mesh position={[0, 1.23, 0]} scale={[0.96, 0.25, 1.04]}>
             <cylinderGeometry args={[0.5, 0.54, 0.4, 8]} />
             <meshStandardMaterial color="#b4c5cb" roughness={0.35} metalness={0.22} />
           </mesh>
-          {/* Cool lit fridge interior visible when opened */}
+          {/* Real recessed interior shelves, milk carton, pickle jar & cool interior fridge light */}
+          <mesh position={[0, 0.48, 0]}>
+            <boxGeometry args={[0.82, 0.06, 0.88]} />
+            <meshStandardMaterial color="#eef5f8" roughness={0.3} />
+          </mesh>
+          <mesh position={[0, -0.1, 0]}>
+            <boxGeometry args={[0.8, 0.035, 0.86]} />
+            <meshStandardMaterial color="#d8ebf2" transparent opacity={0.75} roughness={0.2} />
+          </mesh>
+          <mesh position={[0, -0.68, 0]}>
+            <boxGeometry args={[0.8, 0.035, 0.86]} />
+            <meshStandardMaterial color="#d8ebf2" transparent opacity={0.75} roughness={0.2} />
+          </mesh>
+          {/* Milk carton & green pickle jar sitting inside on the shelves */}
+          <mesh position={[0.05, 0.08, -0.18]}>
+            <boxGeometry args={[0.14, 0.3, 0.14]} />
+            <meshStandardMaterial color="#f5f1e6" roughness={0.45} />
+          </mesh>
+          <mesh position={[-0.04, -0.5, 0.18]}>
+            <cylinderGeometry args={[0.08, 0.08, 0.26, 10]} />
+            <meshStandardMaterial color="#588a4a" roughness={0.25} />
+          </mesh>
           {apt.fridge_open && (
-            <group position={[0.45, -0.1, 0]}>
+            <group position={[0.05, 0.36, 0]}>
               <mesh>
-                <boxGeometry args={[0.1, 1.65, 0.86]} />
-                <meshStandardMaterial color="#dff4ff" emissive="#b5e3ff" emissiveIntensity={0.8} />
+                <sphereGeometry args={[0.07, 8, 8]} />
+                <meshBasicMaterial color="#e6f7ff" />
               </mesh>
-              <pointLight position={[0.35, 0.2, 0]} intensity={4.5} distance={5} color="#cdeeff" decay={2} />
+              <pointLight position={[0.25, -0.15, 0]} intensity={5.5} distance={6} color="#cdeeff" decay={2} />
             </group>
           )}
           {/* Swinging Fridge Door */}
-          <group position={[0.48, 0, -0.5]} rotation={[0, apt.fridge_open ? 1.35 : 0, 0]}>
+          <group position={[0.48, 0, -0.5]} rotation={[0, apt.fridge_open ? 1.45 : 0, 0]}>
             <group position={[0, 0, 0.5]}>
               <mesh>
                 <boxGeometry args={[0.08, 2.34, 1.02]} />
@@ -1421,19 +1475,33 @@ export function ApartmentScene() {
         <meshStandardMaterial color="#4b6b7a" roughness={0.95} />
       </mesh>
 
-      {/* Chunky Porcelain Bathtub + Tall Curved Shower + Curtain Rod & Drape */}
+      {/* True Hollowed Porcelain Bathtub + Tall Curved Shower + Curtain Rod & Drape */}
       <group position={[8.0, 0, -6.5]}>
-        <mesh position={[0, 0.44, 0]}>
-          <boxGeometry args={[1.44, 0.86, 2.44]} />
+        {/* Recessed tub floor + chrome drain grate */}
+        <mesh position={[0, 0.14, 0]}>
+          <boxGeometry args={[1.44, 0.24, 2.44]} />
+          <meshStandardMaterial color="#dce5eb" roughness={0.24} />
+        </mesh>
+        <mesh position={[0, 0.265, -0.78]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.075, 10]} />
+          <meshStandardMaterial color="#8d99a6" metalness={0.75} roughness={0.25} />
+        </mesh>
+        {/* 4 Hollowed Perimeter Porcelain Tub Walls (West, East, North, South) */}
+        <mesh position={[-0.63, 0.55, 0]}>
+          <boxGeometry args={[0.18, 0.72, 2.48]} />
           <meshStandardMaterial color="#eff2f4" roughness={0.24} />
         </mesh>
-        <mesh position={[0, 0.88, 0]}>
-          <boxGeometry args={[1.52, 0.1, 2.52]} />
-          <meshStandardMaterial color="#dfe6ea" roughness={0.24} />
+        <mesh position={[0.63, 0.55, 0]}>
+          <boxGeometry args={[0.18, 0.72, 2.48]} />
+          <meshStandardMaterial color="#eff2f4" roughness={0.24} />
         </mesh>
-        <mesh position={[0, 0.86, 0]}>
-          <boxGeometry args={[1.1, 0.14, 2.08]} />
-          <meshStandardMaterial color="#c4d2db" roughness={0.3} />
+        <mesh position={[0, 0.55, -1.14]}>
+          <boxGeometry args={[1.44, 0.72, 0.2]} />
+          <meshStandardMaterial color="#eff2f4" roughness={0.24} />
+        </mesh>
+        <mesh position={[0, 0.55, 1.14]}>
+          <boxGeometry args={[1.44, 0.72, 0.2]} />
+          <meshStandardMaterial color="#eff2f4" roughness={0.24} />
         </mesh>
         {/* Tub spout & chunky temperature knobs */}
         <mesh position={[0, 1.05, -1.16]}>

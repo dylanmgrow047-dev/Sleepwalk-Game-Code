@@ -1101,8 +1101,8 @@ export function buildApartmentColliders(closetOpen = false): { walls: AABB[]; fl
     { minX: -2.65, maxX: -1.75, minY: 0, maxY: 1.6, minZ: 4.75, maxZ: 5.65 },
     // Kitchen counter
     { minX: 0.25, maxX: 3.6, minY: 0, maxY: 1.5, minZ: -7.8, maxZ: -6.3 },
-    // Kitchen retro fridge
-    { minX: 0.0, maxX: 1.05, minY: 0, maxY: 2.7, minZ: -6.2, maxZ: -5.05 },
+    // Kitchen retro fridge (moved south against west kitchen wall so all 3 kitchen drawers open freely!)
+    { minX: 0.1, maxX: 1.2, minY: 0, maxY: 2.7, minZ: -4.78, maxZ: -3.62 },
     // Bathroom bathtub & shower full collider
     { minX: 7.18, maxX: 8.85, minY: 0, maxY: 2.5, minZ: -7.85, maxZ: -5.18 },
     // Bathroom sink vanity (west bathroom wall)

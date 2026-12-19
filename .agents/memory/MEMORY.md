@@ -1,0 +1,1 @@
+- [Sleepwalk Visual Style & Intricacy Standard](visual-style.md) — Match the user's custom Blender `.glb` dark-gothic palette and high-intricacy sculpted detail for all Sleepwalk visuals.

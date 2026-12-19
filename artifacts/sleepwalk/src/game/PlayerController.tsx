@@ -373,10 +373,13 @@ export function PlayerController() {
     playerLivePos.y = posRef.current.y;
     playerLivePos.z = posRef.current.z;
 
-    // === PROXIMITY & LOOK INTERACTION DETECTION ===
+    // === CROSSHAIR-FOCUSED RAY-ALIGNMENT INTERACTION DETECTION ===
+    // Prioritizes what the center of the screen (crosshair) is aimed directly at rather than just proximity!
     let bestPrompt: InteractPrompt | null = null;
     let bestAction: (() => void) | null = null;
-    let bestDist = 3.5;
+    let bestScore = Infinity;
+    const lookDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const toTargetVec = new THREE.Vector3();
 
     const checkTarget = (
       tx: number,
@@ -386,20 +389,24 @@ export function PlayerController() {
       prompt: InteractPrompt,
       action: () => void,
     ) => {
-      const d = Math.hypot(tx - camera.position.x, tz - camera.position.z);
-      if (d < maxDist && d < bestDist) {
-        // Also check loosely that target is in front of player (dot > 0.2)
-        const toTarget = new THREE.Vector3(
-          tx - camera.position.x,
-          ty - camera.position.y,
-          tz - camera.position.z,
-        ).normalize();
-        const lookDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-        if (toTarget.dot(lookDir) > 0.25 || d < 1.6) {
-          bestDist = d;
-          bestPrompt = prompt;
-          bestAction = action;
-        }
+      const dx = tx - camera.position.x;
+      const dy = ty - camera.position.y;
+      const dz = tz - camera.position.z;
+      const d3 = Math.hypot(dx, dy, dz);
+      if (d3 > maxDist || d3 < 0.01) return;
+
+      toTargetVec.set(dx / d3, dy / d3, dz / d3);
+      const dot = toTargetVec.dot(lookDir);
+      // Must be genuinely aimed near the crosshair (within ~44 deg cone)
+      if (dot < 0.72) return;
+
+      // Perpendicular distance from crosshair ray to target center + slight distance tiebreaker
+      const perpDist = d3 * Math.sqrt(Math.max(0, 1 - dot * dot));
+      const score = perpDist + d3 * 0.14;
+      if (score < bestScore) {
+        bestScore = score;
+        bestPrompt = prompt;
+        bestAction = action;
       }
     };
 
@@ -608,9 +615,9 @@ export function PlayerController() {
         },
       );
       checkTarget(
-        0.55,
+        0.9,
         1.25,
-        -5.6,
+        -4.2,
         2.7,
         {
           label: apt.fridge_open ? 'Close Refrigerator' : 'Open Refrigerator',
