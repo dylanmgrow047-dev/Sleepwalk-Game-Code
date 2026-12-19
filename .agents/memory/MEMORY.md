@@ -1,1 +1,2 @@
 - [Sleepwalk Visual Style & Intricacy Standard](visual-style.md) — Match the user's custom Blender `.glb` dark-gothic palette and high-intricacy sculpted detail for all Sleepwalk visuals.
+- [Sleepwalk Desktop Builder Zip Delivery](desktop-zip-delivery.md) — After future major edits, automatically package and present the updated Mac & Windows desktop builder zip with the live Desktop/Sleepwalk folder.
