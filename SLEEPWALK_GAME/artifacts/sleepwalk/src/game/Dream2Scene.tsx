@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameStore, ITEM_CATALOG } from './store';
-import { RawGlbScene } from './CustomModels';
+import { CloudViaductIsland, GothicRoomFloor, GothicWallBay } from './GothicRoomPieces';
 import { FloorMouthMesh, GlassEyeBeacons, ActiveUtilityProps } from './FloorMouthMesh';
-import { CELL_SIZE, DOORWAY_WIDTH, WALL_HEIGHT, WALL_THICKNESS } from './proceduralGenerator';
+import { CELL_SIZE, DOORWAY_WIDTH } from './proceduralGenerator';
 import { createFurnitureWoodTexture, createZenSandTexture } from './textures';
 import type { DreamChest, DreamDoor, DreamMouth, DreamPickup, DreamRoom } from './types';
 
@@ -231,107 +231,28 @@ function FloodedHorizon({
   );
 }
 
-/** Stylized Hello Neighbor-style Gnarled Cherry Blossom Tree */
-function CherryBlossomTree({ position, mats, scale = 1 }: { position: [number, number, number]; mats: SharedZenMaterials; scale?: number }) {
-  return (
-    <group position={position} scale={scale}>
-      {/* Slightly crooked gnarly trunk */}
-      <mesh position={[0, 1.35, 0]} rotation={[0.06, 0, 0.12]} material={mats.cedarWood}>
-        <cylinderGeometry args={[0.24, 0.42, 2.7, 7]} />
-      </mesh>
-      <mesh position={[0.45, 2.8, 0.1]} rotation={[0.1, 0, -0.35]} material={mats.cedarWood}>
-        <cylinderGeometry args={[0.14, 0.22, 1.7, 6]} />
-      </mesh>
-      <mesh position={[-0.4, 2.6, -0.1]} rotation={[-0.1, 0, 0.42]} material={mats.cedarWood}>
-        <cylinderGeometry args={[0.12, 0.2, 1.5, 6]} />
-      </mesh>
-      {/* Plump stylized cartoon sakura blossom puffs */}
-      {[
-        [0, 3.6, 0, 1.35],
-        [0.95, 3.35, 0.35, 1.05],
-        [-0.9, 3.2, -0.25, 1.0],
-        [0.25, 4.15, -0.45, 0.95],
-      ].map(([bx, by, bz, r], i) => (
-        <mesh key={i} position={[bx, by, bz]} material={mats.blossom}>
-          <dodecahedronGeometry args={[r, 1]} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-/** Stylized Red-Lacquered Torii Gate framing doorways */
-function ToriiArch({ position, rotationY, mats }: { position: [number, number, number]; rotationY: number; mats: SharedZenMaterials }) {
-  return (
-    <group position={position} rotation={[0, rotationY, 0]}>
-      {/* Twin slightly tapered red pillars */}
-      {[-1.95, 1.95].map((px, i) => (
-        <group key={i} position={[px, 0, 0]}>
-          <mesh position={[0, 0.35, 0]} material={mats.ruinStone}>
-            <cylinderGeometry args={[0.3, 0.36, 0.7, 8]} />
-          </mesh>
-          <mesh position={[0, 2.55, 0]} material={mats.toriiRed}>
-            <cylinderGeometry args={[0.2, 0.25, 4.4, 8]} />
-          </mesh>
-        </group>
-      ))}
-      {/* Lower tie beam (Nuki) */}
-      <mesh position={[0, 4.15, 0]} material={mats.toriiRed}>
-        <boxGeometry args={[4.8, 0.28, 0.32]} />
-      </mesh>
-      {/* Upper curved lintel (Kasagi) with upturned dark caps */}
-      <mesh position={[0, 4.82, 0]} material={mats.toriiRed}>
-        <boxGeometry args={[5.4, 0.36, 0.48]} />
-      </mesh>
-      <mesh position={[0, 5.04, 0]} material={mats.cedarWood}>
-        <boxGeometry args={[5.75, 0.16, 0.56]} />
-      </mesh>
-      {/* Center tablet */}
-      <mesh position={[0, 4.48, 0]} material={mats.cedarWood}>
-        <boxGeometry args={[0.52, 0.62, 0.38]} />
-      </mesh>
-    </group>
-  );
-}
-
-/**
- * Zen Garden Courtyard (depth <= 2) -> Flooded Ghostly Japanese Ruins (depth >= 3)!
- */
-function ZenRoomMesh({ room, mats }: { room: DreamRoom; mats: SharedZenMaterials }) {
+function Dream2RoomMesh({ room, mats }: { room: DreamRoom; mats: SharedZenMaterials }) {
   const half = CELL_SIZE / 2;
-  const segW = (CELL_SIZE - DOORWAY_WIDTH) / 2;
-  const sideOffset = (DOORWAY_WIDTH + segW) / 2;
-  const isFloodedRuin = room.depth >= 3;
+  const roomGroupRef = useRef<THREE.Group>(null);
+
+  useFrame(({ camera }) => {
+    if (!roomGroupRef.current) return;
+    const dx = camera.position.x - room.center.x;
+    const dz = camera.position.z - room.center.z;
+    const maxVisibleDistance = Math.max(room.spanX ?? 1, room.spanZ ?? 1) * (CELL_SIZE / 2) + 48;
+    roomGroupRef.current.visible = dx * dx + dz * dz <= maxVisibleDistance * maxVisibleDistance;
+  });
 
   if (room.isCloud) {
     // Flooded Ghostly Stepping-Stone Courtyard (jumpable mossy stone island & broken dock ledges over deep spirit water!)
     const ledgeLen = half - 5.1;
     const ledgeCenter = 5.1 + ledgeLen / 2;
     return (
-      <group position={[room.center.x, room.center.y, room.center.z]}>
-        {/* Central Mossy Zen Stepping Island */}
-        <mesh position={[0, -0.35, 0]} material={mats.ruinStone}>
-          <boxGeometry args={[6.4, 0.72, 6.4]} />
-        </mesh>
+      <group ref={roomGroupRef} position={[room.center.x, room.center.y, room.center.z]}>
+        <CloudViaductIsland position={[0, -0.89, 0]} />
         <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.toriiRed}>
           <ringGeometry args={[1.6, 2.0, 12]} />
         </mesh>
-        {/* Broken red lacquered bridge posts + floating paper lanterns at corners */}
-        {[
-          [-2.8, -2.8],
-          [2.8, -2.8],
-          [-2.8, 2.8],
-          [2.8, 2.8],
-        ].map(([px, pz], i) => (
-          <group key={i} position={[px, 0, pz]}>
-            <mesh position={[0, 0.8, 0]} rotation={[0.08 * (i % 2 ? 1 : -1), 0, 0.06]} material={mats.toriiRed}>
-              <cylinderGeometry args={[0.16, 0.2, 1.6, 8]} />
-            </mesh>
-            <mesh position={[0, 1.72, 0]} material={mats.lanternGlow}>
-              <boxGeometry args={[0.36, 0.44, 0.36]} />
-            </mesh>
-          </group>
-        ))}
 
         {/* Wooden dock takeoff ledges with open flooded water gap to jump across! */}
         {room.connections.north && (
@@ -358,155 +279,25 @@ function ZenRoomMesh({ room, mats }: { room: DreamRoom; mats: SharedZenMaterials
     );
   }
 
-  const renderWall = (dir: 'north' | 'south' | 'east' | 'west', hasConn: boolean) => {
-    const isNS = dir === 'north' || dir === 'south';
-    const pos: [number, number, number] = isNS
-      ? [0, WALL_HEIGHT / 2, dir === 'north' ? -half : half]
-      : [dir === 'west' ? -half : half, WALL_HEIGHT / 2, 0];
-
-    if (!hasConn) {
-      // Garden plaster & timber wall with bamboo top eaves
-      return (
-        <group key={dir}>
-          <mesh position={pos} material={isFloodedRuin ? mats.ruinStone : mats.zenSand}>
-            <boxGeometry args={isNS ? [CELL_SIZE, WALL_HEIGHT, WALL_THICKNESS] : [WALL_THICKNESS, WALL_HEIGHT, CELL_SIZE]} />
-          </mesh>
-          {/* Dark cedar timber roof eave trim */}
-          <mesh
-            position={isNS ? [0, WALL_HEIGHT - 0.35, pos[2]] : [pos[0], WALL_HEIGHT - 0.35, 0]}
-            material={mats.cedarWood}
-          >
-            <boxGeometry args={isNS ? [CELL_SIZE + 0.3, 0.5, WALL_THICKNESS + 0.5] : [WALL_THICKNESS + 0.5, 0.5, CELL_SIZE + 0.3]} />
-          </mesh>
-          {/* Mossy garden stone plinth */}
-          <mesh
-            position={isNS ? [0, 0.35, pos[2]] : [pos[0], 0.35, 0]}
-            material={mats.ruinStone}
-          >
-            <boxGeometry args={isNS ? [CELL_SIZE, 0.7, WALL_THICKNESS + 0.16] : [WALL_THICKNESS + 0.16, 0.7, CELL_SIZE]} />
-          </mesh>
-        </group>
-      );
-    }
-
-    return (
-      <group key={dir}>
-        <mesh
-          position={isNS ? [-sideOffset, WALL_HEIGHT / 2, pos[2]] : [pos[0], WALL_HEIGHT / 2, -sideOffset]}
-          material={isFloodedRuin ? mats.ruinStone : mats.zenSand}
-        >
-          <boxGeometry args={isNS ? [segW, WALL_HEIGHT, WALL_THICKNESS] : [WALL_THICKNESS, WALL_HEIGHT, segW]} />
-        </mesh>
-        <mesh
-          position={isNS ? [sideOffset, WALL_HEIGHT / 2, pos[2]] : [pos[0], WALL_HEIGHT / 2, sideOffset]}
-          material={isFloodedRuin ? mats.ruinStone : mats.zenSand}
-        >
-          <boxGeometry args={isNS ? [segW, WALL_HEIGHT, WALL_THICKNESS] : [WALL_THICKNESS, WALL_HEIGHT, segW]} />
-        </mesh>
-        {/* Red Torii Gate framing the open garden passage! */}
-        {(dir === 'north' || dir === 'west') && (
-          <ToriiArch
-            position={isNS ? [0, 0, pos[2]] : [pos[0], 0, 0]}
-            rotationY={isNS ? 0 : Math.PI / 2}
-            mats={mats}
-          />
-        )}
-      </group>
-    );
-  };
+  const wallModules = [
+    { dir: 'north' as const, pos: [0, 0, -half] as [number, number, number], rotationY: 0 },
+    { dir: 'south' as const, pos: [0, 0, half] as [number, number, number], rotationY: Math.PI },
+    { dir: 'east' as const, pos: [half, 0, 0] as [number, number, number], rotationY: -Math.PI / 2 },
+    { dir: 'west' as const, pos: [-half, 0, 0] as [number, number, number], rotationY: Math.PI / 2 },
+  ];
+  const floorVariant = room.depth >= 3 ? 'cistern_vault' : 'gatehouse_courtyard';
 
   return (
-    <group position={[room.center.x, room.center.y, room.center.z]}>
-      {/* Main Floor: Raked Zen Sand in early garden rooms -> Mossy Sunken Stone in flooded ghostly ruins */}
-      <mesh position={[0, -0.25, 0]} material={isFloodedRuin ? mats.ruinStone : mats.zenSand}>
-        <boxGeometry args={[CELL_SIZE, 0.5, CELL_SIZE]} />
-      </mesh>
-
-      {/* Shallow shimmering floodwater sheet inside deeper Ghostly Ruin rooms! */}
-      {isFloodedRuin && (
-        <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.water}>
-          <planeGeometry args={[CELL_SIZE - 0.6, CELL_SIZE - 0.6]} />
-        </mesh>
-      )}
-
-      {/* Corner Timber Columns + Hanging Paper Lanterns */}
-      {[
-        [-half + 1.25, -half + 1.25],
-        [half - 1.25, -half + 1.25],
-        [-half + 1.25, half - 1.25],
-        [half - 1.25, half - 1.25],
-      ].map(([px, pz], idx) => (
-        <group key={idx} position={[px, 0, pz]}>
-          <mesh position={[0, WALL_HEIGHT / 2, 0]} material={mats.cedarWood}>
-            <cylinderGeometry args={[0.32, 0.38, WALL_HEIGHT, 8]} />
-          </mesh>
-          {idx % 2 === 0 && (
-            <mesh position={[0, 3.6, 0]} material={mats.lanternGlow}>
-              <sphereGeometry args={[0.32, 10, 8]} />
-            </mesh>
-          )}
-        </group>
+    <group ref={roomGroupRef} position={[room.center.x, room.center.y, room.center.z]}>
+      <GothicRoomFloor position={[0, 0, 0]} scale={[1 / 3, 1, 1 / 3]} variant={floorVariant} />
+      {wallModules.map(({ dir, pos, rotationY }) => (
+        <GothicWallBay
+          key={dir}
+          kind={room.connections[dir] ? 'portal' : 'solid'}
+          position={pos}
+          rotationY={rotationY}
+        />
       ))}
-
-      {/* Stylized Cherry Blossom Trees in peaceful Zen Garden courtyards */}
-      {!isFloodedRuin && (room.type === 'start' || room.type === 'hallway' || room.type === 'statue_gallery') && (
-        <CherryBlossomTree position={[-4.5, 0, -4.5]} mats={mats} scale={0.92} />
-      )}
-      {room.type === 'start' && (
-        <CherryBlossomTree position={[4.5, 0, 4.5]} mats={mats} scale={0.85} />
-      )}
-
-      {/* Tiered Wooden Pagoda Shrine Staircase in Spirit Bell rooms ('egg_room') */}
-      {room.type === 'egg_room' && (
-        <group>
-          {[
-            { w: 7.2, h: 0.3, y: 0.15 },
-            { w: 5.8, h: 0.3, y: 0.45 },
-            { w: 4.4, h: 0.3, y: 0.75 },
-            { w: 3.0, h: 0.3, y: 1.05 },
-          ].map((tier, idx) => (
-            <mesh key={idx} position={[0, tier.y, 0]} material={idx % 2 === 0 ? mats.cedarWood : mats.toriiRed}>
-              <boxGeometry args={[tier.w, tier.h, tier.w]} />
-            </mesh>
-          ))}
-          <mesh position={[0, 1.22, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.gold}>
-            <ringGeometry args={[0.85, 1.15, 16]} />
-          </mesh>
-        </group>
-      )}
-
-      {/* Elevated Zen Veranda Bridge Overlook in 'grand_hall' rooms */}
-      {room.type === 'grand_hall' && (
-        <group>
-          <mesh position={[0, 0.875, 0]} material={mats.cedarWood}>
-            <boxGeometry args={[4.2, 1.75, 3.6]} />
-          </mesh>
-          {[-1.6, 1.6].map((bz, bi) => (
-            <mesh key={bi} position={[0, 2.15, bz]} material={mats.toriiRed}>
-              <boxGeometry args={[4.0, 0.75, 0.22]} />
-            </mesh>
-          ))}
-          {[0, 1, 2, 3, 4].map((step) => {
-            const stepTop = (step + 1) * 0.35;
-            const distFromCenter = 2.1 + (4 - step) * 0.55 - 0.275;
-            return (
-              <group key={step}>
-                <mesh position={[distFromCenter, stepTop / 2, 0]} material={mats.ruinStone}>
-                  <boxGeometry args={[0.56, stepTop, 3.0]} />
-                </mesh>
-                <mesh position={[-distFromCenter, stepTop / 2, 0]} material={mats.ruinStone}>
-                  <boxGeometry args={[0.56, stepTop, 3.0]} />
-                </mesh>
-              </group>
-            );
-          })}
-        </group>
-      )}
-
-      {renderWall('north', !!room.connections.north)}
-      {renderWall('south', !!room.connections.south)}
-      {renderWall('east', !!room.connections.east)}
-      {renderWall('west', !!room.connections.west)}
     </group>
   );
 }
@@ -956,13 +747,11 @@ export function Dream2Scene() {
 
   return (
     <group>
-      {/* Live 1:1 Blender Zen Garden scene layer (models/scenes/scene_zen_garden.glb) */}
-      <RawGlbScene relativePath="models/scenes/scene_zen_garden.glb" />
       <ZenTerrorAtmosphere mats={mats} waterRef={waterRef} oniLoomRef={oniLoomRef} />
       <FloodedHorizon mats={mats} waterRef={waterRef} oniLoomRef={oniLoomRef} />
 
       {dream.rooms.map((room) => (
-        <ZenRoomMesh key={room.id} room={room} mats={mats} />
+        <Dream2RoomMesh key={room.id} room={room} mats={mats} />
       ))}
 
       {/* Decorative Carved Stone Toro Lanterns */}
