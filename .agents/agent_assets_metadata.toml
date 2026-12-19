@@ -28,3 +28,17 @@ mtime_ms = 1797642581545
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e7329831-c2fc-45cf-b3df-6417296d2edf/8b535f28-ad10-4d21-8421-135255bb568a/74149358-4260-466d-a3e0-278252e17eff"
 storage_version_token = "1797642588301753"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "aGFVib3xAq7tDURMmdYBz"
+uri = "file://generated-artifacts/sleepwalk-desktop-builder.zip"
+type = "unspecified"
+title = "Sleepwalk — Mac & Windows Desktop App Builder (.zip)"
+description = "Full Sleepwalk source code, 10 custom Blender .glb models, Electron desktop wrapper, and 1-click Mac (.command -> Sleepwalk.app/.dmg) and Windows (.bat -> Sleepwalk.exe) app builders & launchers."
+logical_id = "e72acfca-5475-45d8-bbbe-7fcb25031476"
+content_hash = "sha256:e4e4f405ff0b77eed04ee26e41749a99092a3774f3ae5d8581e0eac19c796be0"
+size = 594767
+mtime_ms = 1797643357733
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e7329831-c2fc-45cf-b3df-6417296d2edf/e72acfca-5475-45d8-bbbe-7fcb25031476/7bd095ad-8529-4182-bdbe-459ece135882"
+storage_version_token = "1797643363547809"
+content_type = "application/octet-stream"
