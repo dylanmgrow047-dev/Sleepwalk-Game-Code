@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CHARM_ORDER, useGameStore } from './store';
@@ -437,6 +437,49 @@ function SlidingDrawer({
   );
 }
 
+function NeighborWindowInstances({
+  windows,
+}: {
+  windows: { x: number; y: number; lit: boolean; warm: boolean }[];
+}) {
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+  const transform = useMemo(() => new THREE.Object3D(), []);
+  const color = useMemo(() => new THREE.Color(), []);
+  const geometry = useMemo(() => new THREE.PlaneGeometry(1.3, 1.6), []);
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffffff' }), []);
+
+  useLayoutEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+
+    windows.forEach((window, index) => {
+      transform.position.set(0, window.y, window.x);
+      transform.rotation.set(0, Math.PI / 2, 0);
+      transform.updateMatrix();
+      mesh.setMatrixAt(index, transform.matrix);
+      color.set(window.lit ? (window.warm ? '#d4b47c' : '#8ea6c9') : '#0b0d14');
+      mesh.setColorAt(index, color);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [windows, transform, color]);
+
+  useEffect(() => {
+    return () => {
+      geometry.dispose();
+      material.dispose();
+    };
+  }, [geometry, material]);
+
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[geometry, material, windows.length]}
+      position={[5.06, 0, 0]}
+    />
+  );
+}
+
 export function ApartmentScene() {
   const apartmentStage = useGameStore((s) => s.save.apartmentStage);
   const runsAttempted = useGameStore((s) => s.save.runsAttempted);
@@ -867,14 +910,7 @@ export function ApartmentScene() {
           <boxGeometry args={[10, 48, 28]} />
           <meshStandardMaterial color="#131620" roughness={0.9} />
         </mesh>
-        {neighborWindows.map((w, idx) => (
-          <mesh key={idx} position={[5.06, w.y, w.x]} rotation={[0, Math.PI / 2, 0]}>
-            <planeGeometry args={[1.3, 1.6]} />
-            <meshBasicMaterial
-              color={w.lit ? (w.warm ? '#d4b47c' : '#8ea6c9') : '#0b0d14'}
-            />
-          </mesh>
-        ))}
+        <NeighborWindowInstances windows={neighborWindows} />
         {/* Subtle dark head-and-shoulders silhouette in a randomized opposite lit window */}
         {anomalies.hasNeighborWatcher && (
           <group

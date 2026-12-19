@@ -109,11 +109,6 @@ export function createWallpaperTexture(repeatX = 1, repeatY = 1): THREE.CanvasTe
         ctx.fillRect(x + stripeW + stripeW * 0.5 - 2, 0, 4, s);
       }
 
-      // Very subtle matte woven paper grain
-      ctx.fillStyle = 'rgba(70, 58, 44, 0.035)';
-      for (let y = 0; y < s; y += 6) {
-        ctx.fillRect(0, y, s, 1);
-      }
     },
     repeatX,
     repeatY,
