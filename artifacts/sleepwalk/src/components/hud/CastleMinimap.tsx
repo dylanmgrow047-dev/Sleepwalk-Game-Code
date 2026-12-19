@@ -98,9 +98,10 @@ export function CastleMinimap() {
     return playerPos.x >= minX && playerPos.x <= maxX && playerPos.z >= minZ && playerPos.z <= maxZ;
   });
 
-  const roomLabel = (currentRoom?.variant ?? currentRoom?.type ?? 'castle')
-    .replace(/_/g, ' ')
-    .toUpperCase();
+  const roomLabel =
+    currentRoom?.type === 'start'
+      ? 'STARTING COURTYARD'
+      : (currentRoom?.variant ?? currentRoom?.type ?? 'castle').replace(/_/g, ' ').toUpperCase();
 
   return (
     <div
@@ -160,8 +161,8 @@ export function CastleMinimap() {
           let fill = 'rgba(210, 198, 178, 0.18)';
           let stroke = 'rgba(216, 184, 106, 0.45)';
           if (r.type === 'start') {
-            fill = 'rgba(216, 184, 106, 0.25)';
-            stroke = '#d8b86a';
+            fill = 'rgba(110, 175, 240, 0.28)';
+            stroke = '#7cc4ff';
           } else if (r.type === 'egg_room') {
             fill = 'rgba(245, 208, 100, 0.26)';
             stroke = '#f5d47a';
@@ -231,7 +232,7 @@ export function CastleMinimap() {
       </svg>
 
       <div className="flex items-center justify-between mt-1.5 px-0.5 text-[8px] tracking-[.15em] text-[#e9e1cf]/50">
-        <span>● YOU</span>
+        <span className="text-[#7cc4ff]">■ START</span>
         <span className="text-[#f5d47a]">■ EGG</span>
         <span className="text-[#d95466]">■ MOUTH</span>
         <span className="text-[#c8a8f5]">○ STAIRS</span>

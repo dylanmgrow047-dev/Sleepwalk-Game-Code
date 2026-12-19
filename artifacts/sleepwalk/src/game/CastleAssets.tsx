@@ -1355,15 +1355,34 @@ export function CastleChunkMesh({
         </group>
       )}
 
-      {/* 5. ARCHITECTURAL FLOOR ACCENTS (Carpets, Altars, Mouth Ring, Cistern, Start Compass Mosaic) */}
+      {/* 5. ARCHITECTURAL FLOOR ACCENTS (Fixed Starting Courtyard Bed & Runner, Egg Altars, Mouth Ring) */}
       {room.type === 'start' && (
         <group>
-          <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.floorAccent}>
-            <ringGeometry args={[3.1, 3.8, 8]} />
+          {/* Fixed dark crimson courtyard runner leading straight to the single North Archway */}
+          <mesh position={[0, 0.025, -2.6]} rotation={[-Math.PI / 2, 0, 0]} material={mats.crimsonTapestry}>
+            <planeGeometry args={[3.4, 16.5]} />
           </mesh>
-          <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.gildedBronze}>
-            <ringGeometry args={[2.5, 2.75, 8]} />
-          </mesh>
+          {/* Weathered Dream Bedstead behind spawn — unmistakable always-the-same Starting Courtyard landmark! */}
+          <group position={[0, 0, 6.4]}>
+            <mesh position={[0, 0.28, 0]} material={mats.oakWood}>
+              <boxGeometry args={[2.5, 0.36, 3.1]} />
+            </mesh>
+            <mesh position={[0, 0.56, 0]} material={mats.ashlarWall}>
+              <boxGeometry args={[2.25, 0.28, 2.85]} />
+            </mesh>
+            <mesh position={[0, 1.05, 1.48]} material={mats.oakWood}>
+              <boxGeometry args={[2.6, 1.5, 0.18]} />
+            </mesh>
+            <mesh position={[0, 0.72, -1.48]} material={mats.oakWood}>
+              <boxGeometry args={[2.6, 0.85, 0.18]} />
+            </mesh>
+            <mesh position={[-0.52, 0.76, 1.02]} material={mats.carvedTrim}>
+              <boxGeometry args={[0.8, 0.18, 0.52]} />
+            </mesh>
+            <mesh position={[0.52, 0.76, 1.02]} material={mats.carvedTrim}>
+              <boxGeometry args={[0.8, 0.18, 0.52]} />
+            </mesh>
+          </group>
         </group>
       )}
 

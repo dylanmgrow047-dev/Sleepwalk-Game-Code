@@ -237,7 +237,12 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
     preferredParents?: DreamRoom[],
     targetFloor?: 0 | 1,
   ): DreamRoom | null => {
-    const candidates = rng.shuffle(preferredParents && preferredParents.length ? preferredParents : rooms);
+    // NEVER attach extra random doorways to startRoom so the Starting Courtyard is 100% identical every run!
+    const basePool =
+      preferredParents && preferredParents.length
+        ? preferredParents
+        : rooms.filter((r) => r.type !== 'start');
+    const candidates = rng.shuffle(basePool.length ? basePool : rooms);
     for (const parent of candidates) {
       const psx = parent.spanX ?? 1;
       const psy = parent.spanY ?? 1;
@@ -310,20 +315,26 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
     return null;
   };
 
-  // 1. Place Start Gatehouse Courtyard (3×3×1) at origin AND reserve the open-sky column
-  //    directly above it (y=1) so NO upper-floor room (especially an Egg Room!) can ever overlap start!
+  // 1. FIXED ALWAYS-THE-SAME STARTING COURTYARD (3×3×1 at origin, open-sky, ONLY one centered North archway!)
+  //    Reserve the open-sky column directly above it (y=1) so NO upper-floor room can ever overlap start.
   const startRoom = commitRoom(byVariant('gatehouse_courtyard'), -1, 0, -1, 0, 'start');
   for (let sx0 = -1; sx0 < 2; sx0++) {
     for (let sz0 = -1; sz0 < 2; sz0++) {
       occ.set(cellKey(sx0, 1, sz0), '__start_sky__');
     }
   }
+  // Connect startRoom strictly through its centered North archway (cellOffset=1) to the Entry Colossal Cathedral!
+  // Every subsequent room attaches only to rooms other than startRoom, so the Starting Room is 100% identical every run.
+  const entryTpl = byVariant('colossal_cathedral');
+  const entryRoom = commitRoom(entryTpl, -3, 0, -7, 1);
+  linkRooms(startRoom, 'north', 1, 0, entryRoom, 3, 0);
+  parentMap.set(entryRoom.id, startRoom.id);
+  childrenMap.get(startRoom.id)!.push(entryRoom.id);
 
   // 2. Curated Multi-Cell Castle Sequence — guarantees colossal cathedrals, spiral towers, long corridors,
   //    cliffside lookouts, ruined cloud viaducts, dungeon cells, barrel cellars, 3 Egg Shrines, 3 Floor Mouths, and Exit!
   const requiredSequence: { variant: string; floor?: 0 | 1 }[] = [
-    // Curated 19-room multi-cell castle (keeps ALL iconic huge rooms & 2-level verticality at silky 60 FPS!)
-    { variant: 'colossal_cathedral', floor: 0 }, // 6×6×2 (48×48×13.6m!)
+    // Curated multi-cell castle (entry colossal_cathedral is already linked directly north of startRoom!)
     { variant: 'long_corridor', floor: 0 },      // 4×1×1 narrow gothic passage
     { variant: 'spiral_tower', floor: 0 },       // 2×2×2 walkable spiral stairs to Floor 1!
     { variant: 'grand_nave_hall', floor: 0 },    // 9×3×2 (72×24×13.6m!)
@@ -955,7 +966,27 @@ export function buildMultiCellCastleColliders(dream: GeneratedDream): { walls: A
       }
     }
 
-    // 5. STEPPED EGG SHRINE ALTAR (reliquary_sanctuary)
+    // 5. FIXED STARTING COURTYARD DREAM BEDSTEAD COLLIDER (solid walls + walkable top surface)
+    if (room.type === 'start') {
+      walls.push({
+        minX: cx - 1.35,
+        maxX: cx + 1.35,
+        minY: y0,
+        maxY: y0 + 0.72,
+        minZ: cz + 4.85,
+        maxZ: cz + 7.95,
+      });
+      floors.push({
+        minX: cx - 1.35,
+        maxX: cx + 1.35,
+        minY: y0 + 0.42,
+        maxY: y0 + 0.72,
+        minZ: cz + 4.85,
+        maxZ: cz + 7.95,
+      });
+    }
+
+    // 5b. STEPPED EGG SHRINE ALTAR (reliquary_sanctuary)
     if (room.type === 'egg_room') {
       const tiers = [
         { halfW: 3.6, topY: 0.3 },
