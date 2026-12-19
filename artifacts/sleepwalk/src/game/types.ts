@@ -292,4 +292,5 @@ export interface PersistentSave {
   totalEggsFed: number;
   discoveredEntities: EntityType[];
   tvChannel: number;
+  foundApartmentEgg?: boolean;
 }

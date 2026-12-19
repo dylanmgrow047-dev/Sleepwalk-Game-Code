@@ -96,12 +96,12 @@ function resolveHorizontal(
 function getFloorHeight(x: number, z: number, currentY: number, floors: AABB[]): { y: number | null; isCloud: boolean } {
   let best: number | null = null;
   let isCloud = false;
+  const maxStepY = currentY + 0.65;
   for (const f of floors) {
-    if (x >= f.minX - 0.15 && x <= f.maxX + 0.15 && z >= f.minZ - 0.15 && z <= f.maxZ + 0.15) {
-      if (f.maxY <= currentY + 0.65 && (best === null || f.maxY > best)) {
-        best = f.maxY;
-        isCloud = !!f.isCloud;
-      }
+    if (f.maxX < x - 0.15 || f.minX > x + 0.15 || f.maxZ < z - 0.15 || f.minZ > z + 0.15) continue;
+    if (f.maxY <= maxStepY && (best === null || f.maxY > best)) {
+      best = f.maxY;
+      isCloud = !!f.isCloud;
     }
   }
   return { y: best, isCloud };
@@ -126,6 +126,7 @@ export function PlayerController() {
   const lastSafePosRef = useRef(new THREE.Vector3(0, 0, 0));
   const isDraggingRef = useRef(false);
   const interactActionRef = useRef<(() => void) | null>(null);
+  const sceneEnteredAtRef = useRef(0);
 
   const colliders = useMemo(() => {
     if (scene === 'apartment') {
@@ -150,6 +151,8 @@ export function PlayerController() {
 
   // Reset player position when switching between Apartment, Meadow Shop, and Dreams
   useEffect(() => {
+    sceneEnteredAtRef.current = performance.now();
+    interactActionRef.current = null;
     if (scene === 'apartment') {
       posRef.current.set(-3.2, 0, 1.8);
       lastSafePosRef.current.set(-3.2, 0, 1.8);
@@ -219,6 +222,7 @@ export function PlayerController() {
       audioEngine.init();
 
       if (e.code === 'KeyE') {
+        if (performance.now() - sceneEnteredAtRef.current < 650) return;
         interactActionRef.current?.();
       } else if (e.code === 'KeyX') {
         st.activateCrownOfEyes();
@@ -605,6 +609,26 @@ export function PlayerController() {
           () => {
             state.toggleApartmentProp(dr.key);
             audioEngine.playPickup(false);
+          },
+        );
+      }
+
+      // First-visit-only Apartment Easter Egg: hidden Dream Egg inside the open Middle Kitchen Drawer!
+      if (apt.drawer_kitchen_mid && state.save.runsAttempted === 0 && !state.save.foundApartmentEgg) {
+        checkTarget(
+          1.9,
+          0.52,
+          -6.15,
+          2.4,
+          {
+            label: 'Pick up Hidden Dream Egg',
+            sublabel: 'A warm pale egg tucked inside the kitchen drawer...',
+            keyHint: 'E',
+            actionId: 'apt_easter_egg',
+          },
+          () => {
+            state.claimApartmentEasterEgg();
+            audioEngine.playPickup(true);
           },
         );
       }

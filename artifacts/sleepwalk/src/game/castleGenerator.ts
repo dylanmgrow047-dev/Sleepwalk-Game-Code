@@ -310,8 +310,14 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
     return null;
   };
 
-  // 1. Place Start Gatehouse Courtyard (3×3×1) at origin
+  // 1. Place Start Gatehouse Courtyard (3×3×1) at origin AND reserve the open-sky column
+  //    directly above it (y=1) so NO upper-floor room (especially an Egg Room!) can ever overlap start!
   const startRoom = commitRoom(byVariant('gatehouse_courtyard'), -1, 0, -1, 0, 'start');
+  for (let sx0 = -1; sx0 < 2; sx0++) {
+    for (let sz0 = -1; sz0 < 2; sz0++) {
+      occ.set(cellKey(sx0, 1, sz0), '__start_sky__');
+    }
+  }
 
   // 2. Curated Multi-Cell Castle Sequence — guarantees colossal cathedrals, spiral towers, long corridors,
   //    cliffside lookouts, ruined cloud viaducts, dungeon cells, barrel cellars, 3 Egg Shrines, 3 Floor Mouths, and Exit!
@@ -1017,7 +1023,8 @@ export function buildMultiCellCastleColliders(dream: GeneratedDream): { walls: A
       }
     }
 
-    // 7. EXACT COLLISION FOR EVERY INTERIOR PROP (synchronized 1:1 with getRoomInteriorProps!)
+    // 7. DEFAULT COLLISION FOR EVERY INTERIOR PROP (both horizontal walls AND walkable top floor surfaces
+    //    so players can NEVER jump or fall through tables, pews, desks, barrels, or crates!)
     for (const prop of getRoomInteriorProps(room)) {
       const worldX = cx + prop.x;
       const worldY = y0 + prop.y;
@@ -1043,8 +1050,82 @@ export function buildMultiCellCastleColliders(dream: GeneratedDream): { walls: A
           minZ: worldZ - hz,
           maxZ: worldZ + hz,
         });
+        // Add walkable top surface for every climbable/jumpable prop so jumping on top lands cleanly instead of clipping through!
+        if (prop.h <= 2.4) {
+          floors.push({
+            minX: worldX - hx,
+            maxX: worldX + hx,
+            minY: worldY + prop.h - 0.35,
+            maxY: worldY + prop.h,
+            minZ: worldZ - hz,
+            maxZ: worldZ + hz,
+          });
+        }
       }
     }
+  }
+
+  // 8. DEFAULT COLLISION FOR ALL REMAINING WORLD OBJECTS (Statues, Chests, Pickup Prop Pedestals/Tables/Barrels, Neutral Creatures)
+  for (const st of dream.statues) {
+    walls.push({
+      minX: st.position.x - 0.56,
+      maxX: st.position.x + 0.56,
+      minY: st.position.y,
+      maxY: st.position.y + 2.6,
+      minZ: st.position.z - 0.56,
+      maxZ: st.position.z + 0.56,
+    });
+  }
+  for (const ch of dream.chests) {
+    const chH = 0.92;
+    walls.push({
+      minX: ch.position.x - 0.68,
+      maxX: ch.position.x + 0.68,
+      minY: ch.position.y,
+      maxY: ch.position.y + chH,
+      minZ: ch.position.z - 0.52,
+      maxZ: ch.position.z + 0.52,
+    });
+    floors.push({
+      minX: ch.position.x - 0.68,
+      maxX: ch.position.x + 0.68,
+      minY: ch.position.y + chH - 0.3,
+      maxY: ch.position.y + chH,
+      minZ: ch.position.z - 0.52,
+      maxZ: ch.position.z + 0.52,
+    });
+  }
+  for (const p of dream.pickups) {
+    if (p.placement !== 'prop' || !p.propSupport) continue;
+    const baseY = p.position.y - 1.12;
+    const supH = 1.02;
+    const r = p.propSupport === 'table' ? 0.62 : 0.48;
+    walls.push({
+      minX: p.position.x - r,
+      maxX: p.position.x + r,
+      minY: baseY,
+      maxY: baseY + supH,
+      minZ: p.position.z - r,
+      maxZ: p.position.z + r,
+    });
+    floors.push({
+      minX: p.position.x - r,
+      maxX: p.position.x + r,
+      minY: baseY + supH - 0.3,
+      maxY: baseY + supH,
+      minZ: p.position.z - r,
+      maxZ: p.position.z + r,
+    });
+  }
+  for (const nc of dream.neutralCreatures ?? []) {
+    walls.push({
+      minX: nc.position.x - 0.55,
+      maxX: nc.position.x + 0.55,
+      minY: nc.position.y,
+      maxY: nc.position.y + 2.1,
+      minZ: nc.position.z - 0.55,
+      maxZ: nc.position.z + 0.55,
+    });
   }
 
   // Locked puzzle doors

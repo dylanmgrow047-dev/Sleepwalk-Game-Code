@@ -54,6 +54,18 @@ function CustomModelInner({
 
   const normalized = useMemo(() => {
     const clone = scene.clone(true);
+
+    // 1. Strip accidental stray black plate meshes ("Bowl.001") before computing bounds
+    const toRemove: THREE.Object3D[] = [];
+    clone.traverse((obj) => {
+      if (obj.name === 'Bowl.001' || /^Bowl\.00\d+$/.test(obj.name)) {
+        toRemove.push(obj);
+      }
+    });
+    for (const obj of toRemove) {
+      obj.parent?.remove(obj);
+    }
+
     clone.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(clone);
     const size = new THREE.Vector3();
@@ -76,9 +88,24 @@ function CustomModelInner({
           : -center.y * scale;
 
     clone.position.set(-center.x * scale, yOffset, -center.z * scale);
+
+    // 2. Render all faces DoubleSide (fixes concave plates/cups & flipped Blender normals)
+    //    and disable frustum culling on normalized children so models never vanish at oblique angles
     clone.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
-        (obj as THREE.Mesh).frustumCulled = true;
+        const mesh = obj as THREE.Mesh;
+        mesh.frustumCulled = false;
+        if (Array.isArray(mesh.material)) {
+          mesh.material = mesh.material.map((m) => {
+            const cm = m.clone();
+            cm.side = THREE.DoubleSide;
+            return cm;
+          });
+        } else if (mesh.material) {
+          const cm = mesh.material.clone();
+          cm.side = THREE.DoubleSide;
+          mesh.material = cm;
+        }
       }
     });
     wrapper.add(clone);

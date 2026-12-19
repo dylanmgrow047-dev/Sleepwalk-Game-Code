@@ -251,6 +251,7 @@ const DEFAULT_SAVE: PersistentSave = {
   totalEggsFed: 0,
   discoveredEntities: [],
   tvChannel: 0,
+  foundApartmentEgg: false,
 };
 
 function loadSave(): PersistentSave {
@@ -404,6 +405,7 @@ export interface GameState {
   enterDream2: (dream: GeneratedDream, carryOver?: boolean) => void;
   returnToApartment: (reason: 'terror' | 'escape' | 'manual') => void;
   claimApartmentBoon: (itemId: ItemId) => void;
+  claimApartmentEasterEgg: () => void;
   collectPickup: (pickupId: string) => void;
   openChest: (chestId: string) => boolean;
   feedMouth: (mouthId: string) => boolean;
@@ -1057,6 +1059,22 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
     get().addItem(itemId, 1);
     get().pushToast(`Collected ${def.name} from the apartment for your next dream run!`, 'discovery');
+  },
+
+  claimApartmentEasterEgg: () => {
+    const state = get();
+    if (state.save.runsAttempted > 0 || state.save.foundApartmentEgg) return;
+    const nextSave: PersistentSave = {
+      ...state.save,
+      foundApartmentEgg: true,
+      eggCurrency: state.save.eggCurrency + 1,
+    };
+    persistSave(nextSave);
+    set({ save: nextSave });
+    state.pushToast(
+      'You found a warm Dream Egg hidden inside the kitchen drawer! (+1 banked Dream Egg)',
+      'discovery',
+    );
   },
 
   returnToApartment: (reason) => {

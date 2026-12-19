@@ -369,6 +369,7 @@ function SlidingDrawer({
   slideDistance = 0.42,
   isOpen,
   color = '#4a382c',
+  children,
 }: {
   position: [number, number, number];
   size: [number, number, number];
@@ -376,6 +377,7 @@ function SlidingDrawer({
   slideDistance?: number;
   isOpen: boolean;
   color?: string;
+  children?: React.ReactNode;
 }) {
   const ref = useRef<THREE.Group>(null);
   const progressRef = useRef(0);
@@ -428,12 +430,16 @@ function SlidingDrawer({
         <sphereGeometry args={[0.048, 8, 8]} />
         <meshStandardMaterial color="#d4aa52" metalness={0.68} roughness={0.28} />
       </mesh>
+      {children}
     </group>
   );
 }
 
 export function ApartmentScene() {
   const apartmentStage = useGameStore((s) => s.save.apartmentStage);
+  const runsAttempted = useGameStore((s) => s.save.runsAttempted);
+  const foundApartmentEgg = useGameStore((s) => s.save.foundApartmentEgg);
+  const showApartmentEasterEgg = runsAttempted === 0 && !foundApartmentEgg;
   const ownedCharms = useGameStore((s) => s.save.ownedCharms);
   const equippedCharms = useGameStore((s) => s.save.equippedCharms);
   const tvChannel = useGameStore((s) => s.save.tvChannel);
@@ -980,9 +986,9 @@ export function ApartmentScene() {
             </mesh>
           </group>
         ))}
-        {/* Quirky tapered nightstand + sliding drawer + toggleable lamp! */}
+        {/* Quirky tapered nightstand + flush-aligned sliding drawer + toggleable lamp! */}
         <group position={[-0.95, 0, -2.35]}>
-          <mesh position={[0, 0.38, 0]}>
+          <mesh position={[0, 0.38, 0]} rotation={[0, Math.PI / 4, 0]}>
             <cylinderGeometry args={[0.44, 0.34, 0.68, 4]} />
             <meshStandardMaterial color="#4f3422" roughness={0.75} />
           </mesh>
@@ -1250,7 +1256,21 @@ export function ApartmentScene() {
           slideDistance={0.44}
           isOpen={apt.drawer_kitchen_mid}
           color="#4a382c"
-        />
+        >
+          {/* First-visit-only Easter Egg: hidden Dream Egg tucked inside the middle kitchen drawer! */}
+          {showApartmentEasterEgg && (
+            <group position={[0, -0.06, 0.04]} rotation={[0.35, 0.4, 0.2]}>
+              <mesh scale={[0.12, 0.17, 0.12]}>
+                <sphereGeometry args={[1, 14, 12]} />
+                <meshStandardMaterial color="#fff7e8" emissive="#f5d593" emissiveIntensity={0.85} roughness={0.22} />
+              </mesh>
+              <mesh rotation={[Math.PI / 2, 0, 0.12]}>
+                <torusGeometry args={[0.125, 0.012, 8, 16]} />
+                <meshStandardMaterial color="#e0b548" metalness={0.75} roughness={0.25} />
+              </mesh>
+            </group>
+          )}
+        </SlidingDrawer>
         <SlidingDrawer
           position={[1.0, 0.52, 0.36]}
           size={[0.88, 0.68, 0.56]}
