@@ -87,52 +87,6 @@ function customModelUrl(name: CustomModelName) {
   return `${BASE}models/${name}.glb`;
 }
 
-const ALL_CUSTOM_MODELS: CustomModelName[] = [
-  'astrolabe',
-  'banquet_table',
-  'brazier',
-  'cathedral_pew',
-  'decorative_statue',
-  'distant_gothic_spire',
-  'floor_candelabra',
-  'gibbet_cage',
-  'gothic_bookshelf',
-  'iron_chandelier',
-  'wooden_barrel',
-  'wooden_crate',
-  'scholar_desk',
-  'pulpit_lectern',
-  'wall_torch',
-  'relic_chest',
-  'dream_egg',
-  'floor_mouth',
-  'wooden_exit_door',
-  'thunderbolt_item',
-  'candle_item',
-  'golden_sword',
-  'angel_statuette',
-  'key_item',
-  'glass_eye_item',
-  'spirit_bell',
-  'monster_eye_spider',
-  'monster_cloud_man',
-  'monster_black_slug',
-  'monster_the_listener',
-  'monster_long_man',
-  'monster_lantern_ghost',
-  'monster_umbrella_spirit',
-  'apartment_bed',
-  'apartment_tv',
-  'apartment_bathtub',
-  'apartment_toilet',
-  'apartment_lamp',
-  'apartment_chair',
-];
-
-for (const name of ALL_CUSTOM_MODELS) {
-  useGLTF.preload(customModelUrl(name));
-}
-
 function CustomModelInner({
   name,
   position = [0, 0, 0],
@@ -245,10 +199,14 @@ function RawGlbSceneInner({
   relativePath,
   position = [0, 0, 0],
   rotation = [0, 0, 0],
+  scale = [1, 1, 1],
+  materialColors,
 }: {
   relativePath: string;
   position?: [number, number, number];
   rotation?: [number, number, number];
+  scale?: [number, number, number];
+  materialColors?: string[];
 }) {
   const { scene } = useGLTF(`${BASE}${relativePath}`);
 
@@ -263,27 +221,35 @@ function RawGlbSceneInner({
     for (const obj of toRemove) {
       obj.parent?.remove(obj);
     }
+    const materialIndices = new Map<THREE.Material, number>();
     clone.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         mesh.frustumCulled = false;
+        const prepareMaterial = (material: THREE.Material) => {
+          let index = materialIndices.get(material);
+          if (index === undefined) {
+            index = materialIndices.size;
+            materialIndices.set(material, index);
+          }
+          const preparedMaterial = material.clone();
+          preparedMaterial.side = THREE.DoubleSide;
+          if (materialColors?.[index] && 'color' in preparedMaterial) {
+            (preparedMaterial as THREE.MeshStandardMaterial).color.set(materialColors[index]);
+          }
+          return preparedMaterial;
+        };
         if (Array.isArray(mesh.material)) {
-          mesh.material = mesh.material.map((m) => {
-            const cm = m.clone();
-            cm.side = THREE.DoubleSide;
-            return cm;
-          });
+          mesh.material = mesh.material.map(prepareMaterial);
         } else if (mesh.material) {
-          const cm = mesh.material.clone();
-          cm.side = THREE.DoubleSide;
-          mesh.material = cm;
+          mesh.material = prepareMaterial(mesh.material);
         }
       }
     });
     return clone;
-  }, [scene]);
+  }, [scene, materialColors]);
 
-  return <primitive object={prepared} position={position} rotation={rotation} />;
+  return <primitive object={prepared} position={position} rotation={rotation} scale={scale} />;
 }
 
 /**
@@ -294,14 +260,24 @@ export function RawGlbScene({
   relativePath,
   position = [0, 0, 0],
   rotation = [0, 0, 0],
+  scale = [1, 1, 1],
+  materialColors,
 }: {
   relativePath: string;
   position?: [number, number, number];
   rotation?: [number, number, number];
+  scale?: [number, number, number];
+  materialColors?: string[];
 }) {
   return (
     <Suspense fallback={null}>
-      <RawGlbSceneInner relativePath={relativePath} position={position} rotation={rotation} />
+      <RawGlbSceneInner
+        relativePath={relativePath}
+        position={position}
+        rotation={rotation}
+        scale={scale}
+        materialColors={materialColors}
+      />
     </Suspense>
   );
 }

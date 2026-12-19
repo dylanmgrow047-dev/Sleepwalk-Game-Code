@@ -3,7 +3,12 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getRoomInteriorProps, type RoomInteriorProp } from './castleGenerator';
 import { CustomModel, RawGlbScene } from './CustomModels';
+import { CloudViaductIsland, GothicWallBay } from './GothicRoomPieces';
 import type { DreamRoom } from './types';
+
+const ROOM_MATERIAL_COLORS = ['#d8d0c2', '#888078', '#2c2730', '#c9a355'];
+const CISTERN_ROOM_MATERIAL_COLORS = ['#d8d0c2', '#888078', '#2c2730', '#173f4a'];
+const VIADUCT_ROOM_MATERIAL_COLORS = ['#d8d0c2', '#888078', '#cad8f0'];
 
 export interface CastleMaterials {
   ashlarWall: THREE.MeshStandardMaterial;
@@ -367,87 +372,6 @@ export function createCastleMaterials(): CastleMaterials {
 }
 
 /**
- * Reusable Dark Souls / Bloodborne Gothic Pointed Archway with clustered jamb columns,
- * molded capitals, angled voussoir arch shoulders, and carved keystone.
- */
-function GothicArchway({
-  width,
-  height,
-  thickness,
-  mats,
-  isCrouchPortcullis,
-}: {
-  width: number;
-  height: number;
-  thickness: number;
-  mats: CastleMaterials;
-  isCrouchPortcullis?: boolean;
-}) {
-  const halfW = width / 2;
-  const openH = 4.55;
-  const lintelH = Math.max(0.8, height - openH);
-
-  return (
-    <group>
-      {/* Upper masonry spandrel & molded hood-cornice */}
-      <mesh position={[0, openH + lintelH / 2, 0]} material={mats.ashlarWall}>
-        <boxGeometry args={[width + 0.6, lintelH, thickness]} />
-      </mesh>
-      <mesh position={[0, openH + 0.2, 0]} material={mats.carvedTrim}>
-        <boxGeometry args={[width + 1.1, 0.34, thickness + 0.3]} />
-      </mesh>
-      {/* Carved central gothic keystone */}
-      <mesh position={[0, openH + 0.06, 0]} material={mats.carvedTrim}>
-        <boxGeometry args={[0.48, 0.62, thickness + 0.38]} />
-      </mesh>
-      {/* Angled Gothic Pointed Arch Voussoir Shoulders */}
-      <mesh position={[-halfW + 0.52, openH - 0.38, 0]} rotation={[0, 0, -0.58]} material={mats.carvedTrim}>
-        <boxGeometry args={[1.35, 0.42, thickness + 0.2]} />
-      </mesh>
-      <mesh position={[halfW - 0.52, openH - 0.38, 0]} rotation={[0, 0, 0.58]} material={mats.carvedTrim}>
-        <boxGeometry args={[1.35, 0.42, thickness + 0.2]} />
-      </mesh>
-      {/* Twin Gothic Jamb Piers with stepped bases & molded capitals */}
-      {[-halfW - 0.16, halfW + 0.16].map((jx, idx) => (
-        <group key={idx} position={[jx, 0, 0]}>
-          <mesh position={[0, 0.28, 0]} material={mats.carvedTrim}>
-            <boxGeometry args={[0.74, 0.56, thickness + 0.32]} />
-          </mesh>
-          <mesh position={[0, openH / 2, 0]} material={mats.carvedTrim}>
-            <boxGeometry args={[0.56, openH, thickness + 0.22]} />
-          </mesh>
-          <mesh position={[0, openH - 0.22, 0]} material={mats.carvedTrim}>
-            <boxGeometry args={[0.76, 0.36, thickness + 0.34]} />
-          </mesh>
-        </group>
-      ))}
-
-      {/* HALF-LOWERED WROUGHT-IRON CASTLE PORTCULLIS — Press C to crouch underneath! */}
-      {isCrouchPortcullis && (
-        <group>
-          <mesh position={[0, 1.5, 0]} material={mats.wroughtIron}>
-            <boxGeometry args={[width + 0.1, 0.16, 0.16]} />
-          </mesh>
-          <mesh position={[0, 3.0, 0]} material={mats.wroughtIron}>
-            <boxGeometry args={[width + 0.1, 0.14, 0.16]} />
-          </mesh>
-          {[-1.5, -0.75, 0, 0.75, 1.5].map((px, i) => (
-            <group key={i} position={[px, 0, 0]}>
-              <mesh position={[0, 2.98, 0]} material={mats.wroughtIron}>
-                <cylinderGeometry args={[0.055, 0.055, 3.1, 5]} />
-              </mesh>
-              <mesh position={[0, 1.32, 0]} rotation={[Math.PI, 0, 0]} material={mats.wroughtIron}>
-                <coneGeometry args={[0.085, 0.24, 5]} />
-              </mesh>
-            </group>
-          ))}
-        </group>
-      )}
-    </group>
-  );
-}
-
-/**
  * Forged Wrought-Iron Wall Torch Sconce with wall plate, angled bracket & warm flame.
  */
 function IronWallTorch({
@@ -704,21 +628,15 @@ function FloorCandelabra({
 }
 
 /**
- * True Multi-Cell 3D Bloodborne Chalice Dungeon × Dark Souls Gothic Castle Room Renderer.
- * Renders ANY spanX × spanZ × spanY room (from 4×1 corridors up to colossal 6×6×2 & 9×3×2 cathedrals!):
- * - Iterates every 8m perimeter cell-edge across every vertical floor level
- * - Active portals -> Intricate Gothic Pointed Archways (or Crouch-Under Iron Portcullises)
- * - Unused edges -> Automatically sealed into Gothic Castle Wall Bays (lancet windows, torches, tapestries, tombs)
- *   OR Open-Air Crenellated Cliffside Lookout Parapets overlooking the clouds & floating towers!
- * - Restores the warm alabaster inlaid monastery floor across the full room footprint.
+ * Assembles multi-cell castle rooms from GLB floors and reusable wall bays, retaining
+ * the generated room layout, special openings, and distance-based visibility culling.
  */
 export function CastleChunkMesh({
   room,
   mats,
   cellSize,
   wallHeight,
-  doorwayWidth,
-  wallThickness,
+  openEdges,
   hasRoomBelow,
   occupiedCells,
 }: {
@@ -726,11 +644,7 @@ export function CastleChunkMesh({
   mats: CastleMaterials;
   cellSize: number;
   wallHeight: number;
-  doorwayWidth: number;
-  wallThickness: number;
-  crouchEdges?: Set<string>;
   openEdges?: Set<string>;
-  hasRoomAbove?: boolean;
   hasRoomBelow: boolean;
   occupiedCells?: Set<string>;
 }) {
@@ -743,8 +657,6 @@ export function CastleChunkMesh({
   const halfX = widthX / 2;
   const halfZ = widthZ / 2;
   const variant = room.variant ?? room.type;
-  const segW = (cellSize - doorwayWidth) / 2;
-  const sideOff = (doorwayWidth + segW) / 2;
   const groupRef = useRef<THREE.Group>(null);
 
   // Imperative distance-based room visibility culling (0 React re-renders, huge FPS boost!)
@@ -760,32 +672,10 @@ export function CastleChunkMesh({
   if (room.isCloud) {
     return (
       <group position={[room.center.x, room.center.y, room.center.z]}>
-        {/* Central Cloud-Shrouded Ruined Castle Bridge Island */}
-        <mesh position={[0, -0.5, 0]} material={mats.flagstoneFloor}>
-          <boxGeometry args={[6.6, 0.9, 6.6]} />
-        </mesh>
+        <CloudViaductIsland position={[0, -0.95, 0]} />
         <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.gildedBronze}>
           <ringGeometry args={[1.7, 2.15, 8]} />
         </mesh>
-        {[
-          [-3.2, -0.9, -3.2],
-          [3.2, -0.9, -3.2],
-          [-3.2, -0.9, 3.2],
-          [3.2, -0.9, 3.2],
-          [0, -1.6, 0],
-        ].map(([cx, cy, cz], i) => (
-          <mesh key={i} position={[cx, cy, cz]} material={mats.cloud}>
-            <dodecahedronGeometry args={[1.8, 0]} />
-          </mesh>
-        ))}
-        {[
-          [-2.9, -2.9, 3.8],
-          [2.9, -2.9, 5.1],
-          [-2.9, 2.9, 2.9],
-          [2.9, 2.9, 4.4],
-        ].map(([px, pz, ph], i) => (
-          <TiledBox key={i} position={[px, ph / 2, pz]} size={[0.72, ph, 0.72]} tileSize={4} material={mats.ashlarWall} />
-        ))}
         {/* Takeoff bridge ledges aligned to each exact portal */}
         {(room.portals ?? []).map((p, idx) => {
           const lx = p.worldX - room.center.x;
@@ -806,7 +696,7 @@ export function CastleChunkMesh({
     );
   }
 
-  // Render ONE 8m-wide perimeter bay (either Gothic Portal Archway, Cliffside Lookout Parapet, or Gothic Castle Wall Bay)
+  // Assemble each perimeter bay from reusable GLB wall modules.
   const renderWallBay = (
     dir: 'north' | 'south' | 'east' | 'west',
     ci: number,
@@ -817,158 +707,40 @@ export function CastleChunkMesh({
     const localX = isNS ? -halfX + (ci + 0.5) * cellSize : dir === 'west' ? -halfX : halfX;
     const localZ = isNS ? (dir === 'north' ? -halfZ : halfZ) : -halfZ + (ci + 0.5) * cellSize;
     const rotY = isNS ? (dir === 'north' ? 0 : Math.PI) : dir === 'west' ? Math.PI / 2 : -Math.PI / 2;
-
     const portal = room.portals?.find((p) => p.dir === dir && p.cellOffset === ci && p.floorOffset === fo);
+    const portalKey = portal
+      ? room.id < portal.targetRoomId
+        ? `${room.id}|${portal.targetRoomId}`
+        : `${portal.targetRoomId}|${room.id}`
+      : undefined;
+    if (portalKey && openEdges?.has(portalKey)) return null;
 
-    if (portal) {
-      return (
-        <group key={`${dir}_${ci}_${fo}`} position={[localX, localY, localZ]} rotation={[0, rotY, 0]}>
-          <TiledBox position={[-sideOff, wallHeight / 2, 0]} size={[segW, wallHeight, wallThickness]} tileSize={4} material={mats.ashlarWall} />
-          <TiledBox position={[sideOff, wallHeight / 2, 0]} size={[segW, wallHeight, wallThickness]} tileSize={4} material={mats.ashlarWall} />
-          <GothicArchway
-            width={doorwayWidth}
-            height={wallHeight}
-            thickness={wallThickness}
-            mats={mats}
-            isCrouchPortcullis={portal.isCrouch}
-          />
-        </group>
-      );
-    }
-
-    // Open-air Cliffside Lookout / Bell Belfry panoramic parapet overlooking the clouds & floating towers!
-    if ((variant === 'cliffside_lookout' || variant === 'bell_belfry') && room.lookoutDir === dir) {
-      return (
-        <group key={`${dir}_${ci}_${fo}`} position={[localX, localY, localZ]} rotation={[0, rotY, 0]}>
-          <mesh position={[0, 0.58, 0]} material={mats.carvedTrim}>
-            <boxGeometry args={[cellSize, 1.16, wallThickness]} />
-          </mesh>
-          {[-2.4, 0, 2.4].map((mx, mi) => (
-            <mesh key={mi} position={[mx, 1.32, 0]} material={mats.carvedTrim}>
-              <boxGeometry args={[1.0, 0.4, wallThickness + 0.14]} />
-            </mesh>
-          ))}
-          <TiledBox position={[-cellSize / 2 + 0.36, wallHeight / 2, 0]} size={[0.72, wallHeight, wallThickness + 0.1]} tileSize={4} material={mats.ashlarWall} />
-          <mesh position={[0, wallHeight - 0.38, 0]} material={mats.carvedTrim}>
-            <boxGeometry args={[cellSize, 0.76, wallThickness + 0.14]} />
-          </mesh>
-        </group>
-      );
-    }
-
-    // Check if the grid cell directly outside this wall bay (and 1 cell beyond) is truly OPEN SKY (no room behind it!)
     const gy = room.gridY ?? 0;
-    const ny = gy + fo;
-    const dxOut = dir === 'east' ? 1 : dir === 'west' ? -1 : 0;
-    const dzOut = dir === 'south' ? 1 : dir === 'north' ? -1 : 0;
     const nx = isNS ? room.gridX + ci : dir === 'west' ? room.gridX - 1 : room.gridX + sx;
     const nz = isNS ? (dir === 'north' ? room.gridZ - 1 : room.gridZ + sz) : room.gridZ + ci;
+    const dxOut = dir === 'east' ? 1 : dir === 'west' ? -1 : 0;
+    const dzOut = dir === 'south' ? 1 : dir === 'north' ? -1 : 0;
     const facesOpenSky =
+      !portal &&
       !!occupiedCells &&
-      !occupiedCells.has(`${nx},${ny},${nz}`) &&
-      !occupiedCells.has(`${nx + dxOut},${ny},${nz + dzOut}`);
-
-    // Carve a REAL OPEN-AIR tall gothic castle window ONLY when this bay truly faces the open sky!
+      !occupiedCells.has(`${nx},${gy + fo},${nz}`) &&
+      !occupiedCells.has(`${nx + dxOut},${gy + fo},${nz + dzOut}`);
     const wallSpan = isNS ? sx : sz;
     const isCenterBay = ci === Math.floor(wallSpan / 2) || (wallSpan >= 5 && (ci === 1 || ci === wallSpan - 2));
-    const hasPortalOnWall = (room.portals ?? []).some((p) => p.dir === dir && p.floorOffset === fo);
-    const showRealOpenWindow = facesOpenSky && isCenterBay && !hasPortalOnWall;
-    const showTapestry = !showRealOpenWindow && (variant === 'colossal_cathedral' || variant === 'grand_nave_hall' || variant === 'sanctuary_apse') && ci % 2 === 0;
-    const showTomb = !showRealOpenWindow && (variant === 'dungeon_cellblock' || variant === 'sacrificial_hall' || variant === 'cistern_vault') && fo === 0 && ci % 2 === 0;
-
-    if (showRealOpenWindow) {
-      // Physically carve a 2.4m wide × 4.0m tall OPEN-AIR gothic castle window you can actually look right out of!
-      const winW = 2.4;
-      const sideW = (cellSize - winW) / 2; // 2.8m left & right stone wall piers
-      const sideX = (winW + sideW) / 2;
-      const sillH = 1.9;
-      const winTop = 5.95;
-      const topH = Math.max(0.4, wallHeight - winTop);
-      const winH = winTop - sillH;
-      const winMidY = sillH + winH / 2;
-
-      return (
-        <group key={`${dir}_${ci}_${fo}`} position={[localX, localY, localZ]} rotation={[0, rotY, 0]}>
-          {/* Left & Right Solid Stone Wall Piers flanking the open window */}
-          <mesh position={[-sideX, wallHeight / 2, 0]} material={mats.ashlarWall}>
-            <boxGeometry args={[sideW, wallHeight, wallThickness]} />
-          </mesh>
-          <mesh position={[sideX, wallHeight / 2, 0]} material={mats.ashlarWall}>
-            <boxGeometry args={[sideW, wallHeight, wallThickness]} />
-          </mesh>
-          {/* Lower Stone Sill Wall (waist-high parapet) + Upper Stone Spandrel */}
-          <mesh position={[0, sillH / 2, 0]} material={mats.ashlarWall}>
-            <boxGeometry args={[winW + 0.08, sillH, wallThickness]} />
-          </mesh>
-          <mesh position={[0, winTop + topH / 2, 0]} material={mats.ashlarWall}>
-            <boxGeometry args={[winW + 0.08, topH, wallThickness]} />
-          </mesh>
-          {/* Sculpted Buttress Pilaster & Dado Plinth */}
-          <mesh position={[-cellSize / 2 + 0.28, wallHeight / 2, wallThickness / 2 + 0.2]} material={mats.carvedTrim}>
-            <boxGeometry args={[0.56, wallHeight, 0.4]} />
-          </mesh>
-          <mesh position={[0, 0.36, wallThickness / 2 + 0.1]} material={mats.carvedTrim}>
-            <boxGeometry args={[cellSize, 0.72, 0.2]} />
-          </mesh>
-          {/* Real 3D Carved Gothic Window Embrasure, Pointed Arch Shoulders & Slim Stone Mullions (100% OPEN TO THE SKY!) */}
-          <mesh position={[-winW / 2 - 0.1, winMidY, 0]} material={mats.carvedTrim}>
-            <boxGeometry args={[0.24, winH + 0.2, wallThickness + 0.22]} />
-          </mesh>
-          <mesh position={[winW / 2 + 0.1, winMidY, 0]} material={mats.carvedTrim}>
-            <boxGeometry args={[0.24, winH + 0.2, wallThickness + 0.22]} />
-          </mesh>
-          <mesh position={[0, sillH, 0]} material={mats.carvedTrim}>
-            <boxGeometry args={[winW + 0.56, 0.24, wallThickness + 0.3]} />
-          </mesh>
-          <mesh position={[0, winTop, 0]} material={mats.carvedTrim}>
-            <boxGeometry args={[winW + 0.56, 0.28, wallThickness + 0.26]} />
-          </mesh>
-          {/* Pointed gothic arch shoulders framing the top of the open view */}
-          <mesh position={[-0.68, winTop - 0.34, 0]} rotation={[0, 0, -0.58]} material={mats.carvedTrim}>
-            <boxGeometry args={[1.15, 0.26, wallThickness + 0.14]} />
-          </mesh>
-          <mesh position={[0.68, winTop - 0.34, 0]} rotation={[0, 0, 0.58]} material={mats.carvedTrim}>
-            <boxGeometry args={[1.15, 0.26, wallThickness + 0.14]} />
-          </mesh>
-          {/* Slim central stone mullion & upper transom bar */}
-          <mesh position={[0, winMidY, 0]} material={mats.carvedTrim}>
-            <boxGeometry args={[0.14, winH, 0.22]} />
-          </mesh>
-          <mesh position={[0, winMidY + 0.55, 0]} material={mats.carvedTrim}>
-            <boxGeometry args={[winW, 0.12, 0.22]} />
-          </mesh>
-        </group>
-      );
-    }
+    const isLookout =
+      !portal &&
+      (variant === 'cliffside_lookout' || variant === 'bell_belfry') &&
+      room.lookoutDir === dir;
+    const kind = portal ? 'portal' : isLookout ? 'parapet' : facesOpenSky && isCenterBay ? 'window' : 'solid';
 
     return (
-      <group key={`${dir}_${ci}_${fo}`} position={[localX, localY, localZ]} rotation={[0, rotY, 0]}>
-        <mesh position={[0, wallHeight / 2, 0]} material={mats.ashlarWall}>
-          <boxGeometry args={[cellSize, wallHeight, wallThickness]} />
-        </mesh>
-        {/* Sculpted gothic buttress pilaster + stone dado plinth */}
-        <mesh position={[-cellSize / 2 + 0.28, wallHeight / 2, wallThickness / 2 + 0.2]} material={mats.carvedTrim}>
-          <boxGeometry args={[0.56, wallHeight, 0.4]} />
-        </mesh>
-        <mesh position={[0, 0.36, wallThickness / 2 + 0.1]} material={mats.carvedTrim}>
-          <boxGeometry args={[cellSize, 0.72, 0.2]} />
-        </mesh>
-
-        {showTomb ? (
-          <mesh position={[0, 0.65, wallThickness / 2 + 0.45]} material={mats.darkBasalt}>
-            <boxGeometry args={[2.9, 0.95, 0.8]} />
-          </mesh>
-        ) : (
-          <>
-            {showTapestry && (
-              <mesh position={[0, 3.9, wallThickness / 2 + 0.12]} material={mats.crimsonTapestry}>
-                <planeGeometry args={[1.35, 3.0]} />
-              </mesh>
-            )}
-            {ci % 2 === 1 && <IronWallTorch position={[0, 2.8, wallThickness / 2 + 0.04]} mats={mats} />}
-          </>
-        )}
-      </group>
+      <GothicWallBay
+        key={`${dir}_${ci}_${fo}`}
+        kind={kind}
+        position={[localX, localY, localZ]}
+        rotationY={rotY}
+        crouch={portal?.isCrouch}
+      />
     );
   };
 
@@ -999,7 +771,16 @@ export function CastleChunkMesh({
     <group ref={groupRef} position={[room.center.x, room.center.y, room.center.z]}>
       {/* 1. LIVE 1:1 BLENDER ROOM PREFAB (models/rooms/room_<variant>.glb)!
              Edit any of the 22 room .glb files in Blender and every generated instance updates live! */}
-      <RawGlbScene relativePath={`models/rooms/room_${variant}.glb`} />
+      <RawGlbScene
+        relativePath={`models/rooms/room_${variant}.glb`}
+        materialColors={
+          variant === 'cistern_vault'
+            ? CISTERN_ROOM_MATERIAL_COLORS
+            : variant === 'ruined_viaduct'
+              ? VIADUCT_ROOM_MATERIAL_COLORS
+              : ROOM_MATERIAL_COLORS
+        }
+      />
       <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.floorAccent}>
         <ringGeometry args={[Math.max(2.2, ringR - 0.55), Math.max(2.75, ringR), 4]} />
       </mesh>

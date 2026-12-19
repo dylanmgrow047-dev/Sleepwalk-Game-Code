@@ -2101,7 +2101,6 @@ export function DreamScene() {
   );
 
   const castleMats = useMemo(() => createCastleMaterials(), []);
-  const crouchEdgesSet = useMemo(() => new Set(dream?.crouchEdges ?? []), [dream?.crouchEdges]);
   const openEdgesSet = useMemo(() => new Set(dream?.openEdges ?? []), [dream?.openEdges]);
 
   useEffect(() => {
@@ -2176,7 +2175,6 @@ export function DreamScene() {
           const oMaxZ = other.gridZ + (other.spanZ ?? 1);
           return rMinX < oMaxX && rMaxX > oMinX && rMinZ < oMaxZ && rMaxZ > oMinZ;
         };
-        const hasRoomAbove = dream.rooms.some((other) => other.id !== room.id && overlapsXZ(other) && (other.gridY ?? 0) > gy);
         const hasRoomBelow = dream.rooms.some((other) => other.id !== room.id && overlapsXZ(other) && (other.gridY ?? 0) < gy);
         return (
           <CastleChunkMesh
@@ -2185,11 +2183,7 @@ export function DreamScene() {
             mats={castleMats}
             cellSize={CELL_SIZE}
             wallHeight={WALL_HEIGHT}
-            doorwayWidth={DOORWAY_WIDTH}
-            wallThickness={WALL_THICKNESS}
-            crouchEdges={crouchEdgesSet}
             openEdges={openEdgesSet}
-            hasRoomAbove={hasRoomAbove}
             hasRoomBelow={hasRoomBelow}
             occupiedCells={occupiedCells}
           />

@@ -629,7 +629,12 @@ export function ApartmentScene() {
   return (
     <group>
       {/* Live 1:1 Blender Apartment 14B scene layer (models/scenes/scene_apartment.glb) */}
-      <RawGlbScene relativePath="models/scenes/scene_apartment.glb" />
+      {/* Fit the GLB's north/south crown moldings to the apartment's perimeter walls. */}
+      <RawGlbScene
+        relativePath="models/scenes/scene_apartment.glb"
+        position={[0, 0.83, 0]}
+        scale={[1.8, 1, 1.6]}
+      />
 
       {/* Night sky outside */}
       <color attach="background" args={['#090c14']} />
