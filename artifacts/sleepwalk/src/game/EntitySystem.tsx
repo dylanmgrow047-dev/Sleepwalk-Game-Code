@@ -512,179 +512,24 @@ function EntityInstance({
         <CustomModel name="monster_cloud_man" targetHeight={3.2} anchor="bottom" />
       )}
 
-      {/* === HOLLOW MONK: Hunched spindly cartoon-gothic figure with oversized pointed hood & rope belt === */}
+      {/* === HOLLOW MONK: Loaded live from monster_hollow_monk.glb! === */}
       {spawn.type === 'hollow_monk' && (
-        <group>
-          {/* Chunky flared robe skirt */}
-          <mesh position={[0, 1.15, 0]}>
-            <cylinderGeometry args={[0.32, 0.78, 2.3, 10]} />
-            <meshStandardMaterial color="#241c24" roughness={0.92} />
-          </mesh>
-          {/* Cinched golden-brown cartoon rope belt */}
-          <mesh position={[0, 1.35, 0]} rotation={[Math.PI / 2, 0, 0.06]}>
-            <torusGeometry args={[0.48, 0.065, 8, 16]} />
-            <meshStandardMaterial color="#a38246" roughness={0.85} />
-          </mesh>
-          {/* Droopy oversized robe sleeves */}
-          <mesh position={[-0.48, 1.72, 0.22]} rotation={[0.55, 0, 0.32]}>
-            <coneGeometry args={[0.24, 0.95, 8]} />
-            <meshStandardMaterial color="#1f1820" roughness={0.94} />
-          </mesh>
-          <mesh position={[0.48, 1.72, 0.22]} rotation={[0.55, 0, -0.32]}>
-            <coneGeometry args={[0.24, 0.95, 8]} />
-            <meshStandardMaterial color="#1f1820" roughness={0.94} />
-          </mesh>
-          {/* Hunched oversized crooked hood */}
-          <group position={[0, 2.48, 0.14]} rotation={[0.28, 0, 0.05]}>
-            <mesh>
-              <sphereGeometry args={[0.45, 12, 10]} />
-              <meshStandardMaterial color="#1c151c" roughness={0.95} />
-            </mesh>
-            {/* Pointed floppy cartoon hood tip */}
-            <mesh position={[0, 0.38, -0.28]} rotation={[-0.75, 0, 0]}>
-              <coneGeometry args={[0.32, 0.75, 8]} />
-              <meshStandardMaterial color="#1a131a" roughness={0.95} />
-            </mesh>
-            {/* Hollow pitch-black face opening */}
-            <mesh position={[0, -0.02, 0.32]} scale={[0.92, 1.15, 0.4]}>
-              <sphereGeometry args={[0.31, 10, 10]} />
-              <meshBasicMaterial color="#030205" />
-            </mesh>
-            {/* Two tiny eerie pinpoint glints deep inside the hood */}
-            <mesh position={[-0.1, 0.04, 0.43]}>
-              <sphereGeometry args={[0.032, 6, 6]} />
-              <meshBasicMaterial color="#ffe2a8" />
-            </mesh>
-            <mesh position={[0.1, 0.04, 0.43]}>
-              <sphereGeometry args={[0.032, 6, 6]} />
-              <meshBasicMaterial color="#ffe2a8" />
-            </mesh>
-          </group>
-        </group>
+        <CustomModel name="monster_hollow_monk" targetHeight={2.8} anchor="bottom" />
       )}
 
-      {/* === DREAM II: LANTERN GHOST (Chōchin-obake — oddball cartoon paper lantern with 1 big eye & curling tongue!) === */}
+      {/* === LANTERN GHOST: Loaded live from monster_lantern_ghost.glb! === */}
       {spawn.type === 'lantern_ghost' && (
-        <group>
-          {/* Corrugated glowing paper lantern body */}
-          <mesh scale={[0.92, 1.25, 0.92]}>
-            <sphereGeometry args={[0.78, 14, 12]} />
-            <meshStandardMaterial color="#f5d9a6" emissive="#d4682a" emissiveIntensity={0.75} roughness={0.65} />
-          </mesh>
-          {/* Dark wooden top & bottom lantern rims */}
-          <mesh position={[0, 0.96, 0]}>
-            <cylinderGeometry args={[0.42, 0.48, 0.16, 12]} />
-            <meshStandardMaterial color="#2b1b14" roughness={0.8} />
-          </mesh>
-          <mesh position={[0, -0.96, 0]}>
-            <cylinderGeometry args={[0.48, 0.42, 0.16, 12]} />
-            <meshStandardMaterial color="#2b1b14" roughness={0.8} />
-          </mesh>
-          {/* One huge bulbous staring cartoon eyeball */}
-          <mesh position={[0, 0.28, 0.65]}>
-            <sphereGeometry args={[0.3, 12, 10]} />
-            <meshStandardMaterial color="#fff9ed" roughness={0.25} />
-          </mesh>
-          <mesh position={[0, 0.28, 0.9]}>
-            <sphereGeometry args={[0.14, 8, 8]} />
-            <meshBasicMaterial color="#0b0810" />
-          </mesh>
-          {/* Gaping jagged grin & long curling crimson tongue */}
-          <mesh position={[0, -0.26, 0.62]} scale={[1.25, 0.55, 0.4]}>
-            <sphereGeometry args={[0.36, 10, 8]} />
-            <meshBasicMaterial color="#1f0409" />
-          </mesh>
-          <mesh position={[0, -0.54, 0.88]} rotation={[0.45, 0, 0]} scale={[0.45, 1.1, 0.35]}>
-            <capsuleGeometry args={[0.14, 0.55, 6, 8]} />
-            <meshStandardMaterial color="#cc293e" roughness={0.32} />
-          </mesh>
-        </group>
+        <CustomModel name="monster_lantern_ghost" targetHeight={2.2} anchor="center" />
       )}
 
-      {/* === DREAM II: UMBRELLA SPIRIT (Kasa-obake — hopping tattered red parasol with 1 big eye & wooden geta sandal!) === */}
+      {/* === UMBRELLA SPIRIT: Loaded live from monster_umbrella_spirit.glb! === */}
       {spawn.type === 'umbrella_spirit' && (
-        <group>
-          {/* Wooden parasol handle & single hopping geta sandal foot */}
-          <mesh position={[0, 0.95, 0]}>
-            <cylinderGeometry args={[0.07, 0.08, 1.7, 8]} />
-            <meshStandardMaterial color="#6e4a2d" roughness={0.8} />
-          </mesh>
-          <mesh position={[0, 0.14, 0.12]}>
-            <boxGeometry args={[0.34, 0.14, 0.64]} />
-            <meshStandardMaterial color="#8c5e38" roughness={0.78} />
-          </mesh>
-          {/* Folded/flared tattered red & cream cartoon parasol canopy */}
-          <mesh position={[0, 2.05, 0]}>
-            <coneGeometry args={[0.92, 1.35, 10]} />
-            <meshStandardMaterial color="#b82c2c" roughness={0.68} />
-          </mesh>
-          {/* Oversized single staring eye on front of parasol */}
-          <mesh position={[0, 1.95, 0.64]}>
-            <sphereGeometry args={[0.26, 12, 10]} />
-            <meshStandardMaterial color="#fff8eb" roughness={0.25} />
-          </mesh>
-          <mesh position={[0, 1.95, 0.86]}>
-            <sphereGeometry args={[0.12, 8, 8]} />
-            <meshBasicMaterial color="#0b0810" />
-          </mesh>
-          {/* Wide cheeky grin */}
-          <mesh position={[0, 1.48, 0.72]} scale={[1.1, 0.35, 0.3]}>
-            <sphereGeometry args={[0.28, 10, 8]} />
-            <meshBasicMaterial color="#1a0408" />
-          </mesh>
-        </group>
+        <CustomModel name="monster_umbrella_spirit" targetHeight={2.5} anchor="bottom" />
       )}
 
-      {/* === DREAM II: KAPPA STALKER (Mossy river yokai with water-dish head, turtle shell & gangly arms!) === */}
+      {/* === KAPPA STALKER: Loaded live from monster_kappa_stalker.glb! === */}
       {spawn.type === 'kappa_stalker' && (
-        <group>
-          {/* Hunched mossy-jade body + dark turtle carapace on back */}
-          <mesh position={[0, 1.15, 0]} scale={[0.95, 1.15, 0.85]}>
-            <sphereGeometry args={[0.56, 12, 10]} />
-            <meshStandardMaterial color="#3c6e58" roughness={0.55} />
-          </mesh>
-          <mesh position={[0, 1.2, -0.34]} scale={[0.92, 1.05, 0.55]}>
-            <sphereGeometry args={[0.56, 10, 10]} />
-            <meshStandardMaterial color="#274034" roughness={0.75} />
-          </mesh>
-          {/* Long gangly reaching cartoon arms */}
-          {[-0.64, 0.64].map((ax, i) => (
-            <mesh key={i} position={[ax, 1.15, 0.36]} rotation={[0.85, 0, ax < 0 ? 0.18 : -0.18]}>
-              <capsuleGeometry args={[0.1, 0.95, 5, 8]} />
-              <meshStandardMaterial color="#36634f" roughness={0.55} />
-            </mesh>
-          ))}
-          {/* Oversized tilted head with glowing water dish on top & yellow beak */}
-          <group position={[0, 1.98, 0.16]} rotation={[0.12, 0, 0.05]}>
-            <mesh>
-              <sphereGeometry args={[0.42, 12, 10]} />
-              <meshStandardMaterial color="#467d65" roughness={0.5} />
-            </mesh>
-            {/* Glowing water-dish crown */}
-            <mesh position={[0, 0.38, 0]}>
-              <cylinderGeometry args={[0.26, 0.3, 0.08, 12]} />
-              <meshStandardMaterial color="#6bf0e8" emissive="#2ab8b0" emissiveIntensity={0.85} roughness={0.15} />
-            </mesh>
-            {/* Big staring yellow-rimmed eyes */}
-            {[-0.16, 0.16].map((ex, i) => (
-              <group key={i} position={[ex, 0.08, 0.35]}>
-                <mesh>
-                  <sphereGeometry args={[0.095, 8, 8]} />
-                  <meshBasicMaterial color="#fff3b0" />
-                </mesh>
-                <mesh position={[0, 0, 0.08]}>
-                  <sphereGeometry args={[0.042, 6, 6]} />
-                  <meshBasicMaterial color="#09070d" />
-                </mesh>
-              </group>
-            ))}
-            {/* Wide yellow cartoon beak */}
-            <mesh position={[0, -0.08, 0.44]} rotation={[Math.PI / 2, 0, 0]}>
-              <coneGeometry args={[0.16, 0.32, 6]} />
-              <meshStandardMaterial color="#d9b64c" roughness={0.45} />
-            </mesh>
-          </group>
-        </group>
+        <CustomModel name="monster_kappa_stalker" targetHeight={2.35} anchor="bottom" />
       )}
 
       {/* === THE LISTENER: Loaded live from monster_the_listener.glb! === */}
