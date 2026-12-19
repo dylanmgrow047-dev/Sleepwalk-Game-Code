@@ -2,7 +2,7 @@
 set -eu
 
 PLAYTEST_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-REPO_ROOT="$(CDPATH= cd -- "$PLAYTEST_DIR/../.." && pwd)"
+REPO_ROOT="$(CDPATH= cd -- "$PLAYTEST_DIR/../../.." && pwd)"
 cd "$REPO_ROOT"
 
 if ! command -v pnpm >/dev/null 2>&1; then
@@ -11,7 +11,7 @@ if ! command -v pnpm >/dev/null 2>&1; then
 fi
 
 MOD_DIR="$PLAYTEST_DIR/MODDING"
-PUBLIC_DIR="$REPO_ROOT/artifacts/sleepwalk/public"
+PUBLIC_DIR="$REPO_ROOT/SLEEPWALK_GAME/artifacts/sleepwalk/public"
 PUBLIC_STAGING="$PLAYTEST_DIR/.public-staging"
 
 rm -rf "$PUBLIC_STAGING"

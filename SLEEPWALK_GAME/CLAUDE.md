@@ -10,12 +10,12 @@ Requirements: **Node.js 24+** and **pnpm** (`corepack enable`). No database or A
 pnpm install
 pnpm --filter @workspace/sleepwalk run dev        # starts on http://localhost:5173
 pnpm --filter @workspace/sleepwalk run typecheck  # TypeScript check
-BASE_PATH=./ pnpm --filter @workspace/sleepwalk run build  # Electron-ready bundle in artifacts/sleepwalk/dist/public
+BASE_PATH=./ pnpm --filter @workspace/sleepwalk run build  # Electron-ready bundle in SLEEPWALK_GAME/artifacts/sleepwalk/dist/public
 ```
 
 ## Repository Map
 
-- `artifacts/sleepwalk/src/game/` — Core game code:
+- `SLEEPWALK_GAME/artifacts/sleepwalk/src/game/` — Core game code:
   - `CustomModels.tsx` — Live `.glb` loader:
     - `<CustomModel />`: auto-scales individual props/monsters to `targetHeight` and anchors cleanly (`bottom` / `center` / `top`).
     - `<RawGlbScene />`: loads room & full-scene `.glb` prefabs at **exact 1:1 Blender meters** (`scale = [1, 1, 1]`, origin `0,0,0` = floor center) so adding tall or off-center objects in Blender never shrinks or shifts the room/scene.
@@ -27,14 +27,15 @@ BASE_PATH=./ pnpm --filter @workspace/sleepwalk run build  # Electron-ready bund
   - `MeadowScene.tsx` — Dream Meadow Charm Shop powered by live `scene_dream_shop.glb` + buyable charm easels.
   - `Dream2Scene.tsx` — Dream II Sunken Zen Garden + live `scene_zen_garden.glb` layer.
   - `PlayerController.tsx` — First-person movement, jumping, crouching, walkable top-surface colliders, and configurable keybinds.
-  - `modConfig.ts` & `public/mod-config.js` — Live runtime config (`window.__SLEEPWALK_MOD__`) for entity limits/speeds, player physics, apartment toggles, and keybinds without rebuilding.
+    - `modConfig.ts` & `public/mod-config.js` — Runtime config (`window.__SLEEPWALK_MOD__`) for entity limits/speeds, player physics, apartment toggles, and keybinds.
   - `store.ts` & `types.ts` — Zustand game state, save data, charms, and item catalog.
-- `artifacts/sleepwalk/public/models/` — **102 Blender-importable `.glb` files**:
+  - `SLEEPWALK_GAME/artifacts/sleepwalk/public/models/` — **102 Blender-importable `.glb` files**:
   - Root (`77` files): 10 custom sculpted Blender castle hero models, castle props, pickups, puzzle doors, all 10 monsters, apartment furniture, meadow & zen assets.
   - `rooms/` (`22` files): 1:1 live-loaded Castle room prefabs (`room_gatehouse_courtyard.glb` through `room_sanctuary_apse.glb`).
   - `scenes/` (`3` files): 1:1 live-loaded full scenes (`scene_dream_shop.glb`, `scene_apartment.glb`, `scene_zen_garden.glb`).
-- `artifacts/sleepwalk/electron/main.cjs` — Electron launcher used by `Sleepwalk.app` to serve `dist/` and live-override `/mod-config.js` (from sibling `01_GAME_CONFIG/*.js`) and `/models/**` (from sibling `02_ALL_GAME_ASSETS/01_blender_glb_models/`).
-- `DOWNLOAD_MAC_GAME/` — Ready-to-play Intel macOS Moddable `.zip` build (`Sleepwalk-macOS-Intel-Moddable.zip`).
+- `SLEEPWALK_GAME/artifacts/sleepwalk/electron/main.cjs` — Electron launcher used by `Sleepwalk.app`.
+- `SLEEPWALK_GAME/DOWNLOAD_MAC_GAME/` — Intel macOS Moddable ZIP and browser playtest build.
+- `SLEEPWALK_GAME/DOWNLOAD_MAC_GAME/PLAYTEST_BROWSER/MODDING/` — Canonical browser-playtest settings and editable `.glb` assets.
 
 ## Desktop Build Notes (macOS Intel)
 

@@ -35,10 +35,11 @@ minimumReleaseAgeExclude:
   - stripe-replit-sync
 
 packages:
-  - artifacts/*
-  - lib/*
-  - lib/integrations/*
-  - scripts
+  - SLEEPWALK_GAME/artifacts/*
+  - EVERYTHING_ELSE/artifacts/*
+  - EVERYTHING_ELSE/lib/*
+  - EVERYTHING_ELSE/lib/integrations/*
+  - EVERYTHING_ELSE/scripts
 
 catalog:
   '@replit/vite-plugin-cartographer': ^0.5.21

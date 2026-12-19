@@ -4,13 +4,13 @@
   "files": [],
   "references": [
     {
-      "path": "./lib/db"
+      "path": "./EVERYTHING_ELSE/lib/db"
     },
     {
-      "path": "./lib/api-client-react"
+      "path": "./EVERYTHING_ELSE/lib/api-client-react"
     },
     {
-      "path": "./lib/api-zod"
+      "path": "./EVERYTHING_ELSE/lib/api-zod"
     }
   ]
 }

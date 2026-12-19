@@ -41,6 +41,7 @@ export default defineConfig({
         import.meta.dirname,
         '..',
         '..',
+        '..',
         'attached_assets',
       ),
     },
