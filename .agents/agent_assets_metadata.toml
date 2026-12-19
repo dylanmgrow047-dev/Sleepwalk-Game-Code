@@ -70,3 +70,17 @@ mtime_ms = 1797646980961
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e7329831-c2fc-45cf-b3df-6417296d2edf/430fdfd4-1ecd-46df-abd4-68df2802fb57/586e3b9c-b69b-47c2-83ef-6bbcfdcc1a4a"
 storage_version_token = "1797646988984090"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "dPHaITb1SvvI4uentG5gb"
+uri = "file://generated-artifacts/Sleepwalk-macOS-Intel.zip"
+type = "unspecified"
+title = "Sleepwalk — Ready-to-Run macOS App (Intel & Universal-Compatible .zip)"
+description = "Standalone Intel x64 Sleepwalk.app (runs natively on Intel Macs and on Apple Silicon Macs via Rosetta 2) plus OPEN_SLEEPWALK_FIRST_TIME.command to clear Apple's Unknown Developer warning in one click."
+logical_id = "98cabcb8-6e37-4506-8a65-80e919e1e330"
+content_hash = "sha256:0219df6890e711e49d86bfe7cb5581e095940b55b095c7aeae34467b36f5b9f2"
+size = 91729507
+mtime_ms = 1797647326429
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e7329831-c2fc-45cf-b3df-6417296d2edf/98cabcb8-6e37-4506-8a65-80e919e1e330/048f4a96-74e6-4def-907a-df657479104f"
+storage_version_token = "1797647337777435"
+content_type = "application/octet-stream"
