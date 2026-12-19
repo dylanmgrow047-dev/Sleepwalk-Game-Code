@@ -14,3 +14,17 @@ mtime_ms = 1797628182438
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e7329831-c2fc-45cf-b3df-6417296d2edf/7e127b9b-30f5-484b-84ed-b52efbb34e39/79848e1b-4c9b-4c81-adf1-1da97da37d4a"
 storage_version_token = "1797628189351226"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "E2nbqyRSGLWqE8ChX6iqG"
+uri = "file://generated-artifacts/sleepwalk-full-project.zip"
+type = "unspecified"
+title = "Sleepwalk — Complete Standalone Project & Assets (.zip)"
+description = "All 30 active source files, 10 custom Blender .glb models in public/models/, standalone package.json/vite.config.ts/tsconfig.json, README.md setup guide, and all 59 unused template files plus raw attached assets neatly separated in unused-files/."
+logical_id = "8b535f28-ad10-4d21-8421-135255bb568a"
+content_hash = "sha256:9b2d6c2fe2e0d2db3ca064db60d6cd3c0046c89fbeff243cf10a9ee754e58439"
+size = 591321
+mtime_ms = 1797642581545
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e7329831-c2fc-45cf-b3df-6417296d2edf/8b535f28-ad10-4d21-8421-135255bb568a/74149358-4260-466d-a3e0-278252e17eff"
+storage_version_token = "1797642588301753"
+content_type = "application/octet-stream"
