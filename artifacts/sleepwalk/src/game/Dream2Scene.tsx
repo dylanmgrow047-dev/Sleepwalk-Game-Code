@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameStore, ITEM_CATALOG } from './store';
+import { RawGlbScene } from './CustomModels';
 import { FloorMouthMesh, GlassEyeBeacons, ActiveUtilityProps } from './FloorMouthMesh';
 import { CELL_SIZE, DOORWAY_WIDTH, WALL_HEIGHT, WALL_THICKNESS } from './proceduralGenerator';
 import { createFurnitureWoodTexture, createZenSandTexture } from './textures';
@@ -955,6 +956,8 @@ export function Dream2Scene() {
 
   return (
     <group>
+      {/* Live 1:1 Blender Zen Garden scene layer (models/scenes/scene_zen_garden.glb) */}
+      <RawGlbScene relativePath="models/scenes/scene_zen_garden.glb" />
       <ZenTerrorAtmosphere mats={mats} waterRef={waterRef} oniLoomRef={oniLoomRef} />
       <FloodedHorizon mats={mats} waterRef={waterRef} oniLoomRef={oniLoomRef} />
 

@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CHARM_ORDER, useGameStore } from './store';
 import { getModConfig } from './modConfig';
+import { RawGlbScene } from './CustomModels';
 import { createShopPaintingTexture } from './MeadowScene';
 import { BathroomMirror, SimplePlayerGuy } from './ApartmentMirror';
 import {
@@ -584,6 +585,9 @@ export function ApartmentScene() {
 
   return (
     <group>
+      {/* Live 1:1 Blender Apartment 14B scene layer (models/scenes/scene_apartment.glb) */}
+      <RawGlbScene relativePath="models/scenes/scene_apartment.glb" />
+
       {/* Night sky outside */}
       <color attach="background" args={['#090c14']} />
       <fog attach="fog" args={['#090c14', 18, 52]} />

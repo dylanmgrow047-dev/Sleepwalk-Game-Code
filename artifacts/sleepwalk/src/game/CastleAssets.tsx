@@ -2,7 +2,7 @@ import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getRoomInteriorProps, type RoomInteriorProp } from './castleGenerator';
-import { CustomModel } from './CustomModels';
+import { CustomModel, RawGlbScene } from './CustomModels';
 import type { DreamRoom } from './types';
 
 export interface CastleMaterials {
@@ -997,11 +997,10 @@ export function CastleChunkMesh({
 
   return (
     <group ref={groupRef} position={[room.center.x, room.center.y, room.center.z]}>
-      {/* 1. RESTORED ORIGINAL INLAID MONASTERY FLOOR across the full multi-cell footprint! */}
-      <mesh position={[0, -0.18, 0]} material={mats.flagstoneFloor}>
-        <boxGeometry args={[widthX, 0.34, widthZ]} />
-      </mesh>
-      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.floorAccent}>
+      {/* 1. LIVE 1:1 BLENDER ROOM PREFAB (models/rooms/room_<variant>.glb)!
+             Edit any of the 22 room .glb files in Blender and every generated instance updates live! */}
+      <RawGlbScene relativePath={`models/rooms/room_${variant}.glb`} />
+      <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.floorAccent}>
         <ringGeometry args={[Math.max(2.2, ringR - 0.55), Math.max(2.75, ringR), 4]} />
       </mesh>
 
@@ -1012,7 +1011,7 @@ export function CastleChunkMesh({
         </mesh>
       )}
 
-      {/* 2. CEILING — Open-Sky Crenellated Battlements in Start Courtyard, else Soaring Gothic Vaulted Ceiling at totalH! */}
+      {/* 2. CEILING ACCENTS — Open-Sky Battlements or Hanging Iron Chandeliers (ceiling slab lives in room_<variant>.glb!) */}
       {isOpenSky ? (
         <group position={[0, totalH, 0]}>
           {Array.from({ length: sx * 2 }).map((_, i) => {
@@ -1044,21 +1043,6 @@ export function CastleChunkMesh({
         </group>
       ) : (
         <group>
-          {/* Ceiling slab strictly flush BELOW totalH (y = totalH - 0.30 .. totalH - 0.02) so it NEVER pokes through Floor 2! */}
-          <mesh position={[0, totalH - 0.16, 0]} material={mats.vaultStone}>
-            <boxGeometry args={[widthX, 0.28, widthZ]} />
-          </mesh>
-          {/* Transverse Gothic Vault Ribs spaced every 8m along the room! */}
-          {Array.from({ length: Math.max(1, sx - 1) }).map((_, i) => (
-            <mesh key={`rx_${i}`} position={[-halfX + (i + 1) * cellSize, totalH - 0.44, 0]} material={mats.carvedTrim}>
-              <boxGeometry args={[0.56, 0.38, widthZ]} />
-            </mesh>
-          ))}
-          {Array.from({ length: Math.max(1, sz - 1) }).map((_, i) => (
-            <mesh key={`rz_${i}`} position={[0, totalH - 0.44, -halfZ + (i + 1) * cellSize]} material={mats.carvedTrim}>
-              <boxGeometry args={[widthX, 0.38, 0.56]} />
-            </mesh>
-          ))}
           {/* Hanging Iron Cathedral Chandeliers */}
           <CathedralChandelier y={totalH - 2.4} mats={mats} />
           {sx >= 5 && (
@@ -1565,38 +1549,7 @@ export function CastleChunkMesh({
         return null;
       })}
 
-      {variant === 'cistern_vault' && (
-        <group>
-          <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[14, 14]} />
-            <meshStandardMaterial color="#1d3540" roughness={0.14} metalness={0.55} />
-          </mesh>
-          <mesh position={[0, 0.07, 0]} material={mats.carvedTrim}>
-            <boxGeometry args={[14.4, 0.08, 3.0]} />
-          </mesh>
-          <mesh position={[0, 0.07, 0]} material={mats.carvedTrim}>
-            <boxGeometry args={[3.0, 0.08, 14.4]} />
-          </mesh>
-        </group>
-      )}
-
-      {variant === 'collapsed_nave' && (
-        <group>
-          <mesh position={[-6, 0.6, 3.2]} rotation={[0.1, 0.4, Math.PI / 2]} material={mats.carvedTrim}>
-            <cylinderGeometry args={[0.56, 0.6, 4.4, 8]} />
-          </mesh>
-          <mesh position={[6, 0.55, -3.5]} rotation={[0, -0.5, Math.PI / 2]} material={mats.ashlarWall}>
-            <cylinderGeometry args={[0.52, 0.56, 4.0, 8]} />
-          </mesh>
-        </group>
-      )}
-
-      {variant === 'curved_gallery' && (
-        <mesh position={[0, wallHeight / 2, 0]} material={mats.carvedTrim}>
-          <cylinderGeometry args={[1.6, 1.85, wallHeight, 10]} />
-        </mesh>
-      )}
-
+      {/* Cistern pool, collapsed nave columns, and curved gallery pier now live inside their live room_*.glb prefabs! */}
       {wallBays}
     </group>
   );

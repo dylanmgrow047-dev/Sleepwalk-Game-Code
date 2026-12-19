@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { RawGlbScene } from './CustomModels';
 import { CHARM_CATALOG, CHARM_ORDER, getCrownShopCost, useGameStore } from './store';
 import type { CharmId } from './types';
 
@@ -287,17 +288,6 @@ export function MeadowScene() {
     };
   }, [textures]);
 
-  const flowers = useMemo(() => {
-    const arr: { x: number; z: number; c: string }[] = [];
-    const palette = ['#f5e08a', '#f7b2c4', '#ffffff', '#b8dcff'];
-    for (let i = 0; i < 65; i++) {
-      const ang = (i * 2.399) % (Math.PI * 2);
-      const r = 4 + ((i * 7.3) % 24);
-      arr.push({ x: Math.cos(ang) * r, z: Math.sin(ang) * r - 4, c: palette[i % palette.length] });
-    }
-    return arr;
-  }, []);
-
   const spirits = useMemo(
     () =>
       Array.from({ length: 10 }, (_, i) => ({
@@ -320,31 +310,9 @@ export function MeadowScene() {
       <directionalLight position={[22, 36, 16]} intensity={1.1} color="#ffe7ba" />
       <hemisphereLight args={['#e8f2ff', '#5d7a4f', 0.55]} />
 
-      {/* Vast lush grass meadow floor */}
-      <mesh position={[0, -0.25, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[75, 40]} />
-        <meshStandardMaterial color="#678a54" roughness={0.94} />
-      </mesh>
-      {/* Gentle rolling background hills */}
-      {[
-        [-32, -3.5, -28, 18],
-        [30, -4.0, -32, 20],
-        [-36, -4.2, 14, 16],
-        [34, -3.8, 16, 19],
-      ].map(([hx, hy, hz, r], i) => (
-        <mesh key={i} position={[hx, hy, hz]} scale={[1.4, 0.42, 1.4]}>
-          <sphereGeometry args={[r, 16, 12]} />
-          <meshStandardMaterial color="#587a48" roughness={0.95} />
-        </mesh>
-      ))}
-
-      {/* Scattered wildflowers */}
-      {flowers.map((f, i) => (
-        <mesh key={i} position={[f.x, 0.08, f.z]}>
-          <dodecahedronGeometry args={[0.14, 0]} />
-          <meshBasicMaterial color={f.c} />
-        </mesh>
-      ))}
+      {/* Full Dream Shop Scene loaded live 1:1 from models/scenes/scene_dream_shop.glb!
+          Edit scene_dream_shop.glb in Blender to add trees, cottages, statues, or reshape the meadow. */}
+      <RawGlbScene relativePath="models/scenes/scene_dream_shop.glb" />
 
       {/* Peaceful Egg-Like Entities wandering the meadow */}
       {spirits.map((sp) => (
@@ -367,24 +335,6 @@ export function MeadowScene() {
           />
         );
       })}
-
-      {/* Wooden Wake-Up Archway behind player (z = 9) */}
-      <group position={[0, 0, 9]}>
-        {[-1.5, 1.5].map((px, i) => (
-          <mesh key={i} position={[px, 2.0, 0]}>
-            <cylinderGeometry args={[0.18, 0.22, 4.0, 8]} />
-            <meshStandardMaterial color="#6e4d33" roughness={0.85} />
-          </mesh>
-        ))}
-        <mesh position={[0, 4.0, 0]}>
-          <boxGeometry args={[3.8, 0.34, 0.44]} />
-          <meshStandardMaterial color="#5c3e28" roughness={0.85} />
-        </mesh>
-        <mesh position={[0, 1.9, 0]}>
-          <planeGeometry args={[2.6, 3.6]} />
-          <meshBasicMaterial color="#fff3cc" transparent opacity={0.42} side={THREE.DoubleSide} />
-        </mesh>
-      </group>
     </group>
   );
 }

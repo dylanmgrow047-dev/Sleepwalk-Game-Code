@@ -240,3 +240,68 @@ export function CustomModel({
     </Suspense>
   );
 }
+
+function RawGlbSceneInner({
+  relativePath,
+  position = [0, 0, 0],
+  rotation = [0, 0, 0],
+}: {
+  relativePath: string;
+  position?: [number, number, number];
+  rotation?: [number, number, number];
+}) {
+  const { scene } = useGLTF(`${BASE}${relativePath}`);
+
+  const prepared = useMemo(() => {
+    const clone = scene.clone(true);
+    const toRemove: THREE.Object3D[] = [];
+    clone.traverse((obj) => {
+      if (obj.name === 'Bowl.001' || /^Bowl\.00\d+$/.test(obj.name)) {
+        toRemove.push(obj);
+      }
+    });
+    for (const obj of toRemove) {
+      obj.parent?.remove(obj);
+    }
+    clone.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.frustumCulled = false;
+        if (Array.isArray(mesh.material)) {
+          mesh.material = mesh.material.map((m) => {
+            const cm = m.clone();
+            cm.side = THREE.DoubleSide;
+            return cm;
+          });
+        } else if (mesh.material) {
+          const cm = mesh.material.clone();
+          cm.side = THREE.DoubleSide;
+          mesh.material = cm;
+        }
+      }
+    });
+    return clone;
+  }, [scene]);
+
+  return <primitive object={prepared} position={position} rotation={rotation} />;
+}
+
+/**
+ * Loads a room or full-scene .glb prefab at EXACT 1:1 Blender world meters (scale 1, origin 0,0,0).
+ * Adding tall objects or off-center props in Blender will NEVER shrink or shift the room/scene!
+ */
+export function RawGlbScene({
+  relativePath,
+  position = [0, 0, 0],
+  rotation = [0, 0, 0],
+}: {
+  relativePath: string;
+  position?: [number, number, number];
+  rotation?: [number, number, number];
+}) {
+  return (
+    <Suspense fallback={null}>
+      <RawGlbSceneInner relativePath={relativePath} position={position} rotation={rotation} />
+    </Suspense>
+  );
+}
