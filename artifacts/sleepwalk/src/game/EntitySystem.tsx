@@ -15,6 +15,9 @@ const ENTITY_RADIUS = 0.55;
 interface EntityRuntime {
   pos: THREE.Vector3;
   spawnPos: THREE.Vector3;
+  lastProgressPos: THREE.Vector3;
+  stuckTimer: number;
+  farTimer: number;
   currentRoomId: string;
   hasSpawned: boolean;
   activated: boolean;
@@ -118,11 +121,21 @@ function getNextPathTarget(
   return { x: mx + Math.sign(dx) * 1.4, z: mz + Math.sign(dz) * 1.4 };
 }
 
-function resolveEntityWalls(pos: THREE.Vector3, nextX: number, nextZ: number, walls: AABB[]) {
+function resolveEntityWalls(
+  pos: THREE.Vector3,
+  nextX: number,
+  nextZ: number,
+  walls: AABB[],
+  unlockedDoorIds: Set<string>,
+) {
   let x = nextX;
   let z = nextZ;
+  const footY = pos.y + 0.25;
+  const headY = pos.y + 1.8;
 
   for (const w of walls) {
+    if (w.doorId && unlockedDoorIds.has(w.doorId)) continue;
+    if (headY <= w.minY || footY >= w.maxY) continue;
     if (
       x + ENTITY_RADIUS > w.minX &&
       x - ENTITY_RADIUS < w.maxX &&
@@ -135,6 +148,8 @@ function resolveEntityWalls(pos: THREE.Vector3, nextX: number, nextZ: number, wa
   }
 
   for (const w of walls) {
+    if (w.doorId && unlockedDoorIds.has(w.doorId)) continue;
+    if (headY <= w.minY || footY >= w.maxY) continue;
     if (
       x + ENTITY_RADIUS > w.minX &&
       x - ENTITY_RADIUS < w.maxX &&
@@ -186,6 +201,9 @@ function EntityInstance({
   const runtime = useRef<EntityRuntime>({
     pos: new THREE.Vector3(spawn.position.x, spawn.position.y, spawn.position.z),
     spawnPos: new THREE.Vector3(spawn.position.x, spawn.position.y, spawn.position.z),
+    lastProgressPos: new THREE.Vector3(spawn.position.x, spawn.position.y, spawn.position.z),
+    stuckTimer: 0,
+    farTimer: 0,
     currentRoomId: spawn.roomId,
     hasSpawned: false,
     activated: spawn.type !== 'stone_statue',
@@ -249,6 +267,8 @@ function EntityInstance({
         kappa_stalker: 1.45,
         the_listener: 2.3,
         long_man: 3.85,
+        abyssal_angler: 1.65,
+        drowned_diver: 2.35,
       };
       const faceY = (faceHeightMap[spawn.type] ?? 1.8) * lungeScale;
 
@@ -364,8 +384,32 @@ function EntityInstance({
           shouldChase = true;
           speed = 2.65;
         }
+      } else if (spawn.type === 'abyssal_angler') {
+        // Sunken Ruins bioluminescent predator — fast burst hunter through flooded halls
+        if (dist < 28) {
+          shouldChase = true;
+          speed = 3.95 + (state.terror / 100) * 1.1;
+        }
+      } else if (spawn.type === 'drowned_diver') {
+        // Heavy brass-helmeted deep-sea stalker — relentless tracking & sound-sensitive
+        if (dist < 32 || (state.noiseLevel > 0.25 && dist < 38)) {
+          shouldChase = true;
+          speed = 3.35;
+        }
+      }
+
+      // Marked Prey curse: alerts all entities across the map to actively hunt you!
+      if (now < state.entitiesAlertedUntil) {
+        shouldChase = true;
+        speed = Math.max(speed, 4.1);
       }
     }
+
+    // Apply live mod speedMultiplier
+    speed *= modEntities.speedMultiplier || 1.0;
+
+    // Build live set of unlocked doors so entities walk freely through open doorways and never through locked ones
+    const unlockedDoorIds = new Set(state.dream.doors.filter((d) => d.unlocked).map((d) => d.id));
 
     // Distraction Bell decoy overrides chase target and lures entities away!
     const decoyActive = now < state.decoyUntil && !!state.decoyPos;
@@ -399,6 +443,7 @@ function EntityInstance({
             rt.pos.x + dirX * speed * dt,
             rt.pos.z + dirZ * speed * dt,
             walls,
+            unlockedDoorIds,
           );
           rt.pos.x = resolved.x;
           rt.pos.z = resolved.z;
@@ -415,9 +460,47 @@ function EntityInstance({
         THREE.MathUtils.lerp(rt.pos.x, targetX, dt * 0.8),
         THREE.MathUtils.lerp(rt.pos.z, targetZ, dt * 0.8),
         walls,
+        unlockedDoorIds,
       );
       rt.pos.x = resolved.x;
       rt.pos.z = resolved.z;
+    }
+
+    // === FAR / STUCK DESPAWN & RESPAWN ===
+    // If the player is far away (> 46m for 8s) OR the entity hasn't moved > 0.5m in 6s while active,
+    // despawn it briefly and relocate it to a fresh reachable room near the player's floor!
+    const movedSinceCheck = Math.hypot(
+      rt.pos.x - rt.lastProgressPos.x,
+      rt.pos.z - rt.lastProgressPos.z,
+    );
+    if (movedSinceCheck > 0.55) {
+      rt.lastProgressPos.copy(rt.pos);
+      rt.stuckTimer = 0;
+    } else if (shouldChase || spawn.type !== 'stone_statue') {
+      rt.stuckTimer += dt;
+    }
+    if (dist > 46) {
+      rt.farTimer += dt;
+    } else {
+      rt.farTimer = 0;
+    }
+
+    if (rt.stuckTimer > 6.5 || rt.farTimer > 8.0) {
+      rt.stuckTimer = 0;
+      rt.farTimer = 0;
+      rt.poofUntil = now + 3000 + Math.random() * 2000;
+      const nextRoom = pickRandomDistantRoom(
+        state.dream.rooms,
+        playerPos.x,
+        playerPos.z,
+        rt.currentRoomId,
+      );
+      rt.currentRoomId = nextRoom.id;
+      rt.pos.set(nextRoom.center.x, nextRoom.elevation, nextRoom.center.z);
+      rt.spawnPos.copy(rt.pos);
+      rt.lastProgressPos.copy(rt.pos);
+      groupRef.current.visible = false;
+      return;
     }
 
     // Smoothly track multi-floor vertical elevation when climbing/descending stairwells!
@@ -457,7 +540,7 @@ function EntityInstance({
       entityRoom?.id === playerRoom?.id &&
       (rt.activated || spawn.type !== 'stone_statue')
     ) {
-      const terrorHit = spawn.type === 'stone_statue' ? 28 : 25;
+      const terrorHit = 60;
       audioEngine.playJumpscare();
       state.triggerJumpscare(terrorHit, spawn.type);
 

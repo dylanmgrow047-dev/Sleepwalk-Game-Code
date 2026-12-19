@@ -17,6 +17,29 @@ export interface CharmDefinition {
   accent: string;
 }
 
+export type CurseId =
+  | 'curse_creeping_dread'
+  | 'curse_terror_spike'
+  | 'curse_hunted'
+  | 'curse_extra_stalker';
+
+export type BoonId =
+  | 'boon_iron_nerves'
+  | 'boon_fleet_foot'
+  | 'boon_silent_step';
+
+export interface CurseDefinition {
+  id: CurseId;
+  name: string;
+  description: string;
+}
+
+export interface BoonDefinition {
+  id: BoonId;
+  name: string;
+  description: string;
+}
+
 export type GamePhase =
   | 'title'
   | 'playing'
@@ -70,6 +93,8 @@ export type DoorType =
   | 'symbol_door'
   | 'beetle_door'
   | 'wooden_exit'
+  | 'coral_seal'
+  | 'barnacle_vault'
   | 'bamboo_gate'
   | 'paper_shoji'
   | 'oni_gate'
@@ -85,7 +110,9 @@ export type EntityType =
   | 'umbrella_spirit'
   | 'kappa_stalker'
   | 'the_listener'
-  | 'long_man';
+  | 'long_man'
+  | 'abyssal_angler'
+  | 'drowned_diver';
 
 export type RoomType =
   | 'start'

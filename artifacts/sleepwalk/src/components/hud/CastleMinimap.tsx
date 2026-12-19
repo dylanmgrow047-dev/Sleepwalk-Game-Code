@@ -10,18 +10,10 @@ import { FLOOR_HEIGHT, GRID_UNIT } from '@/game/castleGenerator';
  */
 export function CastleMinimap() {
   const dream = useGameStore((s) => s.dream);
+  const exploredRoomIds = useGameStore((s) => s.exploredRoomIds);
+  const markRoomExplored = useGameStore((s) => s.markRoomExplored);
   const [playerPos, setPlayerPos] = useState({ x: 0, y: 0, z: 0 });
-  const [exploredIds, setExploredIds] = useState<Set<string>>(() => new Set());
-
-  // Reset explored rooms whenever a fresh Dream run starts (start room begins explored)
-  useEffect(() => {
-    if (!dream) {
-      setExploredIds(new Set());
-      return;
-    }
-    const start = dream.rooms.find((r) => r.type === 'start');
-    setExploredIds(new Set(start ? [start.id] : []));
-  }, [dream?.seed]);
+  const exploredIds = useMemo(() => new Set(exploredRoomIds), [exploredRoomIds]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -41,17 +33,12 @@ export function CastleMinimap() {
           return px >= minX && px <= maxX && pz >= minZ && pz <= maxZ && py >= minY && py <= maxY;
         });
         if (hit) {
-          setExploredIds((prev) => {
-            if (prev.has(hit.id)) return prev;
-            const next = new Set(prev);
-            next.add(hit.id);
-            return next;
-          });
+          markRoomExplored(hit.id);
         }
       }
     }, 100);
     return () => window.clearInterval(id);
-  }, [dream]);
+  }, [dream, markRoomExplored]);
 
   const bounds = useMemo(() => {
     if (!dream || dream.rooms.length === 0) {
@@ -136,10 +123,10 @@ export function CastleMinimap() {
               y={rz + 0.5}
               width={Math.max(2, rw - 1)}
               height={Math.max(2, rh - 1)}
-              fill="rgba(160, 150, 175, 0.08)"
-              stroke="rgba(160, 150, 175, 0.18)"
+              fill="rgba(180, 170, 200, 0.16)"
+              stroke="rgba(210, 195, 225, 0.38)"
               strokeDasharray="2 2"
-              strokeWidth={0.8}
+              strokeWidth={0.9}
             />
           );
         })}

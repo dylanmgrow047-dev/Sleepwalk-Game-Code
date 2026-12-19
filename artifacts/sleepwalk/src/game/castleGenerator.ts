@@ -688,9 +688,9 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
     placeItemOnProp(reqKey, nextDistributedRoom());
   }
 
-  // Place 3 Surreal Neutral Dream Creatures in quiet halls (interact with E for a gift & calm Terror!)
+  // Place 3 Surreal Neutral Dream Creatures in quiet halls (interact with E to gamble for Boons or risk Curses!)
   const neutralTemplates: { type: NeutralCreatureType; name: string; gift: ItemId }[] = [
-    { type: 'porcelain_monk', name: 'Porcelain Bell-Keeper', gift: 'spirit_bell' },
+    { type: 'porcelain_monk', name: 'Porcelain Bell-Keeper', gift: 'distraction_bell' },
     { type: 'moth_oracle', name: 'Lunar Moth Oracle', gift: 'painting' },
     { type: 'clockwork_deer', name: 'Cloud-Antlered Stag', gift: 'rusted_compass' },
   ];

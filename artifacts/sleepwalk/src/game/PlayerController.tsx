@@ -280,8 +280,12 @@ export function PlayerController() {
     const controls = getControls();
     const crouching = controls.crouch;
     const hasWindstep = (state.scene === 'dream1' || state.scene === 'dream2') && state.hasCharmEquipped('charm_windstep');
+    const hasFleetFoot = (state.scene === 'dream1' || state.scene === 'dream2') && state.activeBoons.includes('boon_fleet_foot');
     const mod = getModConfig();
-    const speedBoost = (now < state.speedBoostUntil ? 1.55 : 1.0) * (hasWindstep ? 1.2 : 1.0);
+    const speedBoost =
+      (now < state.speedBoostUntil ? 1.55 : 1.0) *
+      (hasWindstep ? 1.2 : 1.0) *
+      (hasFleetFoot ? 1.18 : 1.0);
     const sprinting = controls.sprint && !crouching;
 
     const moveSpeed =
@@ -789,15 +793,18 @@ export function PlayerController() {
         }
       }
 
-      // Wake-Up Archway behind player
+      // Archway behind player (continues to Dream II between levels, or wakes up to Apartment)
       checkTarget(
         0,
         1.8,
         9,
         3.6,
         {
-          label: 'Wake Up Now',
-          sublabel: 'Return to Apartment 14B',
+          label: state.meadowNextScene === 'dream2' ? 'Enter Dream II — Sunken Ruins' : 'Wake Up Now',
+          sublabel:
+            state.meadowNextScene === 'dream2'
+              ? 'Descend into the underwater ruins'
+              : 'Return to Apartment 14B',
           keyHint: 'E',
           actionId: 'meadow_wake',
         },

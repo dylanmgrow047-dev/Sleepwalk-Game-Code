@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useGameStore } from '@/game/store';
+import { BOON_CATALOG, CURSE_CATALOG, useGameStore } from '@/game/store';
 import { CastleMinimap } from './CastleMinimap';
 import type { ItemId } from '@/game/types';
 import { EggIcon, MouthIcon } from './shared';
@@ -141,6 +141,28 @@ export function GameHUD() {
                 WOODEN EXIT UNLOCKED
               </div>
             )}
+            {(s.activeBoons.length > 0 || s.activeCurses.length > 0) && (
+              <div className="flex flex-wrap gap-1.5 pt-1.5 max-w-[260px]">
+                {s.activeBoons.map((bid) => (
+                  <span
+                    key={bid}
+                    className="px-1.5 py-0.5 text-[9px] tracking-[.15em] uppercase bg-[#2a2210]/85 border border-[#f5d47a]/50 text-[#f5d47a]"
+                    title={BOON_CATALOG[bid].description}
+                  >
+                    ✦ {BOON_CATALOG[bid].name}
+                  </span>
+                ))}
+                {s.activeCurses.map((cid) => (
+                  <span
+                    key={cid}
+                    className="px-1.5 py-0.5 text-[9px] tracking-[.15em] uppercase bg-[#2a0c12]/85 border border-[#e05262]/60 text-[#ff8b96]"
+                    title={CURSE_CATALOG[cid].description}
+                  >
+                    ☠ {CURSE_CATALOG[cid].name}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         ) : inMeadow ? (
           <div className="space-y-1.5">
@@ -149,7 +171,9 @@ export function GameHUD() {
               BANKED DREAM EGGS: <span className="text-[#f5d47a]">{s.save.eggCurrency}</span>
             </div>
             <div className="font-dream italic text-sm text-[#e9e1cf]/70">
-              Waking in {meadowLeft}s — inspect paintings to buy permanent upgrades.
+              {s.meadowNextScene === 'dream2'
+                ? `Entering Dream II in ${meadowLeft}s — buy upgrades or step through the Archway.`
+                : `Waking in ${meadowLeft}s — inspect paintings to buy permanent upgrades.`}
             </div>
           </div>
         ) : (

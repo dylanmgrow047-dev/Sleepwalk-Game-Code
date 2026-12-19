@@ -1,7 +1,11 @@
 import { create } from 'zustand';
 import type {
+  BoonDefinition,
+  BoonId,
   CharmDefinition,
   CharmId,
+  CurseDefinition,
+  CurseId,
   EntityType,
   GamePhase,
   GameScene,
@@ -13,6 +17,47 @@ import type {
   ToastMessage,
   Vec3,
 } from './types';
+
+export const BOON_CATALOG: Record<BoonId, BoonDefinition> = {
+  boon_iron_nerves: {
+    id: 'boon_iron_nerves',
+    name: 'Iron Nerves',
+    description: '-25% Terror buildup for the rest of this run.',
+  },
+  boon_fleet_foot: {
+    id: 'boon_fleet_foot',
+    name: 'Fleet Foot',
+    description: '+18% movement speed for the rest of this run.',
+  },
+  boon_silent_step: {
+    id: 'boon_silent_step',
+    name: 'Silent Step',
+    description: '-45% footstep noise so sound-hunters struggle to hear you.',
+  },
+};
+
+export const CURSE_CATALOG: Record<CurseId, CurseDefinition> = {
+  curse_creeping_dread: {
+    id: 'curse_creeping_dread',
+    name: 'Creeping Dread',
+    description: 'Slowly builds +1.35% Terror every second for this run.',
+  },
+  curse_terror_spike: {
+    id: 'curse_terror_spike',
+    name: 'Sudden Nightmare',
+    description: 'Instantly surges +35% Terror and shakes reality.',
+  },
+  curse_hunted: {
+    id: 'curse_hunted',
+    name: 'Marked Prey',
+    description: 'Alerts all nearby entities to hunt you for 18 seconds.',
+  },
+  curse_extra_stalker: {
+    id: 'curse_extra_stalker',
+    name: 'Awakened Horror',
+    description: 'Wakes an extra stalking entity inside the dream.',
+  },
+};
 
 export const CHARM_CATALOG: Record<CharmId, CharmDefinition> = {
   charm_black_skull: {
@@ -328,8 +373,13 @@ export interface GameState {
   invisibilityCooldownUntil: number;
   blackSkullCooldownUntil: number;
   meadowExpiresAt: number;
+  meadowNextScene: 'dream2' | 'apartment';
   speedBoostUntil: number;
   entitiesBanishedUntil: number;
+  entitiesAlertedUntil: number;
+  activeBoons: BoonId[];
+  activeCurses: CurseId[];
+  exploredRoomIds: string[];
   cameraShake: number; // 0..1
   jumpscareFlash: number; // 0..1
   activeJumpscareEntity: EntityType | null;
@@ -397,8 +447,9 @@ export interface GameState {
   buyCrownOfEyes: () => boolean;
   buyCharm: (charmId: CharmId) => boolean;
   toggleEquipCharm: (charmId: CharmId) => void;
-  enterMeadow: () => void;
+  enterMeadow: (nextScene?: 'dream2' | 'apartment') => void;
   leaveMeadow: () => void;
+  markRoomExplored: (roomId: string) => void;
 
   // World interactions
   enterDream1: (dream: GeneratedDream) => void;
@@ -434,8 +485,13 @@ export const useGameStore = create<GameState>((set, get) => ({
   invisibilityCooldownUntil: 0,
   blackSkullCooldownUntil: 0,
   meadowExpiresAt: 0,
+  meadowNextScene: 'apartment',
   speedBoostUntil: 0,
   entitiesBanishedUntil: 0,
+  entitiesAlertedUntil: 0,
+  activeBoons: [],
+  activeCurses: [],
+  exploredRoomIds: [],
   cameraShake: 0,
   jumpscareFlash: 0,
   activeJumpscareEntity: null,
@@ -503,19 +559,17 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (amount > 0) {
       const paintings = state.getItemCount('painting');
       const calmCharm = state.hasCharmEquipped('charm_calm_canvas') ? 0.25 : 0;
-      const factor = Math.max(0.35, 1 - paintings * 0.15 - calmCharm);
+      const ironNerves = state.activeBoons.includes('boon_iron_nerves') ? 0.25 : 0;
+      const factor = Math.max(0.3, 1 - paintings * 0.15 - calmCharm - ironNerves);
       adjusted = amount * factor;
     }
 
     const next = Math.max(0, Math.min(100, state.terror + adjusted));
     if (next >= 100) {
+      // Death ALWAYS wakes you in Apartment 14B — Dream Shop only happens between levels!
       set({ terror: 100, phase: 'waking_up', jumpscareFlash: 1, cameraShake: 1 });
       setTimeout(() => {
-        if (get().save.eggCurrency > 0) {
-          get().enterMeadow();
-        } else {
-          get().returnToApartment('terror');
-        }
+        get().returnToApartment('terror');
       }, 2200);
     } else {
       set({ terror: next });
@@ -534,11 +588,15 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (state.fallFade > 0) {
       updates.fallFade = Math.max(0, state.fallFade - dt * 1.2);
     }
-    // Natural slow terror recovery when in a Dream and playing
-    if ((state.scene === 'dream1' || state.scene === 'dream2') && state.phase === 'playing' && state.terror > 0 && state.terror < 100) {
-      const calmBonus = state.hasCharmEquipped('charm_calm_canvas') ? 0.45 : 0;
-      const recoveryRate = 0.65 + state.getItemCount('painting') * 0.25 + calmBonus;
-      updates.terror = Math.max(0, state.terror - recoveryRate * dt);
+    // Natural slow terror recovery (or Creeping Dread curse buildup!) when in a Dream and playing
+    if ((state.scene === 'dream1' || state.scene === 'dream2') && state.phase === 'playing' && state.terror < 100) {
+      if (state.activeCurses.includes('curse_creeping_dread')) {
+        get().addTerror(1.35 * dt, 'curse_creeping_dread');
+      } else if (state.terror > 0) {
+        const calmBonus = state.hasCharmEquipped('charm_calm_canvas') ? 0.45 : 0;
+        const recoveryRate = 0.65 + state.getItemCount('painting') * 0.25 + calmBonus;
+        updates.terror = Math.max(0, state.terror - recoveryRate * dt);
+      }
     }
     // Meadow shop countdown -> wake up in apartment when time runs out
     if (state.scene === 'meadow' && state.phase === 'playing' && state.meadowExpiresAt > 0 && performance.now() >= state.meadowExpiresAt) {
@@ -804,13 +862,104 @@ export const useGameStore = create<GameState>((set, get) => ({
     const updated = state.dream.neutralCreatures.map((c) =>
       c.id === creatureId ? { ...c, interacted: true } : c,
     );
-    set({
-      dream: { ...state.dream, neutralCreatures: updated },
-      terror: Math.max(0, state.terror - 12),
-    });
-    state.addItem(creature.giftItemId, 1);
-    const giftName = ITEM_CATALOG[creature.giftItemId]?.name ?? creature.giftItemId;
-    state.pushToast(`${creature.name} hums softly and gifts you a ${giftName}. (-12% Terror)`, 'discovery');
+
+    const allBoons: BoonId[] = ['boon_iron_nerves', 'boon_fleet_foot', 'boon_silent_step'];
+    const allCurses: CurseId[] = [
+      'curse_creeping_dread',
+      'curse_terror_spike',
+      'curse_hunted',
+      'curse_extra_stalker',
+    ];
+
+    // Each neutral creature has its own distinct gamble odds:
+    // - moth_oracle: always benevolent (100% Boon + calm Terror)
+    // - porcelain_monk: 50/50 gamble (50% Boon, 50% Curse)
+    // - clockwork_deer: high-stakes 60% Boon (+1 Dream Egg!) / 40% Curse
+    const boonChance =
+      creature.type === 'moth_oracle' ? 1.0 : creature.type === 'porcelain_monk' ? 0.5 : 0.6;
+    const rolledBoon = Math.random() < boonChance;
+
+    if (rolledBoon) {
+      const unownedBoons = allBoons.filter((b) => !state.activeBoons.includes(b));
+      const pickedBoon = (unownedBoons.length > 0 ? unownedBoons : allBoons)[
+        Math.floor(Math.random() * (unownedBoons.length > 0 ? unownedBoons.length : allBoons.length))
+      ];
+      const nextBoons = state.activeBoons.includes(pickedBoon)
+        ? state.activeBoons
+        : [...state.activeBoons, pickedBoon];
+
+      let nextSave = state.save;
+      let bonusText = '';
+      if (creature.type === 'clockwork_deer') {
+        nextSave = { ...state.save, eggCurrency: state.save.eggCurrency + 1 };
+        persistSave(nextSave);
+        bonusText = ' +1 banked Dream Egg!';
+      }
+
+      set({
+        save: nextSave,
+        dream: { ...state.dream, neutralCreatures: updated },
+        activeBoons: nextBoons,
+        terror: Math.max(0, state.terror - 12),
+      });
+      state.addItem(creature.giftItemId, 1);
+      const boonDef = BOON_CATALOG[pickedBoon];
+      state.pushToast(
+        `${creature.name} blesses you: ${boonDef.name} (${boonDef.description})${bonusText}`,
+        'discovery',
+      );
+    } else {
+      const pickedCurse = allCurses[Math.floor(Math.random() * allCurses.length)];
+      const curseDef = CURSE_CATALOG[pickedCurse];
+      const nextCurses = state.activeCurses.includes(pickedCurse)
+        ? state.activeCurses
+        : [...state.activeCurses, pickedCurse];
+
+      let nextDream = { ...state.dream, neutralCreatures: updated };
+      let nextAlertUntil = state.entitiesAlertedUntil;
+      let nextShake = Math.max(state.cameraShake, 0.55);
+
+      if (pickedCurse === 'curse_hunted') {
+        nextAlertUntil = performance.now() + 18000;
+      } else if (pickedCurse === 'curse_extra_stalker') {
+        const distantRooms = state.dream.rooms.filter((r) => r.type !== 'start');
+        const spawnRoom =
+          distantRooms[Math.floor(Math.random() * Math.max(1, distantRooms.length))] ?? state.dream.rooms[0];
+        const extraTypes: EntityType[] =
+          state.scene === 'dream2'
+            ? ['abyssal_angler', 'drowned_diver', 'eye_spider', 'black_slug']
+            : ['eye_spider', 'the_listener', 'black_slug', 'long_man'];
+        const extraType = extraTypes[Math.floor(Math.random() * extraTypes.length)];
+        nextDream = {
+          ...nextDream,
+          entitySpawns: [
+            ...nextDream.entitySpawns,
+            {
+              id: `curse_entity_${Date.now()}`,
+              type: extraType,
+              roomId: spawnRoom.id,
+              position: { x: spawnRoom.center.x, y: spawnRoom.elevation, z: spawnRoom.center.z },
+            },
+          ],
+        };
+      }
+
+      set({
+        dream: nextDream,
+        activeCurses: nextCurses,
+        entitiesAlertedUntil: nextAlertUntil,
+        cameraShake: nextShake,
+      });
+
+      if (pickedCurse === 'curse_terror_spike') {
+        get().addTerror(35, 'curse_terror_spike');
+      }
+
+      state.pushToast(
+        `CURSED by ${creature.name}: ${curseDef.name} — ${curseDef.description}`,
+        'danger',
+      );
+    }
   },
 
   hasCharmEquipped: (charmId) => get().save.equippedCharms.includes(charmId),
@@ -896,17 +1045,26 @@ export const useGameStore = create<GameState>((set, get) => ({
     set({ save: nextSave });
   },
 
-  enterMeadow: () => {
+  markRoomExplored: (roomId: string) => {
+    const curr = get().exploredRoomIds;
+    if (curr.includes(roomId)) return;
+    set({ exploredRoomIds: [...curr, roomId] });
+  },
+
+  enterMeadow: (nextScene = 'apartment') => {
     const state = get();
     const nextSave: PersistentSave = {
       ...state.save,
       apartmentStage: Math.min(3, Math.max(state.save.apartmentStage, 1)),
     };
     persistSave(nextSave);
+    // Keep carryOverItems intact when visiting the Dream Shop between Dream I and Dream II!
+    const preservedCarryOver = nextScene === 'dream2' ? state.carryOverItems : [];
     set({
       save: nextSave,
       scene: 'meadow',
       phase: 'playing',
+      meadowNextScene: nextScene,
       dream: null,
       terror: 0,
       jumpscareFlash: 0,
@@ -915,7 +1073,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       cameraShake: 0,
       fallFade: 0,
       inventory: [],
-      carryOverItems: [],
+      carryOverItems: preservedCarryOver,
       eggsCollected: 0,
       eggsFed: 0,
       exitUnlocked: false,
@@ -925,20 +1083,31 @@ export const useGameStore = create<GameState>((set, get) => ({
       glassEyeUntil: 0,
       decoyPos: null,
       decoyUntil: 0,
-      meadowExpiresAt: performance.now() + 45000,
+      meadowExpiresAt: performance.now() + 60000,
       interactPrompt: null,
     });
     get().pushToast(
-      `You drift into the Dream Meadow (${nextSave.eggCurrency} Dream Eggs). Inspect paintings to buy permanent upgrades before waking!`,
+      nextScene === 'dream2'
+        ? `Dream Shop (${nextSave.eggCurrency} Dream Eggs) — buy upgrades, then step through the Archway into Dream II!`
+        : `Dream Meadow (${nextSave.eggCurrency} Dream Eggs) — inspect paintings to buy permanent upgrades!`,
       'discovery',
     );
   },
 
   leaveMeadow: () => {
+    const next = get().meadowNextScene;
+    if (next === 'dream2') {
+      set({ meadowExpiresAt: 0, interactPrompt: null });
+      import('./proceduralGenerator').then(({ generateDream2 }) => {
+        get().enterDream2(generateDream2(), true);
+      });
+      return;
+    }
     set({
       scene: 'apartment',
       phase: 'playing',
       meadowExpiresAt: 0,
+      meadowNextScene: 'apartment',
       apartmentAnomalySeed: Math.floor(Math.random() * 10000),
       interactPrompt: null,
     });
@@ -960,11 +1129,16 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
     const hasThirdEye = nextSave.equippedCharms.includes('charm_third_eye');
 
+    const startRoom = dream.rooms.find((r) => r.type === 'start');
     set({
       save: nextSave,
       phase: 'transitioning',
       transitionText: 'DREAM I — THE CLOUD MONASTERY',
       dream,
+      exploredRoomIds: startRoom ? [startRoom.id] : [],
+      activeBoons: [],
+      activeCurses: [],
+      entitiesAlertedUntil: 0,
       terror: 0,
       eggsCollected: 0,
       eggsFed: 0,
@@ -1013,11 +1187,16 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
     const hasThirdEye = nextSave.equippedCharms.includes('charm_third_eye');
 
+    const startRoom = dream.rooms.find((r) => r.type === 'start');
     set({
       save: nextSave,
       phase: 'transitioning',
-      transitionText: 'DREAM II — THE SUNKEN ZEN GARDEN',
+      transitionText: 'DREAM II — THE SUNKEN RUINS',
       dream,
+      exploredRoomIds: startRoom ? [startRoom.id] : [],
+      activeBoons: carryOver ? get().activeBoons : [],
+      activeCurses: [],
+      entitiesAlertedUntil: 0,
       terror: 0,
       eggsCollected: 0,
       eggsFed: 0,
@@ -1104,14 +1283,29 @@ export const useGameStore = create<GameState>((set, get) => ({
     };
     persistSave(nextSave);
 
-    // Preserve persistent special items so escaping Dream I can carry them directly into Dream II!
+    // Preserve persistent special items so escaping Dream I can carry them through the Dream Shop into Dream II!
     const carryOverItems =
       reason === 'escape' ? state.inventory.filter((i) => i.category === 'special') : [];
+
+    // Between levels (escaping Dream I): visit the Dream Meadow Shop before entering Dream II!
+    if (reason === 'escape' && completedLevel === 1) {
+      set({
+        save: nextSave,
+        lastCompletedDream: 1,
+        carryOverItems,
+      });
+      get().enterMeadow('dream2');
+      return;
+    }
 
     set({
       save: nextSave,
       lastCompletedDream: completedLevel,
       carryOverItems,
+      activeBoons: [],
+      activeCurses: [],
+      entitiesAlertedUntil: 0,
+      exploredRoomIds: [],
       apartmentAnomalySeed: Math.floor(Math.random() * 10000),
       scene: 'apartment',
       phase: reason === 'escape' ? 'dream_complete' : 'playing',
