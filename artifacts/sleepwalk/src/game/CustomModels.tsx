@@ -12,7 +12,36 @@ export type CustomModelName =
   | 'floor_candelabra'
   | 'gibbet_cage'
   | 'gothic_bookshelf'
-  | 'iron_chandelier';
+  | 'iron_chandelier'
+  | 'wooden_barrel'
+  | 'wooden_crate'
+  | 'scholar_desk'
+  | 'pulpit_lectern'
+  | 'wall_torch'
+  | 'relic_chest'
+  | 'dream_egg'
+  | 'floor_mouth'
+  | 'wooden_exit_door'
+  | 'thunderbolt_item'
+  | 'candle_item'
+  | 'golden_sword'
+  | 'angel_statuette'
+  | 'key_item'
+  | 'glass_eye_item'
+  | 'spirit_bell'
+  | 'monster_eye_spider'
+  | 'monster_cloud_man'
+  | 'monster_black_slug'
+  | 'monster_the_listener'
+  | 'monster_long_man'
+  | 'monster_lantern_ghost'
+  | 'monster_umbrella_spirit'
+  | 'apartment_bed'
+  | 'apartment_tv'
+  | 'apartment_bathtub'
+  | 'apartment_toilet'
+  | 'apartment_lamp'
+  | 'apartment_chair';
 
 const BASE = import.meta.env.BASE_URL ?? '/';
 
@@ -31,6 +60,35 @@ const ALL_CUSTOM_MODELS: CustomModelName[] = [
   'gibbet_cage',
   'gothic_bookshelf',
   'iron_chandelier',
+  'wooden_barrel',
+  'wooden_crate',
+  'scholar_desk',
+  'pulpit_lectern',
+  'wall_torch',
+  'relic_chest',
+  'dream_egg',
+  'floor_mouth',
+  'wooden_exit_door',
+  'thunderbolt_item',
+  'candle_item',
+  'golden_sword',
+  'angel_statuette',
+  'key_item',
+  'glass_eye_item',
+  'spirit_bell',
+  'monster_eye_spider',
+  'monster_cloud_man',
+  'monster_black_slug',
+  'monster_the_listener',
+  'monster_long_man',
+  'monster_lantern_ghost',
+  'monster_umbrella_spirit',
+  'apartment_bed',
+  'apartment_tv',
+  'apartment_bathtub',
+  'apartment_toilet',
+  'apartment_lamp',
+  'apartment_chair',
 ];
 
 for (const name of ALL_CUSTOM_MODELS) {

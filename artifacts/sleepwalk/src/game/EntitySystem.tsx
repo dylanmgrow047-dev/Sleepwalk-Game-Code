@@ -482,61 +482,10 @@ function EntityInstance({
 
   return (
     <group ref={groupRef} position={[spawn.position.x, spawn.position.y, spawn.position.z]} visible={false}>
-      {/* === EYE SPIDER: Oddball bulbous cartoon eyeball with heavy lid & 8 bent-knee spindly legs === */}
+      {/* === EYE SPIDER: Loaded live from monster_eye_spider.glb! === */}
       {spawn.type === 'eye_spider' && (
-        <group>
-          {/* Slightly squashed plump eyeball */}
-          <mesh scale={[1.05, 0.96, 1.0]}>
-            <sphereGeometry args={[0.92, 16, 14]} />
-            <meshStandardMaterial color="#f5ede0" roughness={0.32} />
-          </mesh>
-          {/* Chunky fleshy upper eyelid / furrowed brow */}
-          <mesh position={[0, 0.42, 0.14]} rotation={[0.32, 0, 0]} scale={[1.08, 0.62, 1.04]}>
-            <sphereGeometry args={[0.92, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-            <meshStandardMaterial color="#593640" roughness={0.72} />
-          </mesh>
-          {/* Lower baggy eyelid rim */}
-          <mesh position={[0, -0.34, 0.25]} rotation={[-0.25, 0, 0]} scale={[1.04, 0.35, 0.95]}>
-            <torusGeometry args={[0.78, 0.12, 8, 16]} />
-            <meshStandardMaterial color="#4a2b34" roughness={0.75} />
-          </mesh>
-          {/* Oversized glossy crimson iris */}
-          <mesh position={[0, -0.02, 0.8]}>
-            <sphereGeometry args={[0.46, 12, 12]} />
-            <meshStandardMaterial color="#c9222d" emissive="#9e1018" emissiveIntensity={1.15} roughness={0.2} />
-          </mesh>
-          {/* Deep cartoon pupil */}
-          <mesh position={[0, -0.02, 1.12]}>
-            <sphereGeometry args={[0.23, 10, 10]} />
-            <meshBasicMaterial color="#050408" />
-          </mesh>
-          {/* Stylized glossy catchlight dot */}
-          <mesh position={[0.14, 0.16, 1.24]}>
-            <sphereGeometry args={[0.08, 8, 8]} />
-            <meshBasicMaterial color="#fff8f0" />
-          </mesh>
-          {/* 8 Articulated 2-jointed cartoon spider legs with knees & pointy feet */}
-          <group ref={armsRef}>
-            {legAngles.map((ang, i) => (
-              <group key={i} rotation={[0, ang, 0]}>
-                {/* Upper femur angled up-out */}
-                <mesh position={[1.05, 0.22, 0]} rotation={[0, 0, 0.55]}>
-                  <cylinderGeometry args={[0.075, 0.055, 1.15, 6]} />
-                  <meshStandardMaterial color="#2b2028" roughness={0.75} />
-                </mesh>
-                {/* Bulky cartoon knee joint */}
-                <mesh position={[1.5, 0.52, 0]}>
-                  <sphereGeometry args={[0.1, 7, 7]} />
-                  <meshStandardMaterial color="#402d38" roughness={0.7} />
-                </mesh>
-                {/* Lower tibia tapering sharply down */}
-                <mesh position={[1.82, -0.45, 0]} rotation={[0, 0, -0.32]}>
-                  <cylinderGeometry args={[0.065, 0.022, 2.05, 6]} />
-                  <meshStandardMaterial color="#221920" roughness={0.8} />
-                </mesh>
-              </group>
-            ))}
-          </group>
+        <group ref={armsRef}>
+          <CustomModel name="monster_eye_spider" targetHeight={2.1} anchor="bottom" />
         </group>
       )}
 
@@ -553,106 +502,14 @@ function EntityInstance({
         </group>
       )}
 
-      {/* === BLACK SLUG: Wet Obsidian Lamprey-Leech Horror with Dorsal Spines & Circular Toothed Maw === */}
+      {/* === BLACK SLUG: Loaded live from monster_black_slug.glb! === */}
       {spawn.type === 'black_slug' && (
-        <group>
-          <mesh position={[0, 0.16, 0.22]} scale={[0.78, 0.62, 1.05]}>
-            <sphereGeometry args={[0.82, 14, 12]} />
-            <meshStandardMaterial color="#0e0b12" emissive="#24091a" emissiveIntensity={0.35} roughness={0.12} metalness={0.3} />
-          </mesh>
-          <mesh position={[0, 0.06, -0.78]} scale={[0.65, 0.5, 0.95]}>
-            <sphereGeometry args={[0.76, 12, 10]} />
-            <meshStandardMaterial color="#120e18" roughness={0.14} metalness={0.25} />
-          </mesh>
-          <mesh position={[0, -0.02, -1.62]} scale={[0.48, 0.36, 0.85]}>
-            <sphereGeometry args={[0.68, 10, 10]} />
-            <meshStandardMaterial color="#16111e" roughness={0.18} metalness={0.2} />
-          </mesh>
-          {/* Dorsal wet chitin spine ridges */}
-          {[-1.3, -0.6, 0.05].map((rz, i) => (
-            <mesh key={i} position={[0, 0.42 - i * 0.06, rz]} rotation={[-0.35, 0, 0]}>
-              <coneGeometry args={[0.08, 0.34, 5]} />
-              <meshStandardMaterial color="#1f1626" roughness={0.2} />
-            </mesh>
-          ))}
-          {/* Gaping circular lamprey jaw lined with 8 pale inward-curving teeth */}
-          <group position={[0, 0.16, 0.96]}>
-            <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.34, 0.09, 8, 14]} />
-              <meshStandardMaterial color="#2b121c" roughness={0.25} />
-            </mesh>
-            <mesh position={[0, 0, -0.05]}>
-              <circleGeometry args={[0.32, 12]} />
-              <meshBasicMaterial color="#1c040a" />
-            </mesh>
-            {[0, 1, 2, 3, 4, 5, 6, 7].map((ti) => {
-              const a = (ti / 8) * Math.PI * 2;
-              return (
-                <mesh
-                  key={ti}
-                  position={[Math.cos(a) * 0.26, Math.sin(a) * 0.26, 0.06]}
-                  rotation={[0, 0, a + Math.PI / 2]}
-                >
-                  <coneGeometry args={[0.042, 0.18, 5]} />
-                  <meshStandardMaterial color="#e6dcc8" roughness={0.3} />
-                </mesh>
-              );
-            })}
-          </group>
-          {/* Sunken milky sensory eyes */}
-          {[-0.28, 0.28].map((ex, i) => (
-            <mesh key={i} position={[ex, 0.44, 0.78]}>
-              <sphereGeometry args={[0.065, 8, 8]} />
-              <meshStandardMaterial color="#d8d0bc" emissive="#a89e85" emissiveIntensity={0.35} roughness={0.18} />
-            </mesh>
-          ))}
-        </group>
+        <CustomModel name="monster_black_slug" targetHeight={0.95} anchor="bottom" />
       )}
 
-      {/* === CLOUD MAN: Tall Gaunt Draped Mist Phantom Gentleman with Shadowed Hollow Face & Gothic Hat === */}
+      {/* === CLOUD MAN: Loaded live from monster_cloud_man.glb! === */}
       {spawn.type === 'cloud_man' && (
-        <group>
-          {/* Tattered draped mist-grey burial coat */}
-          <mesh position={[0, 1.55, 0]}>
-            <cylinderGeometry args={[0.36, 0.62, 2.7, 10]} />
-            <meshStandardMaterial color="#b8c0cc" transparent opacity={0.82} roughness={0.92} />
-          </mesh>
-          {/* Gaunt hunched coat shoulders */}
-          <mesh position={[0, 2.78, 0]} scale={[1.35, 0.45, 0.75]}>
-            <sphereGeometry args={[0.42, 10, 8]} />
-            <meshStandardMaterial color="#a6b0bd" transparent opacity={0.86} roughness={0.92} />
-          </mesh>
-          {/* Elongated skeletal mist arms */}
-          {[-0.56, 0.56].map((ax, i) => (
-            <mesh key={i} position={[ax, 1.9, 0.16]} rotation={[0.25, 0, ax < 0 ? 0.12 : -0.12]}>
-              <cylinderGeometry args={[0.065, 0.045, 1.75, 7]} />
-              <meshStandardMaterial color="#9aa4b2" transparent opacity={0.78} roughness={0.9} />
-            </mesh>
-          ))}
-          {/* Gaunt shadowed face beneath wide-brimmed gothic hat (y = 3.18!) */}
-          <group position={[0, 3.18, 0.06]}>
-            <mesh scale={[0.78, 1.15, 0.85]}>
-              <sphereGeometry args={[0.29, 12, 10]} />
-              <meshStandardMaterial color="#1f2229" roughness={0.95} />
-            </mesh>
-            {/* Wide weathered gothic hat brim & tall crown */}
-            <mesh position={[0, 0.24, 0]} rotation={[0.08, 0, -0.05]}>
-              <cylinderGeometry args={[0.62, 0.68, 0.06, 12]} />
-              <meshStandardMaterial color="#2a2d36" roughness={0.9} />
-            </mesh>
-            <mesh position={[0, 0.46, 0]} rotation={[0.08, 0, -0.05]}>
-              <cylinderGeometry args={[0.26, 0.32, 0.44, 10]} />
-              <meshStandardMaterial color="#23262e" roughness={0.9} />
-            </mesh>
-            {/* Piercing pale pinhole eyes peering out of the shadow */}
-            {[-0.095, 0.095].map((ex, i) => (
-              <mesh key={i} position={[ex, 0.04, 0.24]}>
-                <sphereGeometry args={[0.032, 8, 8]} />
-                <meshBasicMaterial color="#e8f4ff" />
-              </mesh>
-            ))}
-          </group>
-        </group>
+        <CustomModel name="monster_cloud_man" targetHeight={3.2} anchor="bottom" />
       )}
 
       {/* === HOLLOW MONK: Hunched spindly cartoon-gothic figure with oversized pointed hood & rope belt === */}
@@ -830,75 +687,14 @@ function EntityInstance({
         </group>
       )}
 
-      {/* === DREAM II: THE LISTENER (Blind sound-hunter with giant flared cartoon ears & stitched face!) === */}
+      {/* === THE LISTENER: Loaded live from monster_the_listener.glb! === */}
       {spawn.type === 'the_listener' && (
-        <group>
-          <mesh position={[0, 1.25, 0]} scale={[0.78, 1.25, 0.72]}>
-            <capsuleGeometry args={[0.42, 1.15, 6, 10]} />
-            <meshStandardMaterial color="#36323d" roughness={0.82} />
-          </mesh>
-          {[-0.52, 0.52].map((ax, i) => (
-            <mesh key={i} position={[ax, 1.2, 0.25]} rotation={[0.55, 0, ax < 0 ? 0.15 : -0.15]}>
-              <capsuleGeometry args={[0.09, 1.0, 5, 8]} />
-              <meshStandardMaterial color="#453f4f" roughness={0.8} />
-            </mesh>
-          ))}
-          <group position={[0, 2.28, 0.12]}>
-            <mesh scale={[0.85, 1.15, 0.9]}>
-              <sphereGeometry args={[0.38, 12, 10]} />
-              <meshStandardMaterial color="#cfc4b6" roughness={0.75} />
-            </mesh>
-            {/* Oversized flared radar-like ears */}
-            {[-0.48, 0.48].map((ex, i) => (
-              <mesh key={i} position={[ex, 0.08, 0]} rotation={[0, ex < 0 ? -0.35 : 0.35, ex < 0 ? 0.25 : -0.25]} scale={[0.55, 1.25, 0.4]}>
-                <sphereGeometry args={[0.34, 10, 8]} />
-                <meshStandardMaterial color="#bfb0a1" roughness={0.75} />
-              </mesh>
-            ))}
-            {/* Smooth blindface with dark stitched-shut eye band */}
-            <mesh position={[0, 0.06, 0.34]}>
-              <boxGeometry args={[0.46, 0.08, 0.04]} />
-              <meshBasicMaterial color="#1a1218" />
-            </mesh>
-          </group>
-        </group>
+        <CustomModel name="monster_the_listener" targetHeight={2.65} anchor="bottom" />
       )}
 
-      {/* === DREAM II: LONG MAN (Towering 4.4m lanky shadow visible over garden walls!) === */}
+      {/* === LONG MAN: Loaded live from monster_long_man.glb! === */}
       {spawn.type === 'long_man' && (
-        <group>
-          {/* Ultra-long spindly legs & torso */}
-          {[-0.22, 0.22].map((lx, i) => (
-            <mesh key={i} position={[lx, 1.15, 0]}>
-              <cylinderGeometry args={[0.075, 0.06, 2.3, 7]} />
-              <meshStandardMaterial color="#15141c" roughness={0.85} />
-            </mesh>
-          ))}
-          <mesh position={[0, 2.85, 0]}>
-            <cylinderGeometry args={[0.24, 0.16, 1.45, 8]} />
-            <meshStandardMaterial color="#1b1924" roughness={0.85} />
-          </mesh>
-          {/* Hanging elongated arms */}
-          {[-0.34, 0.34].map((ax, i) => (
-            <mesh key={i} position={[ax, 2.35, 0.12]} rotation={[0.15, 0, ax < 0 ? 0.08 : -0.08]}>
-              <cylinderGeometry args={[0.055, 0.045, 1.95, 6]} />
-              <meshStandardMaterial color="#15141c" roughness={0.85} />
-            </mesh>
-          ))}
-          {/* High pale narrow head peering over walls */}
-          <group position={[0, 3.88, 0.06]}>
-            <mesh scale={[0.72, 1.35, 0.78]}>
-              <sphereGeometry args={[0.32, 12, 10]} />
-              <meshStandardMaterial color="#ddd6c8" roughness={0.65} />
-            </mesh>
-            {[-0.1, 0.1].map((ex, i) => (
-              <mesh key={i} position={[ex, 0.08, 0.24]}>
-                <sphereGeometry args={[0.055, 8, 8]} />
-                <meshBasicMaterial color="#09070d" />
-              </mesh>
-            ))}
-          </group>
-        </group>
+        <CustomModel name="monster_long_man" targetHeight={4.2} anchor="bottom" />
       )}
     </group>
   );

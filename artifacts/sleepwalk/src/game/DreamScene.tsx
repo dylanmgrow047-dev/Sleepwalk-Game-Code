@@ -1053,22 +1053,9 @@ function PickupMesh({ pickup }: { pickup: DreamPickup }) {
       )}
 
       <group ref={itemRef}>
-        {/* === DREAM EGG: Glossy ovoid relic with ornate golden filigree belly band === */}
+        {/* === DREAM EGG: Loaded live from dream_egg.glb! === */}
         {id === 'egg' && (
-          <>
-            <mesh scale={[0.5, 0.72, 0.5]}>
-              <sphereGeometry args={[1, 16, 14]} />
-              <meshStandardMaterial color="#fff7e8" emissive="#f5d593" emissiveIntensity={0.82} roughness={0.22} />
-            </mesh>
-            <mesh rotation={[Math.PI / 2, 0, 0.12]}>
-              <torusGeometry args={[0.51, 0.045, 8, 20]} />
-              <meshStandardMaterial color="#e0b548" metalness={0.75} roughness={0.25} />
-            </mesh>
-            <mesh rotation={[Math.PI / 2 + 0.18, 0.25, 0]}>
-              <torusGeometry args={[0.84, 0.035, 6, 22]} />
-              <meshBasicMaterial color="#ffe2a8" transparent opacity={0.72} />
-            </mesh>
-          </>
+          <CustomModel name="dream_egg" targetHeight={1.44} anchor="center" />
         )}
 
         {/* === PUZZLE ITEMS (Chunky, expressive Hello Neighbor-style stylized 3D props!) === */}
