@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CHARM_ORDER, useGameStore } from './store';
 import { createShopPaintingTexture } from './MeadowScene';
+import { BathroomMirror, SimplePlayerGuy } from './ApartmentMirror';
 import {
   createBathroomTileTexture,
   createFurnitureWoodTexture,
@@ -1597,18 +1598,18 @@ export function ApartmentScene() {
           <cylinderGeometry args={[0.012, 0.012, 0.22, 6]} />
           <meshStandardMaterial color="#e06753" roughness={0.4} />
         </mesh>
-        {/* Slightly tilted chunky bathroom mirror cabinet on west wall */}
-        <group position={[-0.36, 1.92, 0]} rotation={[0.03, Math.PI / 2, 0]}>
+        {/* Real Planar-Reflection Bathroom Mirror Cabinet (reflects the bathroom & animated SimplePlayerGuy!) */}
+        <group position={[-0.36, 1.72, 0]} rotation={[0, Math.PI / 2, 0]}>
           <mesh>
-            <boxGeometry args={[1.18, 1.28, 0.1]} />
+            <boxGeometry args={[1.22, 1.4, 0.1]} />
             <meshStandardMaterial color="#3b4652" roughness={0.68} />
           </mesh>
-          <mesh position={[0, 0, 0.06]}>
-            <planeGeometry args={[1.0, 1.1]} />
-            <meshStandardMaterial color="#a8bfcf" metalness={0.85} roughness={0.12} />
-          </mesh>
+          <BathroomMirror width={1.06} height={1.24} position={[0, 0, 0.056]} />
         </group>
       </group>
+
+      {/* Reflection-only Animated 3D Player Character (rendered on layer 1 -> visible in bathroom mirror!) */}
+      <SimplePlayerGuy />
 
       {/* Chunky Stylized Toilet + Wall Toilet Paper Roll (North bathroom wall) */}
       <group position={[6.15, 0, -7.35]}>

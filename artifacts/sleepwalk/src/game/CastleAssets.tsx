@@ -1077,23 +1077,74 @@ export function CastleChunkMesh({
       {/* 3. WALKABLE 20-STEP SPIRAL STONE STAIRCASE TOWER (spiral_tower & bell_belfry, 2×2×2) */}
       {isSpiral && (
         <group>
+          {/* Sculpted Central Stone Newel Column with stepped plinth, carved collar rings & iron wall torches */}
+          <mesh position={[0, 0.35, 0]} material={mats.carvedTrim}>
+            <cylinderGeometry args={[1.28, 1.42, 0.7, 10]} />
+          </mesh>
           <mesh position={[0, wallHeight + 0.5, 0]} material={mats.carvedTrim}>
             <cylinderGeometry args={[0.98, 1.12, wallHeight * 2 - 1.0, 12]} />
           </mesh>
+          {[2.2, 4.5, 6.8, 9.4, 11.8].map((ry, ri) => (
+            <mesh key={`nr_${ri}`} position={[0, ry, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.darkBasalt}>
+              <torusGeometry args={[1.08, 0.12, 6, 12]} />
+            </mesh>
+          ))}
+          <IronWallTorch position={[0, 2.8, 1.06]} rotationY={0} mats={mats} />
+          <IronWallTorch position={[0, 6.2, -1.06]} rotationY={Math.PI} mats={mats} />
+
           {Array.from({ length: 20 }).map((_, s) => {
             const ang = (s / 20) * Math.PI * 2 - Math.PI / 2;
+            const nextAng = ((s + 1) / 20) * Math.PI * 2 - Math.PI / 2;
             const stepTop = (s + 1) * (wallHeight / 20);
             const rMid = 3.0;
+            const rRail = 4.55;
+            const x1 = Math.cos(ang) * rRail;
+            const z1 = Math.sin(ang) * rRail;
+            const y1 = stepTop + 0.92;
+            const x2 = Math.cos(nextAng) * rRail;
+            const z2 = Math.sin(nextAng) * rRail;
+            const y2 = stepTop + wallHeight / 20 + 0.92;
+            const segLen = Math.hypot(x2 - x1, y2 - y1, z2 - z1);
+            const segYaw = Math.atan2(x2 - x1, z2 - z1);
+            const segPitch = -Math.asin((y2 - y1) / Math.max(0.01, segLen));
+
             return (
-              <group
-                key={s}
-                position={[Math.cos(ang) * rMid, stepTop - 0.2, Math.sin(ang) * rMid]}
-                rotation={[0, -ang, 0]}
-              >
-                <TiledBox size={[3.4, 0.4, 1.25]} tileSize={4} material={s % 2 === 0 ? mats.carvedTrim : mats.ashlarWall} />
-                <mesh position={[1.55, 0.55, 0]} material={mats.wroughtIron}>
-                  <cylinderGeometry args={[0.045, 0.05, 0.96, 6]} />
-                </mesh>
+              <group key={s}>
+                <group
+                  position={[Math.cos(ang) * rMid, stepTop - 0.2, Math.sin(ang) * rMid]}
+                  rotation={[0, -ang, 0]}
+                >
+                  {/* Carved stone step block */}
+                  <TiledBox size={[3.4, 0.38, 1.24]} tileSize={4} material={s % 2 === 0 ? mats.carvedTrim : mats.ashlarWall} />
+                  {/* Molded projecting stone tread nosing lip */}
+                  <mesh position={[0, 0.17, 0.04]} material={mats.carvedTrim}>
+                    <boxGeometry args={[3.46, 0.08, 1.32]} />
+                  </mesh>
+                  {/* Underside tapered stone corbel bracket */}
+                  <mesh position={[-0.35, -0.28, 0]} material={mats.darkBasalt}>
+                    <boxGeometry args={[2.5, 0.18, 0.56]} />
+                  </mesh>
+                  {/* Outer wrought-iron baluster post + gilded brass collar & finial */}
+                  <mesh position={[1.55, 0.62, 0]} material={mats.wroughtIron}>
+                    <cylinderGeometry args={[0.048, 0.058, 1.06, 6]} />
+                  </mesh>
+                  <mesh position={[1.55, 0.64, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.gildedBronze}>
+                    <torusGeometry args={[0.068, 0.02, 5, 8]} />
+                  </mesh>
+                  <mesh position={[1.55, 1.15, 0]} material={mats.gildedBronze}>
+                    <sphereGeometry args={[0.062, 6, 6]} />
+                  </mesh>
+                </group>
+                {/* Continuous angled wrought-iron spiral handrail bridging step s -> step s+1 */}
+                {s < 19 && (
+                  <mesh
+                    position={[(x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2]}
+                    rotation={[segPitch, segYaw, 0]}
+                    material={mats.wroughtIron}
+                  >
+                    <boxGeometry args={[0.08, 0.07, segLen + 0.06]} />
+                  </mesh>
+                )}
               </group>
             );
           })}
@@ -1109,6 +1160,25 @@ export function CastleChunkMesh({
           </mesh>
           <mesh position={[(halfX + 4.4) / 2, wallHeight - 0.25, 0]} material={mats.flagstoneFloor}>
             <boxGeometry args={[halfX - 4.4, 0.5, 8.8]} />
+          </mesh>
+          {/* Upper spiral shaft wrought-iron safety railing & stone curb (South, West, East edges) */}
+          <mesh position={[0, wallHeight + 0.14, 4.45]} material={mats.carvedTrim}>
+            <boxGeometry args={[9.0, 0.28, 0.24]} />
+          </mesh>
+          <mesh position={[0, wallHeight + 0.98, 4.45]} material={mats.wroughtIron}>
+            <boxGeometry args={[9.0, 0.08, 0.1]} />
+          </mesh>
+          <mesh position={[-4.45, wallHeight + 0.14, 0]} material={mats.carvedTrim}>
+            <boxGeometry args={[0.24, 0.28, 9.0]} />
+          </mesh>
+          <mesh position={[-4.45, wallHeight + 0.98, 0]} material={mats.wroughtIron}>
+            <boxGeometry args={[0.1, 0.08, 9.0]} />
+          </mesh>
+          <mesh position={[4.45, wallHeight + 0.14, 0]} material={mats.carvedTrim}>
+            <boxGeometry args={[0.24, 0.28, 9.0]} />
+          </mesh>
+          <mesh position={[4.45, wallHeight + 0.98, 0]} material={mats.wroughtIron}>
+            <boxGeometry args={[0.1, 0.08, 9.0]} />
           </mesh>
           {/* Top spiral landing bridge */}
           <mesh position={[0, wallHeight - 0.25, -3.1]} material={mats.carvedTrim}>
@@ -1149,30 +1219,133 @@ export function CastleChunkMesh({
           <mesh position={[0, wallHeight + 0.45, halfZ - 4.15]} material={mats.carvedTrim}>
             <boxGeometry args={[widthX - 8.4, 0.9, 0.26]} />
           </mesh>
-          {/* Towering Clustered Cathedral Nave Columns supporting the Upper Gallery! */}
+          {/* Towering Clustered Cathedral Nave Columns supporting the Upper Gallery (with sculpted plinths & capitals!) */}
           {Array.from({ length: Math.max(2, sx - 1) }).map((_, i) => {
             const cx = -halfX + 4.4 + (i * (widthX - 8.8)) / Math.max(1, sx - 2);
             return (
               <group key={`col_${i}`}>
-                <mesh position={[cx, totalH / 2, -halfZ + 4.1]} material={mats.carvedTrim}>
-                  <cylinderGeometry args={[0.45, 0.55, totalH, 8]} />
-                </mesh>
-                <mesh position={[cx, totalH / 2, halfZ - 4.1]} material={mats.carvedTrim}>
-                  <cylinderGeometry args={[0.45, 0.55, totalH, 8]} />
-                </mesh>
+                {[-halfZ + 4.1, halfZ - 4.1].map((cz, ci) => (
+                  <group key={ci} position={[cx, 0, cz]}>
+                    <mesh position={[0, 0.35, 0]} material={mats.darkBasalt}>
+                      <boxGeometry args={[1.28, 0.7, 1.28]} />
+                    </mesh>
+                    <mesh position={[0, totalH / 2, 0]} material={mats.carvedTrim}>
+                      <cylinderGeometry args={[0.45, 0.55, totalH, 8]} />
+                    </mesh>
+                    <mesh position={[0, wallHeight - 0.25, 0]} material={mats.carvedTrim}>
+                      <boxGeometry args={[1.22, 0.45, 1.22]} />
+                    </mesh>
+                    <mesh position={[0, totalH - 0.4, 0]} material={mats.carvedTrim}>
+                      <boxGeometry args={[1.28, 0.55, 1.28]} />
+                    </mesh>
+                  </group>
+                ))}
               </group>
             );
           })}
-          {/* Grand 18-Step Stone Staircase climbing from ground floor -> upper gallery! */}
-          {Array.from({ length: 18 }).map((_, s) => {
-            const stTop = (s + 1) * (wallHeight / 18);
-            const stX = -halfX + 4.2 + (17 - s) * 0.72;
-            return (
-              <mesh key={`st_${s}`} position={[stX, stTop / 2, -halfZ + 5.6]} material={mats.carvedTrim}>
-                <boxGeometry args={[0.76, stTop, 2.8]} />
-              </mesh>
-            );
-          })}
+          {/* Grand 18-Step Gothic Stone Staircase: molded treads, crimson carpet runner + brass stair rods,
+              sloped stringer, wrought-iron balustrade, recessed under-stair blind arches & glowing newel lanterns! */}
+          <group>
+            {Array.from({ length: 18 }).map((_, s) => {
+              const stepRise = wallHeight / 18;
+              const stTop = (s + 1) * stepRise;
+              const stX = -halfX + 4.2 + (17 - s) * 0.72;
+              const stairZ = -halfZ + 5.6;
+              return (
+                <group key={`st_${s}`}>
+                  {/* Solid stone step body */}
+                  <mesh position={[stX, stTop / 2, stairZ]} material={s % 2 === 0 ? mats.carvedTrim : mats.ashlarWall}>
+                    <boxGeometry args={[0.76, stTop, 2.8]} />
+                  </mesh>
+                  {/* Projecting carved stone tread nosing lip */}
+                  <mesh position={[stX + 0.03, stTop - 0.035, stairZ]} material={mats.carvedTrim}>
+                    <boxGeometry args={[0.82, 0.075, 2.88]} />
+                  </mesh>
+                  {/* Crimson velvet stair runner hugging tread & riser */}
+                  <mesh position={[stX, stTop + 0.012, stairZ]} material={mats.crimsonTapestry}>
+                    <boxGeometry args={[0.74, 0.024, 1.48]} />
+                  </mesh>
+                  <mesh position={[stX + 0.375, stTop - stepRise / 2, stairZ]} material={mats.crimsonTapestry}>
+                    <boxGeometry args={[0.024, stepRise, 1.48]} />
+                  </mesh>
+                  {/* Gilded brass stair rod tucked into every step corner */}
+                  <mesh position={[stX - 0.35, stTop + 0.03, stairZ]} rotation={[Math.PI / 2, 0, 0]} material={mats.gildedBronze}>
+                    <cylinderGeometry args={[0.018, 0.018, 1.56, 6]} />
+                  </mesh>
+                  {/* Outer south stone curb + wrought-iron baluster every 2 steps */}
+                  <mesh position={[stX, stTop + 0.12, stairZ + 1.38]} material={mats.darkBasalt}>
+                    <boxGeometry args={[0.78, 0.24, 0.22]} />
+                  </mesh>
+                  {s % 2 === 0 && (
+                    <group position={[stX, stTop + 0.66, stairZ + 1.38]}>
+                      <mesh material={mats.wroughtIron}>
+                        <cylinderGeometry args={[0.042, 0.052, 1.02, 6]} />
+                      </mesh>
+                      <mesh position={[0, 0.06, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.gildedBronze}>
+                        <torusGeometry args={[0.062, 0.018, 5, 8]} />
+                      </mesh>
+                    </group>
+                  )}
+                  {/* Recessed Gothic Blind Arches along the tall outer south stone wall of the staircase */}
+                  {s >= 5 && s % 3 === 0 && (
+                    <group position={[stX, Math.max(0.95, stTop * 0.42), stairZ + 1.42]}>
+                      <mesh material={mats.darkBasalt}>
+                        <boxGeometry args={[1.32, Math.min(2.6, stTop * 0.68), 0.08]} />
+                      </mesh>
+                      <mesh position={[0, Math.min(1.3, stTop * 0.34), 0.04]} material={mats.carvedTrim}>
+                        <boxGeometry args={[1.52, 0.16, 0.12]} />
+                      </mesh>
+                    </group>
+                  )}
+                </group>
+              );
+            })}
+            {/* Continuous sloped wrought-iron handrail running from bottom newel to top newel */}
+            {(() => {
+              const runLen = 17 * 0.72;
+              const diagLen = Math.hypot(runLen, wallHeight);
+              const slopeAngle = Math.atan2(wallHeight, runLen);
+              const midX = -halfX + 4.2 + (17 * 0.72) / 2;
+              const midY = wallHeight / 2 + 1.18;
+              const railZ = -halfZ + 6.98;
+              return (
+                <group>
+                  <mesh position={[midX, midY, railZ]} rotation={[0, 0, -slopeAngle]} material={mats.wroughtIron}>
+                    <boxGeometry args={[diagLen + 0.6, 0.1, 0.14]} />
+                  </mesh>
+                  <mesh position={[midX, midY - 0.14, railZ]} rotation={[0, 0, -slopeAngle]} material={mats.gildedBronze}>
+                    <boxGeometry args={[diagLen + 0.4, 0.035, 0.08]} />
+                  </mesh>
+                  {/* Bottom & Top Carved Stone Newel Pillars crowned with Glowing Iron Lanterns */}
+                  {[
+                    { nx: -halfX + 4.2 + 17 * 0.72 + 0.55, ny: 0 },
+                    { nx: -halfX + 4.2 - 0.45, ny: wallHeight },
+                  ].map((np, ni) => (
+                    <group key={ni} position={[np.nx, np.ny, railZ]}>
+                      <mesh position={[0, 0.15, 0]} material={mats.darkBasalt}>
+                        <boxGeometry args={[0.56, 0.3, 0.56]} />
+                      </mesh>
+                      <mesh position={[0, 0.75, 0]} material={mats.carvedTrim}>
+                        <boxGeometry args={[0.38, 1.15, 0.38]} />
+                      </mesh>
+                      <mesh position={[0, 1.38, 0]} material={mats.darkBasalt}>
+                        <boxGeometry args={[0.48, 0.14, 0.48]} />
+                      </mesh>
+                      <mesh position={[0, 1.62, 0]} material={mats.wroughtIron}>
+                        <cylinderGeometry args={[0.14, 0.1, 0.32, 6]} />
+                      </mesh>
+                      <mesh position={[0, 1.64, 0]} material={mats.flameGlow}>
+                        <sphereGeometry args={[0.1, 7, 7]} />
+                      </mesh>
+                      <mesh position={[0, 1.88, 0]} material={mats.wroughtIron}>
+                        <coneGeometry args={[0.18, 0.22, 6]} />
+                      </mesh>
+                    </group>
+                  ))}
+                </group>
+              );
+            })()}
+          </group>
           {/* Crimson Sanctuary Carpet Runner in Cathedrals & Grand Naves */}
           {(variant === 'colossal_cathedral' || variant === 'grand_nave_hall') && (
             <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.crimsonTapestry}>

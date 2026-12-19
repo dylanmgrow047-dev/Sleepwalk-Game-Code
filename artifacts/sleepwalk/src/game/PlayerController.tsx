@@ -24,6 +24,20 @@ export enum Controls {
 
 export const playerLivePos = { x: 0, y: 0, z: 0 };
 
+export const playerLiveState = {
+  x: 0,
+  y: 0,
+  z: 0,
+  yaw: 0,
+  pitch: 0,
+  speed: 0,
+  isMoving: false,
+  isCrouching: false,
+  isSprinting: false,
+  grounded: true,
+  walkPhase: 0,
+};
+
 const PLAYER_RADIUS = 0.42;
 const STAND_EYE = 1.7;
 const CROUCH_EYE = 1.05;
@@ -372,6 +386,21 @@ export function PlayerController() {
     playerLivePos.x = posRef.current.x;
     playerLivePos.y = posRef.current.y;
     playerLivePos.z = posRef.current.z;
+
+    playerLiveState.x = posRef.current.x;
+    playerLiveState.y = posRef.current.y;
+    playerLiveState.z = posRef.current.z;
+    playerLiveState.yaw = yawRef.current;
+    playerLiveState.pitch = pitchRef.current;
+    playerLiveState.isMoving = isMoving;
+    playerLiveState.isCrouching = crouching;
+    playerLiveState.isSprinting = sprinting;
+    playerLiveState.grounded = groundedRef.current;
+    const targetSpeed = isMoving ? (sprinting ? 1.55 : crouching ? 0.55 : 1.0) : 0;
+    playerLiveState.speed = THREE.MathUtils.lerp(playerLiveState.speed, targetSpeed, Math.min(1, dt * 10));
+    if (isMoving && groundedRef.current) {
+      playerLiveState.walkPhase += dt * (sprinting ? 12.5 : crouching ? 5.8 : 8.5);
+    }
 
     // === CROSSHAIR-FOCUSED RAY-ALIGNMENT INTERACTION DETECTION ===
     // Prioritizes what the center of the screen (crosshair) is aimed directly at rather than just proximity!

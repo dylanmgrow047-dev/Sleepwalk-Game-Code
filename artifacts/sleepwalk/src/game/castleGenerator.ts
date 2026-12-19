@@ -459,13 +459,16 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
       !r.isCloud &&
       r.type !== 'egg_room' &&
       r.type !== 'mouth_room' &&
-      r.type !== 'exit_room',
+      r.type !== 'exit_room' &&
+      r.variant !== 'spiral_tower' &&
+      r.variant !== 'bell_belfry',
   );
   const safeFreeRooms = freeRooms.length > 0 ? freeRooms : rooms.filter((r) => r.id !== startRoom.id && !r.isCloud);
 
   // Systematic Room-Anchor Item Placement:
-  // Every room has vetted, portal-clear, prop-clear anchor slots, and items distribute round-robin
-  // across ALL rooms so no wing is ever left bare and no item overlaps a doorway or bookshelf!
+  // Every room has vetted, portal-clear, prop-clear, stair-clear, pillar-clear anchor slots,
+  // and items distribute round-robin across ALL rooms so no wing is ever left bare
+  // and no item ever spawns under stairs, inside pillars, or blocking doorways!
   const roomSlotIndex = new Map<string, number>();
   const roundRobinQueue = rng.shuffle([...safeFreeRooms]);
   let rrCursor = 0;
@@ -476,25 +479,64 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
   };
 
   const getSafeItemAnchor = (room: DreamRoom, slotIdx: number): { x: number; z: number } => {
-    const halfX = room.size.x / 2;
+    const sx = room.spanX ?? 1;
+    const sy = room.spanY ?? 1;
+    const widthX = room.size.x;
+    const halfX = widthX / 2;
     const halfZ = room.size.z / 2;
     const rx = Math.max(1.8, halfX - 3.0);
     const rz = Math.max(1.8, halfZ - 3.0);
+    const variant = room.variant ?? room.type;
+    const hasMezzanine =
+      sy === 2 &&
+      (variant === 'colossal_cathedral' ||
+        variant === 'grand_nave_hall' ||
+        variant === 'mezzanine_library' ||
+        variant === 'vaulted_rotunda');
+    const isSpiral = variant === 'spiral_tower' || variant === 'bell_belfry';
+
     const candidates: [number, number][] = [
-      [-rx * 0.65, -rz * 0.55],
       [rx * 0.65, rz * 0.55],
       [-rx * 0.65, rz * 0.55],
       [rx * 0.65, -rz * 0.55],
-      [0, -rz * 0.65],
+      [-rx * 0.65, -rz * 0.55],
       [0, rz * 0.65],
-      [-rx * 0.7, 0],
       [rx * 0.7, 0],
+      [0, -rz * 0.65],
+      [-rx * 0.7, 0],
+      [rx * 0.4, rz * 0.35],
+      [-rx * 0.35, rz * 0.4],
+      [rx * 0.75, rz * 0.72],
+      [-rx * 0.75, rz * 0.72],
     ];
+
+    const colCount = hasMezzanine ? Math.max(2, sx - 1) : 0;
     const props = getRoomInteriorProps(room);
     for (let attempt = 0; attempt < candidates.length; attempt++) {
       const [ox, oz] = candidates[(slotIdx + attempt) % candidates.length];
       const wx = room.center.x + ox;
       const wz = room.center.z + oz;
+
+      // Never spawn underneath or inside the grand 18-step staircase or north mezzanine overhang!
+      if (hasMezzanine && ox < -halfX + 19.2 && oz < -halfZ + 9.2) continue;
+      // Never spawn underneath or inside the 20-step spiral staircase shaft!
+      if (isSpiral && Math.hypot(ox, oz) < 6.2) continue;
+      // Never spawn inside or right against cathedral nave pillars!
+      if (hasMezzanine) {
+        let nearPillar = false;
+        for (let ci = 0; ci < colCount; ci++) {
+          const colLocalX = -halfX + 4.4 + (ci * (widthX - 8.8)) / Math.max(1, sx - 2);
+          if (
+            Math.hypot(ox - colLocalX, oz - (-halfZ + 4.1)) < 1.8 ||
+            Math.hypot(ox - colLocalX, oz - (halfZ - 4.1)) < 1.8
+          ) {
+            nearPillar = true;
+            break;
+          }
+        }
+        if (nearPillar) continue;
+      }
+
       const nearPortal = (room.portals ?? []).some(
         (p) => p.floorOffset === 0 && Math.hypot(wx - p.worldX, wz - p.worldZ) < 3.6,
       );
@@ -505,7 +547,10 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
       if (nearProp) continue;
       return { x: wx, z: wz };
     }
-    return { x: room.center.x + (slotIdx % 2 === 0 ? 1.8 : -1.8), z: room.center.z };
+    // Safe south-side fallback strictly clear of the north grand staircase & central spiral shaft
+    const safeFallZ = isSpiral ? halfZ - 1.6 : Math.min(3.4, halfZ * 0.45);
+    const safeFallX = isSpiral ? halfX - 1.6 : slotIdx % 2 === 0 ? 2.2 : -2.2;
+    return { x: room.center.x + safeFallX, z: room.center.z + safeFallZ };
   };
 
   const placeItemOnProp = (itemId: ItemId, room: DreamRoom) => {
@@ -754,7 +799,7 @@ export function buildMultiCellCastleColliders(dream: GeneratedDream): { walls: A
     const cx = room.center.x;
     const cz = room.center.z;
 
-    // 1. CLOUD VIADUCT (jumpable sky chasm!)
+    // 1. CLOUD VIADUCT (jumpable sky chasm + solid ruined corner stone pillars!)
     if (room.isCloud) {
       floors.push({
         minX: cx - 3.4,
@@ -765,6 +810,22 @@ export function buildMultiCellCastleColliders(dream: GeneratedDream): { walls: A
         maxZ: cz + 3.4,
         isCloud: true,
       });
+      // Solid colliders for the 4 ruined corner ashlar pillars on the cloud island
+      for (const [px, pz] of [
+        [-2.9, -2.9],
+        [2.9, -2.9],
+        [-2.9, 2.9],
+        [2.9, 2.9],
+      ]) {
+        walls.push({
+          minX: cx + px - 0.38,
+          maxX: cx + px + 0.38,
+          minY: y0,
+          maxY: y0 + 5.2,
+          minZ: cz + pz - 0.38,
+          maxZ: cz + pz + 0.38,
+        });
+      }
       for (const p of room.portals ?? []) {
         if (p.dir === 'north') {
           floors.push({ minX: p.worldX - 2.3, maxX: p.worldX + 2.3, minY: y0 - 1, maxY: y0, minZ: minZ, maxZ: minZ + 3.2, isCloud: true });
@@ -854,6 +915,37 @@ export function buildMultiCellCastleColliders(dream: GeneratedDream): { walls: A
           minZ: minZ + galleryDepth,
           maxZ: minZ + galleryDepth + 2.8,
         });
+        // Solid stone under-stair masonry collider (leaves step-up clearance while blocking walk-through from the side!)
+        if (s >= 2) {
+          walls.push({
+            minX: stX - 0.36,
+            maxX: stX + 0.36,
+            minY: y0,
+            maxY: stTop - 0.45,
+            minZ: minZ + galleryDepth,
+            maxZ: minZ + galleryDepth + 2.8,
+          });
+        }
+      }
+
+      // Solid colliders for ALL towering Cathedral Nave Columns supporting the Upper Gallery!
+      const widthX = sx * GRID_UNIT;
+      const halfX = widthX / 2;
+      const colCount = Math.max(2, sx - 1);
+      const colR = 0.56;
+      for (let i = 0; i < colCount; i++) {
+        const colLocalX = -halfX + 4.4 + (i * (widthX - 8.8)) / Math.max(1, sx - 2);
+        const colWX = cx + colLocalX;
+        for (const colWZ of [minZ + 4.1, maxZ - 4.1]) {
+          walls.push({
+            minX: colWX - colR,
+            maxX: colWX + colR,
+            minY: y0,
+            maxY: y0 + sy * FLOOR_HEIGHT,
+            minZ: colWZ - colR,
+            maxZ: colWZ + colR,
+          });
+        }
       }
     }
 
