@@ -8,22 +8,23 @@ import { DreamScene } from './DreamScene';
 import { Dream2Scene } from './Dream2Scene';
 import { EntitySystem } from './EntitySystem';
 import { Controls, PlayerController } from './PlayerController';
+import { getModConfig } from './modConfig';
 
 export function GameCanvas() {
   const scene = useGameStore((s) => s.scene);
 
-  const keyMap = useMemo<KeyboardControlsEntry<Controls>[]>(
-    () => [
-      { name: Controls.forward, keys: ['ArrowUp', 'KeyW'] },
-      { name: Controls.back, keys: ['ArrowDown', 'KeyS'] },
-      { name: Controls.left, keys: ['ArrowLeft', 'KeyA'] },
-      { name: Controls.right, keys: ['ArrowRight', 'KeyD'] },
-      { name: Controls.jump, keys: ['Space'] },
-      { name: Controls.sprint, keys: ['ShiftLeft', 'ShiftRight'] },
-      { name: Controls.crouch, keys: ['KeyC', 'ControlLeft'] },
-    ],
-    [],
-  );
+  const keyMap = useMemo<KeyboardControlsEntry<Controls>[]>(() => {
+    const c = getModConfig().controls;
+    return [
+      { name: Controls.forward, keys: c.forward },
+      { name: Controls.back, keys: c.back },
+      { name: Controls.left, keys: c.left },
+      { name: Controls.right, keys: c.right },
+      { name: Controls.jump, keys: c.jump },
+      { name: Controls.sprint, keys: c.sprint },
+      { name: Controls.crouch, keys: c.crouch },
+    ];
+  }, []);
 
   return (
     <div className="fixed inset-0 w-screen h-screen bg-[#090c14] select-none overflow-hidden">

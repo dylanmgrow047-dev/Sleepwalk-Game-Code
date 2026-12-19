@@ -222,14 +222,15 @@ export function PlayerController() {
       if (st.phase !== 'playing') return;
       audioEngine.init();
 
-      if (e.code === 'KeyE') {
+      const keys = getModConfig().controls;
+      if (e.code === keys.interact) {
         if (performance.now() - sceneEnteredAtRef.current < 650) return;
         interactActionRef.current?.();
-      } else if (e.code === 'KeyX') {
+      } else if (e.code === keys.crownOfEyes) {
         st.activateCrownOfEyes();
-      } else if (e.code === 'KeyQ') {
+      } else if (e.code === keys.blackSkull) {
         st.activateBlackSkullCharm();
-      } else if (e.code === 'KeyF') {
+      } else if (e.code === keys.leggedFish) {
         st.activateLeggedFishCharm();
       }
     };

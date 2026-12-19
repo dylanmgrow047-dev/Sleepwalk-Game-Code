@@ -27,6 +27,19 @@ export interface SleepwalkModConfig {
     /** If true, the hidden Dream Egg in the middle kitchen drawer appears on every visit (default false = first visit only) */
     alwaysShowKitchenDrawerEgg: boolean;
   };
+  controls: {
+    forward: string[];
+    back: string[];
+    left: string[];
+    right: string[];
+    jump: string[];
+    sprint: string[];
+    crouch: string[];
+    interact: string;
+    crownOfEyes: string;
+    blackSkull: string;
+    leggedFish: string;
+  };
 }
 
 export const DEFAULT_MOD_CONFIG: SleepwalkModConfig = {
@@ -53,6 +66,19 @@ export const DEFAULT_MOD_CONFIG: SleepwalkModConfig = {
   apartment: {
     alwaysShowKitchenDrawerEgg: false,
   },
+  controls: {
+    forward: ['ArrowUp', 'KeyW'],
+    back: ['ArrowDown', 'KeyS'],
+    left: ['ArrowLeft', 'KeyA'],
+    right: ['ArrowRight', 'KeyD'],
+    jump: ['Space'],
+    sprint: ['ShiftLeft', 'ShiftRight'],
+    crouch: ['KeyC', 'ControlLeft'],
+    interact: 'KeyE',
+    crownOfEyes: 'KeyX',
+    blackSkull: 'KeyQ',
+    leggedFish: 'KeyF',
+  },
 };
 
 declare global {
@@ -61,6 +87,7 @@ declare global {
       entities?: Partial<SleepwalkModConfig['entities']>;
       player?: Partial<SleepwalkModConfig['player']>;
       apartment?: Partial<SleepwalkModConfig['apartment']>;
+      controls?: Partial<SleepwalkModConfig['controls']>;
     };
   }
 }
@@ -80,6 +107,10 @@ export function getModConfig(): SleepwalkModConfig {
     apartment: {
       ...DEFAULT_MOD_CONFIG.apartment,
       ...(user.apartment ?? {}),
+    },
+    controls: {
+      ...DEFAULT_MOD_CONFIG.controls,
+      ...(user.controls ?? {}),
     },
   };
 }
