@@ -1,3 +1,4 @@
+import { getModConfig } from './modConfig';
 import type {
   AABB,
   DoorType,
@@ -754,8 +755,9 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
     }
   }
 
-  // Select 3 Entities (staggered spawns)
-  const pool: EntityType[] = [
+  // Select Entities using live 01_GAME_CONFIG/entities_settings.js (entityLimit & enabledTypes!)
+  const modEntities = getModConfig().entities;
+  const defaultPool: EntityType[] = [
     'eye_spider',
     'cloud_man',
     'stone_statue',
@@ -763,7 +765,12 @@ export function generateMultiCellCastle(seed: number): GeneratedDream {
     'the_listener',
     'long_man',
   ];
-  const selectedEntityTypes = rng.shuffle(pool).slice(0, 5);
+  const pool: EntityType[] =
+    modEntities.enabledTypes && modEntities.enabledTypes.length > 0
+      ? modEntities.enabledTypes
+      : defaultPool;
+  const clampedLimit = Math.max(0, Math.min(pool.length, Math.round(modEntities.entityLimit)));
+  const selectedEntityTypes = rng.shuffle(pool).slice(0, clampedLimit);
   const spawnCandidates = rng.shuffle(rooms.filter((r) => r.depth >= 2 && !r.isCloud));
   const entitySpawns: EntitySpawn[] = selectedEntityTypes.map((type, idx) => {
     const r = spawnCandidates[idx % Math.max(1, spawnCandidates.length)] ?? rooms[rooms.length - 1];

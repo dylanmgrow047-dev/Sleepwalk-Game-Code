@@ -98,3 +98,17 @@ mtime_ms = 1797649361566
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e7329831-c2fc-45cf-b3df-6417296d2edf/0465f4bc-4d43-4f61-8668-8a4b364acfe6/f1f56b42-c54e-45d6-9e60-14a3496d9bef"
 storage_version_token = "1797649366349444"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "IXFXOh6VlK6Y1wO2LNdFe"
+uri = "file://generated-artifacts/Sleepwalk-macOS-Intel-Moddable.zip"
+type = "unspecified"
+title = "Sleepwalk — Moddable Intel macOS Full Edition (.zip)"
+description = "Complete Intel & Rosetta macOS Sleepwalk.app with organized subfolders: 01_GAME_CONFIG (live editable entityLimit, spawn delays, monster types, player speeds & apartment settings — no compiling!), 02_3D_MODELS (live .glb models), 03_SOURCE_CODE (6 documented subfolders), and 04_ELECTRON_WRAPPER."
+logical_id = "a40fc9e7-94b5-4c13-8b40-dbbaaab69ad5"
+content_hash = "sha256:a6d3ca43482b9f006f20c3253245abb67e3365f40ac371ffb542f5b6a0af5003"
+size = 92070340
+mtime_ms = 1797649798910
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:e7329831-c2fc-45cf-b3df-6417296d2edf/a40fc9e7-94b5-4c13-8b40-dbbaaab69ad5/ae074213-40f9-44f5-8d7b-711cafe07af1"
+storage_version_token = "1797649809365338"
+content_type = "application/octet-stream"

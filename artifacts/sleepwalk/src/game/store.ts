@@ -1063,7 +1063,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   claimApartmentEasterEgg: () => {
     const state = get();
-    if (state.save.runsAttempted > 0 || state.save.foundApartmentEgg) return;
+    if (state.save.foundApartmentEgg) return;
     const nextSave: PersistentSave = {
       ...state.save,
       foundApartmentEgg: true,

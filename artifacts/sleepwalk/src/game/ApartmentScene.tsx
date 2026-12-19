@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CHARM_ORDER, useGameStore } from './store';
+import { getModConfig } from './modConfig';
 import { createShopPaintingTexture } from './MeadowScene';
 import { BathroomMirror, SimplePlayerGuy } from './ApartmentMirror';
 import {
@@ -439,7 +440,8 @@ export function ApartmentScene() {
   const apartmentStage = useGameStore((s) => s.save.apartmentStage);
   const runsAttempted = useGameStore((s) => s.save.runsAttempted);
   const foundApartmentEgg = useGameStore((s) => s.save.foundApartmentEgg);
-  const showApartmentEasterEgg = runsAttempted === 0 && !foundApartmentEgg;
+  const showApartmentEasterEgg =
+    !foundApartmentEgg && (runsAttempted === 0 || getModConfig().apartment.alwaysShowKitchenDrawerEgg);
   const ownedCharms = useGameStore((s) => s.save.ownedCharms);
   const equippedCharms = useGameStore((s) => s.save.equippedCharms);
   const tvChannel = useGameStore((s) => s.save.tvChannel);

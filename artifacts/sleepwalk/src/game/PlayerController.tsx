@@ -10,6 +10,7 @@ import {
   generateDream1,
 } from './proceduralGenerator';
 import { audioEngine } from './audio';
+import { getModConfig } from './modConfig';
 import type { AABB, InteractPrompt } from './types';
 
 export enum Controls {
@@ -278,10 +279,13 @@ export function PlayerController() {
     const controls = getControls();
     const crouching = controls.crouch;
     const hasWindstep = (state.scene === 'dream1' || state.scene === 'dream2') && state.hasCharmEquipped('charm_windstep');
+    const mod = getModConfig();
     const speedBoost = (now < state.speedBoostUntil ? 1.55 : 1.0) * (hasWindstep ? 1.2 : 1.0);
     const sprinting = controls.sprint && !crouching;
 
-    const moveSpeed = (crouching ? 2.4 : sprinting ? 7.2 : 4.5) * speedBoost;
+    const moveSpeed =
+      (crouching ? mod.player.crouchSpeed : sprinting ? mod.player.sprintSpeed : mod.player.walkSpeed) *
+      speedBoost;
 
     // Forward/Right vectors from yaw (moving forward goes where camera faces!)
     const forward = new THREE.Vector3(-Math.sin(yawRef.current), 0, -Math.cos(yawRef.current));
@@ -316,11 +320,11 @@ export function PlayerController() {
     );
 
     if (controls.jump && groundedRef.current) {
-      velYRef.current = hasWindstep ? JUMP_VEL * 1.15 : JUMP_VEL;
+      velYRef.current = hasWindstep ? mod.player.jumpVelocity * 1.15 : mod.player.jumpVelocity;
       groundedRef.current = false;
     }
 
-    velYRef.current -= GRAVITY * dt;
+    velYRef.current -= mod.player.gravity * dt;
     posRef.current.y += velYRef.current * dt;
 
     if (floorY !== null && posRef.current.y <= floorY && velYRef.current <= 0) {
@@ -613,8 +617,11 @@ export function PlayerController() {
         );
       }
 
-      // First-visit-only Apartment Easter Egg: hidden Dream Egg inside the open Middle Kitchen Drawer!
-      if (apt.drawer_kitchen_mid && state.save.runsAttempted === 0 && !state.save.foundApartmentEgg) {
+      // First-visit-only Apartment Easter Egg (or every visit if enabled in 01_GAME_CONFIG/apartment_settings.js!)
+      const allowAptEgg =
+        !state.save.foundApartmentEgg &&
+        (state.save.runsAttempted === 0 || mod.apartment.alwaysShowKitchenDrawerEgg);
+      if (apt.drawer_kitchen_mid && allowAptEgg) {
         checkTarget(
           1.9,
           0.52,

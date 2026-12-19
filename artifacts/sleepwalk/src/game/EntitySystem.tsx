@@ -5,6 +5,7 @@ import { useGameStore } from './store';
 import { audioEngine } from './audio';
 import { buildDreamColliders, CELL_SIZE } from './proceduralGenerator';
 import { CustomModel } from './CustomModels';
+import { getModConfig } from './modConfig';
 import type { AABB, DreamRoom, EntitySpawn, EntityType, GeneratedDream } from './types';
 
 // Staggered spawn schedule (seconds into Dream 1): brief peaceful opening, then real tension!
@@ -179,7 +180,8 @@ function EntityInstance({
 }) {
   const groupRef = useRef<THREE.Group>(null);
   const armsRef = useRef<THREE.Group>(null);
-  const spawnDelaySec = SPAWN_DELAYS_SEC[index] ?? 78;
+  const modEntities = getModConfig().entities;
+  const spawnDelaySec = modEntities.spawnDelaysSec[index] ?? SPAWN_DELAYS_SEC[index] ?? 78;
 
   const runtime = useRef<EntityRuntime>({
     pos: new THREE.Vector3(spawn.position.x, spawn.position.y, spawn.position.z),
